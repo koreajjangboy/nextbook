@@ -1,0 +1,14 @@
+# Python
+__pycache__/
+*.pyc
+.venv/
+
+# 환경 변수 (API 키)
+.env
+!.env.example
+
+# 실행 중 생기는 데이터 (예시 데이터는 커밋)
+data/cache/*
+!data/cache/.gitkeep
+logs/*
+!logs/.gitkeep

@@ -1,0 +1,11 @@
+{
+  "user_id": "sample",
+  "libraries": [],
+  "preferred_subjects": ["기술과학", "사회과학"],
+  "exclude": {"keywords": ["수험서"], "already_read": true},
+  "goal": {"period": "2027", "count": 12, "topic": "AI와 데이터"},
+  "alert_level": "보통",
+  "approval_required": ["예약 안내", "메일 초안"],
+  "read_books": [],
+  "wishlist": []
+}

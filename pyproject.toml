@@ -1,0 +1,21 @@
+[project]
+name = "nextbook"
+version = "0.1.0"
+description = "도서관 정보나루 데이터를 바탕으로 개인 선호에 맞춰 판단하는 독서 비서 에이전트 (Deep Agents)"
+requires-python = ">=3.14"
+dependencies = [
+    "deepagents>=0.7.53",
+    "langchain>=1.7.0",
+    "langchain-openai>=1.8.10",
+    "langsmith>=0.16.12",
+    "python-dotenv>=1.2.4",
+    "requests>=2.34.2",
+    "streamlit>=1.68.0",
+]
+
+[project.scripts]
+nextbook = "nextbook:main"
+
+[build-system]
+requires = ["uv_build>=0.13.5,<0.14.0"]
+build-backend = "uv_build"
