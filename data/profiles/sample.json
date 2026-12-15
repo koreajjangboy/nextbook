@@ -1,11 +1,29 @@
 {
   "user_id": "sample",
+  "reader": {
+    "age": "30",
+    "gender": null
+  },
   "libraries": [],
-  "preferred_subjects": ["기술과학", "사회과학"],
-  "exclude": {"keywords": ["수험서"], "already_read": true},
-  "goal": {"period": "2027", "count": 12, "topic": "AI와 데이터"},
-  "alert_level": "보통",
-  "approval_required": ["예약 안내", "메일 초안"],
+  "interests": {
+    "kdc": ["3", "5"],
+    "dtl_kdc": ["00", "31", "32"],
+    "keywords": ["인공지능", "데이터"]
+  },
+  "exclude": {
+    "add_code": ["5", "6"],
+    "dtl_kdc": [],
+    "keywords": ["수험서"]
+  },
+  "goal": {
+    "start": "2027-01-01",
+    "end": "2027-12-31",
+    "target_count": 12,
+    "topic": "AI와 데이터"
+  },
+  "alert_level": "normal",
+  "approval_required": ["reservation_guide", "email_draft"],
   "read_books": [],
-  "wishlist": []
+  "wishlist": [],
+  "loans": []
 }

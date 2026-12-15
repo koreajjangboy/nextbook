@@ -1,0 +1,179 @@
+"""실행 중에 쌓이는 이력 저장소.
+
+- 판단 기록 (decisions): 이미 알린 책 침묵, 반복 한도, 알림함, 실행 기록
+- 승인 요청 (approvals): 외부 행동 승인 대기, 거절한 건 재알림 금지
+- 처리한 이벤트 (processed_events): 같은 이벤트 중복 처리 방지
+- 대출 가능 상태 (availability_snapshots): '대출 불가 → 가능' 변화 감지
+"""
+
+from psycopg.types.json import Jsonb
+
+from nextbook.db import connect
+
+DECISIONS = ("act", "hold", "silent", "digest")
+NOTIFIED = ("act", "digest")  # 사용자에게 실제로 알린 결정
+
+
+# ---------------------------------------------------------------- 판단 기록
+
+
+def record_decision(user_id: str, event_type: str, decision: str, reason: str, *,
+                    event_id: str | None = None, isbn13: str | None = None,
+                    lib_code: str | None = None, detail: dict | None = None) -> int:
+    """판단 결과와 근거를 남기고 기록 id를 돌려준다."""
+    if decision not in DECISIONS:
+        raise ValueError(f"decision은 {DECISIONS} 중 하나: {decision!r}")
+    with connect() as conn:
+        row = conn.execute(
+            """
+            INSERT INTO decisions (user_id, event_id, event_type, isbn13, lib_code,
+                                   decision, reason, detail)
+            VALUES (%s, %s, %s, %s, %s, %s, %s, %s) RETURNING id
+            """,
+            (user_id, event_id, event_type, isbn13, lib_code, decision, reason,
+             Jsonb(detail or {})),
+        ).fetchone()
+    return row["id"]
+
+
+def notification_count(user_id: str, isbn13: str) -> int:
+    """이 책을 사용자에게 알린 횟수 (개입 + 묶음)."""
+    with connect() as conn:
+        row = conn.execute(
+            """
+            SELECT count(*) AS n FROM decisions
+            WHERE user_id = %s AND isbn13 = %s AND decision = ANY(%s)
+            """,
+            (user_id, isbn13, list(NOTIFIED)),
+        ).fetchone()
+    return row["n"]
+
+
+def recent_decisions(user_id: str, limit: int = 50, decision: str | None = None) -> list[dict]:
+    """최근 판단 목록 (알림함 화면, 실행 기록 내보내기)."""
+    with connect() as conn:
+        return conn.execute(
+            """
+            SELECT * FROM decisions
+            WHERE user_id = %s AND (%s::text IS NULL OR decision = %s)
+            ORDER BY created_at DESC, id DESC LIMIT %s
+            """,
+            (user_id, decision, decision, limit),
+        ).fetchall()
+
+
+# ---------------------------------------------------------------- 승인 요청
+
+
+def request_approval(user_id: str, action: str, *, isbn13: str | None = None,
+                     decision_id: int | None = None, payload: dict | None = None) -> int:
+    """외부 행동을 승인 대기 상태로 남기고 요청 id를 돌려준다."""
+    with connect() as conn:
+        row = conn.execute(
+            """
+            INSERT INTO approvals (user_id, decision_id, action, isbn13, payload)
+            VALUES (%s, %s, %s, %s, %s) RETURNING id
+            """,
+            (user_id, decision_id, action, isbn13, Jsonb(payload or {})),
+        ).fetchone()
+    return row["id"]
+
+
+def decide_approval(approval_id: int, approved: bool, note: str | None = None) -> dict:
+    """승인 또는 거절을 기록한다. 이미 결정된 요청이면 ValueError."""
+    with connect() as conn:
+        row = conn.execute(
+            """
+            UPDATE approvals SET status = %s, note = %s, decided_at = now()
+            WHERE id = %s AND status = 'pending' RETURNING *
+            """,
+            ("approved" if approved else "rejected", note, approval_id),
+        ).fetchone()
+    if row is None:
+        raise ValueError(f"대기 중인 승인 요청이 아님: {approval_id}")
+    return row
+
+
+def pending_approvals(user_id: str) -> list[dict]:
+    with connect() as conn:
+        return conn.execute(
+            "SELECT * FROM approvals WHERE user_id = %s AND status = 'pending' ORDER BY requested_at",
+            (user_id,),
+        ).fetchall()
+
+
+def was_rejected(user_id: str, isbn13: str, action: str | None = None) -> bool:
+    """이 책(과 행동)에 대한 요청을 사용자가 거절한 적이 있는지."""
+    with connect() as conn:
+        row = conn.execute(
+            """
+            SELECT EXISTS (
+                SELECT 1 FROM approvals
+                WHERE user_id = %s AND isbn13 = %s AND status = 'rejected'
+                  AND (%s::text IS NULL OR action = %s)
+            ) AS rejected
+            """,
+            (user_id, isbn13, action, action),
+        ).fetchone()
+    return row["rejected"]
+
+
+# ---------------------------------------------------------------- 처리한 이벤트
+
+
+def mark_event_processed(user_id: str, event_id: str) -> bool:
+    """이벤트를 처리했다고 표시한다. 처음이면 True, 이미 처리한 이벤트면 False."""
+    with connect() as conn:
+        row = conn.execute(
+            """
+            INSERT INTO processed_events (user_id, event_id) VALUES (%s, %s)
+            ON CONFLICT DO NOTHING RETURNING event_id
+            """,
+            (user_id, event_id),
+        ).fetchone()
+    return row is not None
+
+
+def is_event_processed(user_id: str, event_id: str) -> bool:
+    with connect() as conn:
+        row = conn.execute(
+            "SELECT 1 FROM processed_events WHERE user_id = %s AND event_id = %s",
+            (user_id, event_id),
+        ).fetchone()
+    return row is not None
+
+
+# ---------------------------------------------------------------- 대출 가능 상태
+
+
+def get_availability(user_id: str, lib_code: str, isbn13: str) -> dict | None:
+    with connect() as conn:
+        return conn.execute(
+            """
+            SELECT * FROM availability_snapshots
+            WHERE user_id = %s AND lib_code = %s AND isbn13 = %s
+            """,
+            (user_id, lib_code, isbn13),
+        ).fetchone()
+
+
+def update_availability(user_id: str, lib_code: str, isbn13: str,
+                        has_book: bool | None, loan_available: bool | None) -> dict:
+    """새 상태를 저장하고, 이전 상태와 '대출 가능해짐' 여부를 돌려준다."""
+    previous = get_availability(user_id, lib_code, isbn13)
+    with connect() as conn:
+        conn.execute(
+            """
+            INSERT INTO availability_snapshots (user_id, lib_code, isbn13, has_book, loan_available)
+            VALUES (%s, %s, %s, %s, %s)
+            ON CONFLICT (user_id, lib_code, isbn13) DO UPDATE
+            SET has_book = EXCLUDED.has_book, loan_available = EXCLUDED.loan_available,
+                checked_at = now()
+            """,
+            (user_id, lib_code, isbn13, has_book, loan_available),
+        )
+    was_available = bool(previous and previous["loan_available"])
+    return {
+        "previous": previous,
+        "became_available": bool(loan_available) and not was_available,
+    }

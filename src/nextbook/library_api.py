@@ -122,6 +122,31 @@ def search_libraries(region: int | None = None, dtl_region: int | None = None,
     return _items(response, "libs", "lib")
 
 
+def all_libraries(page_size: int = 1000) -> list[dict]:
+    """정보공개 도서관 전체 목록. 페이지를 넘기며 모두 모은다 (응답은 페이지별로 캐시됨)."""
+    libraries: list[dict] = []
+    page = 1
+    while True:
+        response = call("libSrch", pageNo=page, pageSize=page_size)
+        batch = _items(response, "libs", "lib")
+        libraries.extend(batch)
+        total = int(response.get("numFound") or 0)
+        if not batch or len(libraries) >= total:
+            return libraries
+        page += 1
+
+
+def find_libraries_by_name(name: str, limit: int = 20) -> list[dict]:
+    """도서관 이름(부분 일치)으로 전체 지역에서 검색한다. libSrch에는 이름 조건이 없어 전체 목록에서 거른다."""
+    needle = name.replace(" ", "")
+    if not needle:
+        return []
+    found = [lib for lib in all_libraries()
+             if needle in str(lib.get("libName", "")).replace(" ", "")]
+    return [{"lib_code": lib.get("libCode"), "lib_name": lib.get("libName"),
+             "address": lib.get("address")} for lib in found[:limit]]
+
+
 def new_arrivals(lib_code: str, month: str | None = None) -> list[dict]:
     """신착도서 조회 (newArrivalBook). month는 yyyy-mm, 없으면 이번 달."""
     response = call("newArrivalBook", libCode=lib_code, searchDt=month)

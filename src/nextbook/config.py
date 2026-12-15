@@ -17,6 +17,8 @@ load_dotenv(PROJECT_ROOT / ".env")
 LLM_MODEL = os.getenv("LLM_MODEL", "openai:gpt-6-luna")
 EMBEDDING_MODEL = os.getenv("EMBEDDING_MODEL", "text-embedding-3-small")
 DATA4LIBRARY_API_KEY = os.getenv("DATA4LIBRARY_API_KEY", "")
+DATABASE_URL = os.getenv("DATABASE_URL", "")
+SQL_DIR = PROJECT_ROOT / "sql"
 
 
 def tracing_enabled() -> bool:

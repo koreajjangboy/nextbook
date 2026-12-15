@@ -1,0 +1,22 @@
+# 선호 프로필 형식
+
+코드 값은 도서관 정보나루 API 매뉴얼(v20260620)의 '20. 코드'를 따릅니다. 그래서 API 파라미터와 응답 필드(`class_no`, `addition_symbol` 등)와 바로 비교할 수 있습니다.
+
+| 필드 | 설명 | 값 |
+|---|---|---|
+| `reader.age` | 연령 코드. 인기대출 조회의 `age`에 씀 | `0` `6` `8` `14` `20` `30` `40` `50` `60` `-1` |
+| `reader.gender` | 성별 코드 (선택) | `0` 남성, `1` 여성, `2` 미상, `null` 미입력 |
+| `libraries` | 주 이용 도서관 1~3곳. 사용자가 전체 도서관에서 이름으로 검색해 등록 | `{"lib_code", "lib_name", "address", "priority"}` |
+| `interests.kdc` | 선호 대주제 | `0` 총류 ~ `9` 역사 |
+| `interests.dtl_kdc` | 선호 세부주제 (KDC 앞 두 자리) | 예: `00` 총류(컴퓨터), `31` 통계학, `32` 경제학 |
+| `interests.keywords` | 선호 키워드 | 문자열 |
+| `exclude.add_code` | 제외할 ISBN 부가기호 | 예: `5` 학습참고서1(중고), `6` 학습참고서2(초등) |
+| `exclude.dtl_kdc` / `exclude.keywords` | 제외할 세부주제와 키워드 | |
+| `goal` | 독서 목표 (기간, 권수, 주제) | `start`·`end`는 yyyy-mm-dd |
+| `alert_level` | 알림 강도 | `quiet` 조용 / `normal` 보통 / `active` 적극 |
+| `approval_required` | 실행 전 승인이 필요한 외부 행동 | `reservation_guide` 예약 안내, `email_draft` 메일 초안 |
+| `read_books` | 읽은 책 (중복 추천 방지) | `{"isbn13", "title", "finished_on"}` |
+| `wishlist` | 찜한 책 (대출 가능 알림) | `{"isbn13", "title", "added_on"}` |
+| `loans` | 대출 중인 책 (반납 기한 알림) | `{"isbn13", "title", "lib_code", "due_date"}` |
+
+알림 이력과 거절 이력은 실행 중에 쌓이는 데이터라서 프로필이 아니라 별도 저장소에 둡니다.
