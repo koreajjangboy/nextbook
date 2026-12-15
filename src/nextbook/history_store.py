@@ -62,7 +62,46 @@ def recent_decisions(user_id: str, limit: int = 50, decision: str | None = None)
         ).fetchall()
 
 
+def decisions_for_book(user_id: str, isbn13: str, limit: int = 10) -> list[dict]:
+    """이 책에 대한 최근 판단 기록."""
+    with connect() as conn:
+        return conn.execute(
+            """
+            SELECT id, event_id, event_type, lib_code, decision, reason, created_at
+            FROM decisions WHERE user_id = %s AND isbn13 = %s
+            ORDER BY created_at DESC, id DESC LIMIT %s
+            """,
+            (user_id, isbn13, limit),
+        ).fetchall()
+
+
+def decision_counts(user_id: str, since_days: int = 7) -> dict[str, int]:
+    """최근 N일 동안의 결정별 건수 (알림 피로도 판단용)."""
+    with connect() as conn:
+        rows = conn.execute(
+            """
+            SELECT decision, count(*) AS n FROM decisions
+            WHERE user_id = %s AND created_at >= now() - make_interval(days => %s)
+            GROUP BY decision
+            """,
+            (user_id, since_days),
+        ).fetchall()
+    return {d: 0 for d in DECISIONS} | {r["decision"]: r["n"] for r in rows}
+
+
 # ---------------------------------------------------------------- 승인 요청
+
+
+def approvals_for_book(user_id: str, isbn13: str) -> list[dict]:
+    """이 책에 대한 승인 요청과 결과."""
+    with connect() as conn:
+        return conn.execute(
+            """
+            SELECT id, action, status, note, requested_at, decided_at FROM approvals
+            WHERE user_id = %s AND isbn13 = %s ORDER BY requested_at DESC
+            """,
+            (user_id, isbn13),
+        ).fetchall()
 
 
 def request_approval(user_id: str, action: str, *, isbn13: str | None = None,

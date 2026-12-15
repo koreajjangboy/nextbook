@@ -18,6 +18,8 @@ Copy-Item .env.example .env   # 이후 .env에 API 키 입력
 
 ```powershell
 uv run nextbook                             # 예시 이벤트로 에이전트 실행
+uv run python -m nextbook.detectors sample  # 실시간 감지기로 이벤트 만들기
+uv run python -m nextbook.replay data/events/<시나리오>.json  # 저장된 이벤트 재생
 uv run streamlit run app/streamlit_app.py   # 화면 (준비 중)
 ```
 
