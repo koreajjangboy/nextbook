@@ -210,6 +210,16 @@ flowchart TD
 
 알림 강도(조용 / 보통 / 적극)는 개입할지 판단하는 기준선을 바꿉니다.
 
+**에이전트 구성 (Deep Agents)**
+
+- **라이브러리 관계:** LangChain이 부품(모델 `init_chat_model`, 도구 `@tool`, 구조화된 답 `ToolStrategy`)을 만들고, Deep Agents `create_deep_agent`가 이를 조립하며, 만들어진 에이전트는 LangGraph 그래프(`CompiledStateGraph`)로 실행됩니다. 코드에서 LangGraph를 직접 쓰지는 않습니다.
+- **판단 에이전트:** [judge.py](src/nextbook/judge.py) `build_judge_agent()` → `nextbook-judge`. 넘기는 설정은 `model`, `tools`(읽기 도구 6종), `system_prompt`(판단 기준), `response_format`(`Judgment`: 결정·근거·급한지·제안 행동), `name`
+- **기본으로 따라오는 것:** 계획 도구(할 일 목록), 가상 파일 도구, 범용 서브에이전트(`general-purpose`). 모델이 필요하면 쓸 수 있지만 일부러 쓰게 하지는 않음. 실제로 썼는지는 LangSmith와 판단 기록의 `tools_called`로 확인
+- **쓰지 않는 옵션:** `subagents`(역할별 하위 에이전트), `interrupt_on`(도구 실행 전 승인, ⑤ 참고), `memory`·`skills`·`backend`·`store`·`checkpointer`
+- **오케스트레이션:** 에이전트는 하나입니다. 이벤트 처리 순서(검증·정렬 → 사전 필터 → 판단 → 알림/묶음 나누기 → 카드 → 승인 요청)는 직접 짠 코드([replay.py](src/nextbook/replay.py) `process`, [judge.py](src/nextbook/judge.py) `judge`)가 정합니다
+- **추적:** LangSmith. 판단마다 `run_id`·태그·메타데이터를 넘기고, 그 id를 판단 기록에 저장
+- [agent.py](src/nextbook/agent.py) `build_agent()`는 0단계 배선 확인용으로 남아 있고 판단 흐름에서는 쓰지 않음
+
 #### ⑤ 승인과 외부 행동
 
 예약 안내, 메일 초안처럼 사용자 밖으로 나가는 행동은 바로 실행하지 않고 **승인 요청**을 만듭니다.
@@ -217,6 +227,10 @@ flowchart TD
 
 - **승인:** 외부 행동을 실행하고 결과를 기록합니다.
 - **거절:** 거절을 기록합니다. 같은 책은 다음부터 사전 필터에서 침묵으로 처리됩니다.
+
+**지금 구현과 검토 중인 대안**
+- **지금:** 직접 만든 흐름. 에이전트는 판단 결과의 `proposed_action`으로 행동을 제안만 하고, [actions.py](src/nextbook/actions.py)가 미리보기를 만들어 `approvals`에 승인 요청으로 저장합니다. 승인하면 미리보기 그대로 실행합니다.
+- **검토 중:** Deep Agents `interrupt_on`. 예약 안내·메일 초안을 에이전트 도구로 만들고, 도구를 부르기 직전에 실행을 멈춰 승인을 받은 뒤 이어서 실행합니다. `checkpointer`가 필요하고, '도구는 모두 읽기 전용' 원칙이 바뀝니다. 결정은 Step 3-3 전에 합니다 ([plan.md](plan.md)).
 
 #### ⑥ 결과물
 
