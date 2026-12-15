@@ -6,6 +6,7 @@
    - 급한 건(놓치면 손해: 대출 가능해진 찜한 책, 반납 기한 등)은 강도와 상관없이 바로 알림
    - 급하지 않은 추천은 '적극'일 때만 바로 알리고, '조용'·'보통'이면 이번 주 묶음으로 모음
 3. 알리는 결정(개입·묶음)이면 추천 카드를 만든다 (cards.py, Step 2-4).
+   에이전트가 외부 행동을 제안하면 실행하지 않고 승인 요청으로 남긴다 (actions.py, Step 2-5).
 4. 결정, 근거, 확인한 사실, 호출한 도구, 카드, LangSmith 실행 id를 판단 기록(decisions)에 남긴다.
 """
 
@@ -16,7 +17,7 @@ from typing import Callable, Literal
 
 from pydantic import BaseModel, Field
 
-from nextbook import cards, history_store, profile_store
+from nextbook import actions, cards, history_store, profile_store
 from nextbook.config import LLM_MODEL
 from nextbook.events import Event, now_iso
 
@@ -32,6 +33,9 @@ class Judgment(BaseModel):
     reason: str = Field(description="사용자에게 보여 줄 판단 이유, 한국어 한두 문장")
     evidence: list[str] = Field(
         description="도구로 확인한 사실 목록 (예: '선호 주제 KDC 3에 해당', '중앙도서관 대출 가능')")
+    proposed_action: Literal["none", "reservation_guide", "email_draft"] = Field(
+        default="none",
+        description="act일 때 사용자에게 제안할 외부 행동. 실행하지 않고 제안만 하며, 실행은 사용자 승인 뒤에 시스템이 한다")
 
 
 JUDGE_PROMPT = """당신은 사용자의 도서관 독서 비서 "다음책"입니다.
@@ -44,7 +48,7 @@ JUDGE_PROMPT = """당신은 사용자의 도서관 독서 비서 "다음책"입�
   - 책 정보가 부족하면 get_book_detail로 주제분류와 책소개를 확인합니다.
   - 지금 빌릴 수 있는지 중요하면 check_book_availability, 주 이용 도서관에 없거나 대출 중이면 find_nearby_available을 씁니다.
   - get_history로 이 책을 이미 알렸는지, 최근 알림이 많은지 확인합니다.
-- 사용자 승인 없이 외부 행동(예약, 메일 발송 등)을 하지 않습니다.
+- 사용자 승인 없이 외부 행동(예약, 메일 발송 등)을 하지 않습니다. 필요하면 proposed_action으로 제안만 합니다.
 
 ## 결정 기준
 - act: 선호 주제·관심 키워드·독서 목표와 분명히 맞고, 알릴 실익이 있음.
@@ -53,6 +57,13 @@ JUDGE_PROMPT = """당신은 사용자의 도서관 독서 비서 "다음책"입�
 - silent: 선호·목표와 맞지 않거나 제외 조건에 해당하거나, 이미 알린 책이라 알릴 이유가 없음.
 - urgent: act일 때, 지금 알리지 않으면 기회를 놓치는 경우만 true (대출 가능해진 찜한 책, 반납 기한, 인기 급상승으로 곧 대출될 책).
   일반 신착 추천은 false입니다.
+
+## 외부 행동 제안 (proposed_action)
+- 제안만 합니다. 사용자가 승인해야 실행됩니다. 꼭 도움이 될 때만 제안하고, 애매하면 none입니다.
+- reservation_guide(예약 안내): act이고 사용자가 이 책을 빌리고 싶어 할 근거가 분명할 때
+  (찜한 책이 대출 가능해짐, 목표와 강하게 맞는데 대출 중이라 예약이 필요함).
+- email_draft(메일 초안): act이고 내용을 따로 저장해 두면 좋을 때 (반납 기한 안내 등).
+- hold·silent이면 항상 none입니다.
 
 ## 답변
 - reason은 사용자에게 그대로 보여 줄 한국어 한두 문장입니다. 책 제목과 핵심 근거를 담습니다.
@@ -67,6 +78,7 @@ class Outcome:
     decision_id: int     # 판단 기록 id
     run_id: str          # LangSmith 실행 id
     card: dict | None = None  # 알리는 결정일 때만
+    action: dict | None = None  # 외부 행동 제안: {approval_id, status, ...}
 
 
 def final_decision(judgment: Judgment, alert_level: str) -> str:
@@ -149,6 +161,7 @@ def judge(event: Event, agent) -> Outcome:
             "urgent": judgment.urgent,
             "alert_level": alert_level,
             "evidence": judgment.evidence,
+            "proposed_action": judgment.proposed_action,
             "tools_called": _tools_called(result["messages"]),
             "model": LLM_MODEL,
             "langsmith_run_id": run_id,
@@ -156,7 +169,11 @@ def judge(event: Event, agent) -> Outcome:
             **({"card_error": card_error} if card_error else {}),
         },
     )
-    return Outcome(decision, judgment, decision_id, run_id, card)
+    action = None
+    if card and judgment.proposed_action != "none":
+        # 외부 행동은 실행하지 않고 승인 요청으로 남긴다 (Step 2-5)
+        action = actions.propose(event, judgment.proposed_action, card, profile, decision_id, judgment.reason)
+    return Outcome(decision, judgment, decision_id, run_id, card, action)
 
 
 LABELS = {"act": "개입", "digest": "묶음", "hold": "보류", "silent": "침묵"}
@@ -174,6 +191,10 @@ def make_handler(agent=None) -> Callable[[Event], Outcome]:
             print(f"  [{event.type}] {LABELS[outcome.decision]}: {cards.format_card(outcome.card)}")
         else:
             print(f"  [{event.type}] {LABELS[outcome.decision]}: {outcome.judgment.reason}")
+        if outcome.action:
+            label = actions.ACTIONS[outcome.judgment.proposed_action]
+            state = "승인 대기" if outcome.action["status"] == "pending" else "자동 실행"
+            print(f"      외부 행동 제안: {label} → {state} (#{outcome.action['approval_id']})")
         return outcome
 
     return handler

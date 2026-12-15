@@ -133,6 +133,20 @@ def decide_approval(approval_id: int, approved: bool, note: str | None = None) -
     return row
 
 
+def get_approval(approval_id: int) -> dict | None:
+    with connect() as conn:
+        return conn.execute("SELECT * FROM approvals WHERE id = %s", (approval_id,)).fetchone()
+
+
+def record_action_result(approval_id: int, result: dict) -> None:
+    """승인된 행동을 실행한 결과를 요청의 payload.result에 남긴다."""
+    with connect() as conn:
+        conn.execute(
+            "UPDATE approvals SET payload = payload || %s WHERE id = %s",
+            (Jsonb({"result": result}), approval_id),
+        )
+
+
 def pending_approvals(user_id: str) -> list[dict]:
     with connect() as conn:
         return conn.execute(
