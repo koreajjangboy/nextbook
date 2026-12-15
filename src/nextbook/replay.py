@@ -2,7 +2,7 @@
 
 process()는 실시간 감지기와 재생기가 함께 쓰는 처리 흐름이다.
   검증 → 이미 처리한 이벤트 건너뜀 → 처리기 호출 → 처리 완료 표시
-처리기(handler)는 지금은 결과를 출력만 하고, 2단계에서 에이전트 판단으로 바꾼다.
+CLI는 사전 필터(prefilter)를 거친 뒤 통과한 이벤트만 출력한다. Step 2-3에서 출력 대신 에이전트 판단을 붙인다.
 
 실행:
   uv run python -m nextbook.replay data/events/<시나리오>.json
@@ -100,7 +100,8 @@ def main() -> None:
     args = parser.parse_args()
 
     print(f"재생: {args.scenario}{' (reset)' if args.reset else ''}")
-    report = replay(args.scenario, reset=args.reset)
+    from nextbook import prefilter  # prefilter가 이 모듈을 쓰지 않도록 여기서 가져온다
+    report = replay(args.scenario, handler=prefilter.make_handler(print_handler), reset=args.reset)
     for event_id, reason in report.rejected:
         print(f"  형식 오류 {event_id}: {reason}")
     print(report.summary())

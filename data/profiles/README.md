@@ -6,7 +6,9 @@
 |---|---|---|
 | `reader.age` | 연령 코드. 인기대출 조회의 `age`에 씀 | `0` `6` `8` `14` `20` `30` `40` `50` `60` `-1` |
 | `reader.gender` | 성별 코드 (선택) | `0` 남성, `1` 여성, `2` 미상, `null` 미입력 |
-| `libraries` | 주 이용 도서관 1~3곳. 사용자가 전체 도서관에서 이름으로 검색해 등록 | `{"lib_code", "lib_name", "address", "priority"}` |
+| `libraries` | 주 이용 도서관 (개수 제한 없음). 사용자가 전체 도서관에서 이름으로 검색해 등록 | `{"lib_code", "lib_name", "address", "priority"}` |
+| `home_point` | 근처 도서관 찾기의 기준점. 화면 지도에서 클릭해 정함 (선택) | `{"lat", "lon", "label"}` 또는 `null` |
+| `nearby_radius_km` | 근처 도서관 찾기 반경 | `1` ~ `10` (기본 `3`) |
 | `interests.kdc` | 선호 대주제 | `0` 총류 ~ `9` 역사 |
 | `interests.dtl_kdc` | 선호 세부주제 (KDC 앞 두 자리) | 예: `00` 총류(컴퓨터), `31` 통계학, `32` 경제학 |
 | `interests.keywords` | 선호 키워드 | 문자열 |

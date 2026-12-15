@@ -17,7 +17,9 @@ REQUIRED_KEYS = (
     "user_id", "reader", "libraries", "interests", "exclude", "goal",
     "alert_level", "approval_required", *BOOK_LISTS,
 )
-MAX_LIBRARIES = 3
+# 주 이용 도서관 수는 제한하지 않는다 (12/15 결정). 감지기 호출량은 도서관 수에 비례한다.
+NEARBY_RADIUS_KM = (1, 10)  # 근처 도서관 찾기 반경 범위
+DEFAULT_RADIUS_KM = 3
 
 
 class ProfileError(ValueError):
@@ -31,11 +33,23 @@ def validate_profile(profile: dict) -> None:
         raise ProfileError(f"빠진 필드: {missing}")
     if profile["alert_level"] not in ALERT_LEVELS:
         raise ProfileError(f"alert_level은 {ALERT_LEVELS} 중 하나: {profile['alert_level']!r}")
-    if len(profile["libraries"]) > MAX_LIBRARIES:
-        raise ProfileError(f"주 이용 도서관은 최대 {MAX_LIBRARIES}곳")
-    for lib in profile["libraries"]:
-        if not lib.get("lib_code"):
-            raise ProfileError(f"도서관에 lib_code가 없음: {lib}")
+    codes = [lib.get("lib_code") for lib in profile["libraries"]]
+    if not all(codes):
+        raise ProfileError(f"lib_code가 없는 도서관이 있음: {profile['libraries']}")
+    if len(set(codes)) != len(codes):
+        raise ProfileError("같은 도서관이 두 번 등록됨")
+
+    # 근처 도서관 찾기 설정 (선택 항목)
+    point = profile.get("home_point")
+    if point is not None:
+        lat, lon = point.get("lat"), point.get("lon")
+        if not (isinstance(lat, (int, float)) and -90 <= lat <= 90
+                and isinstance(lon, (int, float)) and -180 <= lon <= 180):
+            raise ProfileError(f"home_point의 위도·경도가 올바르지 않음: {point}")
+    radius = profile.get("nearby_radius_km", DEFAULT_RADIUS_KM)
+    low, high = NEARBY_RADIUS_KM
+    if not (isinstance(radius, (int, float)) and low <= radius <= high):
+        raise ProfileError(f"nearby_radius_km는 {low}~{high} 사이: {radius!r}")
     for name in BOOK_LISTS:
         for book in profile[name]:
             if not book.get("isbn13"):

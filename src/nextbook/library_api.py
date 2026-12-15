@@ -12,6 +12,7 @@ API 명세는 정보나루 API 매뉴얼(v20260620)을 따른다.
 import hashlib
 import json
 import os
+import time
 from datetime import datetime
 from typing import Any
 
@@ -122,18 +123,63 @@ def search_libraries(region: int | None = None, dtl_region: int | None = None,
     return _items(response, "libs", "lib")
 
 
-def all_libraries(page_size: int = 1000) -> list[dict]:
-    """정보공개 도서관 전체 목록. 페이지를 넘기며 모두 모은다 (응답은 페이지별로 캐시됨)."""
+# 도서관 목록처럼 자주 바뀌지 않는 응답은 프로세스 안에서 하루 동안 재사용한다 (호출량 절약).
+_MEMO: dict[tuple, tuple[float, Any]] = {}
+MEMO_SECONDS = 24 * 60 * 60
+
+# 광역 지역 코드 (API 매뉴얼 '20. 코드')
+REGION_CODES = {
+    11: "서울", 21: "부산", 22: "대구", 23: "인천", 24: "광주", 25: "대전", 26: "울산",
+    29: "세종", 31: "경기", 32: "강원", 33: "충북", 34: "충남", 35: "전북", 36: "전남",
+    37: "경북", 38: "경남", 39: "제주",
+}
+
+
+def _memo(key: tuple, compute):
+    hit = _MEMO.get(key)
+    if hit and time.monotonic() - hit[0] < MEMO_SECONDS:
+        return hit[1]
+    value = compute()
+    _MEMO[key] = (time.monotonic(), value)
+    return value
+
+
+def _paged_libraries(page_size: int, **params: Any) -> list[dict]:
     libraries: list[dict] = []
     page = 1
     while True:
-        response = call("libSrch", pageNo=page, pageSize=page_size)
+        response = call("libSrch", pageNo=page, pageSize=page_size, **params)
         batch = _items(response, "libs", "lib")
         libraries.extend(batch)
         total = int(response.get("numFound") or 0)
         if not batch or len(libraries) >= total:
             return libraries
         page += 1
+
+
+def all_libraries(page_size: int = 1000) -> list[dict]:
+    """정보공개 도서관 전체 목록. 페이지를 넘기며 모두 모은다 (위도·경도 포함)."""
+    return _memo(("all_libraries", page_size), lambda: _paged_libraries(page_size))
+
+
+def library_regions(page_size: int = 1000) -> dict[str, int]:
+    """도서관 코드 → 광역 지역 코드. libSrch 응답에는 지역 코드가 없어 지역별로 조회해 만든다."""
+    def build() -> dict[str, int]:
+        mapping: dict[str, int] = {}
+        for region in REGION_CODES:
+            for lib in _paged_libraries(page_size, region=region):
+                if lib.get("libCode"):
+                    mapping[str(lib["libCode"])] = region
+        return mapping
+    return _memo(("library_regions", page_size), build)
+
+
+def libraries_holding_book(isbn13: str, region: int, dtl_region: int | None = None,
+                           page_size: int = 500) -> list[dict]:
+    """도서 소장 도서관 조회 (libSrchByBook). 지역(region)은 필수다."""
+    response = call("libSrchByBook", isbn=isbn13, region=region, dtl_region=dtl_region,
+                    pageNo=1, pageSize=page_size)
+    return _items(response, "libs", "lib")
 
 
 def find_libraries_by_name(name: str, limit: int = 20) -> list[dict]:
