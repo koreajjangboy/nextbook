@@ -134,6 +134,32 @@ def mark_event_processed(user_id: str, event_id: str) -> bool:
     return row is not None
 
 
+def reset_events(user_id: str, event_ids: list[str]) -> int:
+    """이벤트를 다시 처리할 수 있게 처리 기록과 그 이벤트의 판단·승인 기록을 지운다.
+
+    같은 시나리오를 설정만 바꿔 다시 돌릴 때(개인화 비교 데모) 쓴다. 지운 처리 기록 수를 돌려준다.
+    """
+    if not event_ids:
+        return 0
+    with connect() as conn:
+        conn.execute(
+            """
+            DELETE FROM approvals WHERE user_id = %s AND decision_id IN (
+                SELECT id FROM decisions WHERE user_id = %s AND event_id = ANY(%s))
+            """,
+            (user_id, user_id, event_ids),
+        )
+        conn.execute(
+            "DELETE FROM decisions WHERE user_id = %s AND event_id = ANY(%s)",
+            (user_id, event_ids),
+        )
+        cur = conn.execute(
+            "DELETE FROM processed_events WHERE user_id = %s AND event_id = ANY(%s)",
+            (user_id, event_ids),
+        )
+        return cur.rowcount
+
+
 def is_event_processed(user_id: str, event_id: str) -> bool:
     with connect() as conn:
         row = conn.execute(
