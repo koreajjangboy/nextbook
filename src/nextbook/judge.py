@@ -1,0 +1,165 @@
+"""Step 2-3: 에이전트 판단 (개입 / 묶음 / 보류 / 침묵)과 근거 기록.
+
+사전 필터를 통과한 이벤트만 여기로 온다.
+1. 에이전트가 읽기 도구로 근거를 모아 정해진 형식(Judgment)으로 답한다.
+2. 코드가 알림 강도에 따라 '지금 알림(act)'과 '이번 주 묶음(digest)'을 나눈다.
+   - 급한 건(놓치면 손해: 대출 가능해진 찜한 책, 반납 기한 등)은 강도와 상관없이 바로 알림
+   - 급하지 않은 추천은 '적극'일 때만 바로 알리고, '조용'·'보통'이면 이번 주 묶음으로 모음
+3. 결정, 근거, 확인한 사실, 호출한 도구, LangSmith 실행 id를 판단 기록(decisions)에 남긴다.
+"""
+
+import json
+import uuid
+from dataclasses import dataclass
+from typing import Callable, Literal
+
+from pydantic import BaseModel, Field
+
+from nextbook import history_store, profile_store
+from nextbook.config import LLM_MODEL
+from nextbook.events import Event, now_iso
+
+
+class Judgment(BaseModel):
+    """에이전트가 내는 판단. 알림 강도에 따른 묶음 처리는 코드가 한다."""
+
+    decision: Literal["act", "hold", "silent"] = Field(
+        description="act: 사용자에게 알릴 가치가 있음 / hold: 관련은 있지만 지금은 알리지 않고 알림함에만 둠 "
+                    "/ silent: 알릴 이유가 없음")
+    urgent: bool = Field(
+        description="지금 알리지 않으면 기회를 놓치는가 (대출 가능해진 찜한 책, 반납 기한 임박 등). act일 때만 의미 있음")
+    reason: str = Field(description="사용자에게 보여 줄 판단 이유, 한국어 한두 문장")
+    evidence: list[str] = Field(
+        description="도구로 확인한 사실 목록 (예: '선호 주제 KDC 3에 해당', '중앙도서관 대출 가능')")
+
+
+JUDGE_PROMPT = """당신은 사용자의 도서관 독서 비서 "다음책"입니다.
+도서관에서 일어난 이벤트 하나를 받아, 이 사용자에게 알릴지 판단합니다.
+
+## 원칙
+- 조급하게 만들지 않습니다. 알릴 이유가 분명할 때만 알립니다.
+- 판단 전에 반드시 읽기 도구로 근거를 확인합니다. 추측으로 판단하지 않습니다.
+  - 먼저 get_user_profile로 선호 주제(KDC), 관심 키워드, 제외 조건, 독서 목표, 알림 강도를 확인합니다.
+  - 책 정보가 부족하면 get_book_detail로 주제분류와 책소개를 확인합니다.
+  - 지금 빌릴 수 있는지 중요하면 check_book_availability, 주 이용 도서관에 없거나 대출 중이면 find_nearby_available을 씁니다.
+  - get_history로 이 책을 이미 알렸는지, 최근 알림이 많은지 확인합니다.
+- 사용자 승인 없이 외부 행동(예약, 메일 발송 등)을 하지 않습니다.
+
+## 결정 기준
+- act: 선호 주제·관심 키워드·독서 목표와 분명히 맞고, 알릴 실익이 있음.
+  반납 기한 임박, 찜한 책 대출 가능은 사용자 자신의 일이라 보통 act입니다.
+- hold: 관련은 있지만 근거가 약하거나(주제가 애매함, 책 정보 부족), 지금은 빌릴 수 없어 알려도 쓸모가 적음.
+- silent: 선호·목표와 맞지 않거나 제외 조건에 해당하거나, 이미 알린 책이라 알릴 이유가 없음.
+- urgent: act일 때, 지금 알리지 않으면 기회를 놓치는 경우만 true (대출 가능해진 찜한 책, 반납 기한, 인기 급상승으로 곧 대출될 책).
+  일반 신착 추천은 false입니다.
+
+## 답변
+- reason은 사용자에게 그대로 보여 줄 한국어 한두 문장입니다. 책 제목과 핵심 근거를 담습니다.
+- evidence에는 도구로 확인한 사실만 적습니다."""
+
+
+@dataclass(frozen=True)
+class Outcome:
+    decision: str        # 최종 결정: act / digest / hold / silent
+    judgment: Judgment   # 에이전트 판단 원본
+    decision_id: int     # 판단 기록 id
+    run_id: str          # LangSmith 실행 id
+
+
+def final_decision(judgment: Judgment, alert_level: str) -> str:
+    """에이전트 판단과 알림 강도로 최종 결정을 정한다."""
+    if judgment.decision != "act":
+        return judgment.decision
+    if judgment.urgent or alert_level == "active":
+        return "act"
+    return "digest"  # 급하지 않은 추천은 이번 주 묶음으로
+
+
+def build_judge_agent(model=None):
+    """판단용 에이전트. model을 주지 않으면 설정의 LLM을 쓴다 (테스트에서는 가짜 모델을 넣는다)."""
+    from deepagents import create_deep_agent
+    from langchain.agents.structured_output import ToolStrategy
+    from langchain.chat_models import init_chat_model
+
+    from nextbook.tools import READ_TOOLS
+
+    return create_deep_agent(
+        model=model or init_chat_model(LLM_MODEL),
+        tools=READ_TOOLS,
+        system_prompt=JUDGE_PROMPT,
+        response_format=ToolStrategy(Judgment),
+        name="nextbook-judge",
+    )
+
+
+def event_message(event: Event) -> str:
+    """에이전트에게 넘길 이벤트 설명."""
+    body = {
+        "event_id": event.event_id,
+        "user_id": event.user_id,
+        "type": event.type,
+        "occurred_at": event.occurred_at,
+        "payload": event.payload,
+    }
+    return (f"오늘: {now_iso()[:10]}\n"
+            f"다음 이벤트를 판단하세요. 도구를 부를 때 user_id는 '{event.user_id}'입니다.\n"
+            f"```json\n{json.dumps(body, ensure_ascii=False, indent=2)}\n```")
+
+
+def _tools_called(messages) -> list[str]:
+    names = []
+    for m in messages:
+        for call in getattr(m, "tool_calls", None) or []:
+            if call["name"] != "Judgment":
+                names.append(call["name"])
+    return names
+
+
+def judge(event: Event, agent) -> Outcome:
+    """이벤트 하나를 판단하고 기록한다."""
+    run_id = str(uuid.uuid4())
+    config = {
+        "run_id": run_id,
+        "run_name": f"judge:{event.type}",
+        "tags": ["judge", event.type, event.source],
+        "metadata": {"event_id": event.event_id, "user_id": event.user_id,
+                     "isbn13": event.isbn13, "lib_code": event.lib_code},
+    }
+    result = agent.invoke({"messages": [{"role": "user", "content": event_message(event)}]}, config=config)
+    judgment: Judgment = result["structured_response"]
+
+    profile = profile_store.load_profile(event.user_id) or {}
+    alert_level = profile.get("alert_level", "normal")
+    decision = final_decision(judgment, alert_level)
+    decision_id = history_store.record_decision(
+        event.user_id, event.type, decision, judgment.reason,
+        event_id=event.event_id, isbn13=event.isbn13, lib_code=event.lib_code,
+        detail={
+            "stage": "agent",
+            "agent_decision": judgment.decision,
+            "urgent": judgment.urgent,
+            "alert_level": alert_level,
+            "evidence": judgment.evidence,
+            "tools_called": _tools_called(result["messages"]),
+            "model": LLM_MODEL,
+            "langsmith_run_id": run_id,
+        },
+    )
+    return Outcome(decision, judgment, decision_id, run_id)
+
+
+LABELS = {"act": "개입", "digest": "묶음", "hold": "보류", "silent": "침묵"}
+
+
+def make_handler(agent=None) -> Callable[[Event], Outcome]:
+    """처리 흐름(replay.process)에 끼우는 처리기. 에이전트는 처음 쓸 때 한 번만 만든다."""
+    holder = {"agent": agent}
+
+    def handler(event: Event) -> Outcome:
+        if holder["agent"] is None:
+            holder["agent"] = build_judge_agent()
+        outcome = judge(event, holder["agent"])
+        print(f"  [{event.type}] {LABELS[outcome.decision]}: {outcome.judgment.reason}")
+        return outcome
+
+    return handler

@@ -1,0 +1,127 @@
+"""Step 2-3 확인: 에이전트 판단이 정해진 형식으로 나오고, 알림 강도에 따라 개입/묶음이 나뉘며,
+근거·확인한 사실·호출한 도구·LangSmith 실행 id가 판단 기록에 남는지 검사한다.
+
+임시 DB 스키마에서만 쓰고 끝나면 지운다. LLM 대신 정해진 답을 내는 가짜 모델을 쓴다. 정보나루는 부르지 않는다.
+실행: uv run python scripts/check_judge.py
+"""
+
+import os
+import sys
+import uuid
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
+
+SCHEMA = f"check_{uuid.uuid4().hex[:8]}"
+os.environ["NEXTBOOK_DB_SCHEMA"] = SCHEMA
+os.environ["LANGSMITH_TRACING"] = "false"  # 가짜 모델 실행은 추적에 남기지 않음
+
+from langchain_core.language_models.fake_chat_models import GenericFakeChatModel  # noqa: E402
+from langchain_core.messages import AIMessage  # noqa: E402
+
+from nextbook import db, history_store as hs, judge, prefilter, profile_store as ps, replay  # noqa: E402
+
+READ = "9780000000301"
+_seq = iter(range(1000))
+
+
+class FakeToolModel(GenericFakeChatModel):
+    def bind_tools(self, tools, **kw):
+        return self
+
+
+def fake_agent(decision: str, urgent: bool, reason: str):
+    """프로필을 조회한 뒤 Judgment 형식으로 답하는 에이전트."""
+    msgs = iter([
+        AIMessage(content="", tool_calls=[{"name": "get_user_profile", "args": {"user_id": "sample"},
+                                           "id": f"c{next(_seq)}"}]),
+        AIMessage(content="", tool_calls=[{"name": "Judgment", "id": f"c{next(_seq)}", "args": {
+            "decision": decision, "urgent": urgent, "reason": reason,
+            "evidence": ["선호 주제 KDC 0에 해당", "독서 목표 'AI와 데이터'와 일치"]}}]),
+    ])
+    return judge.build_judge_agent(model=FakeToolModel(messages=msgs))
+
+
+def event(event_type: str, isbn: str) -> dict:
+    payload = {"lib_code": "111", "book": {"isbn13": isbn, "bookname": f"책{isbn[-3:]}"}}
+    if event_type == "wishlist_available":
+        payload["loan_available"] = True
+    return {"event_id": f"j{next(_seq)}", "user_id": "sample", "type": event_type,
+            "occurred_at": "2026-12-15T09:00:00+09:00", "source": "replay", "payload": payload}
+
+
+def run(raw: dict, decision: str, urgent: bool = False) -> judge.Outcome:
+    from nextbook.events import validate
+    return judge.judge(validate(raw), fake_agent(decision, urgent, f"{decision} 테스트 이유"))
+
+
+def set_level(level: str) -> None:
+    ps.save_profile({**ps.load_profile("sample"), "alert_level": level})
+
+
+def main() -> None:
+    db.migrate()
+    ps.save_profile({**ps.load_profile("sample"), "read_books": [{"isbn13": READ, "title": "읽은 책"}]})
+
+    # 1. 최종 결정 규칙 (코드만)
+    J = judge.Judgment
+    cases = [
+        (J(decision="act", urgent=False, reason="r", evidence=[]), "normal", "digest"),
+        (J(decision="act", urgent=False, reason="r", evidence=[]), "quiet", "digest"),
+        (J(decision="act", urgent=False, reason="r", evidence=[]), "active", "act"),
+        (J(decision="act", urgent=True, reason="r", evidence=[]), "quiet", "act"),
+        (J(decision="hold", urgent=True, reason="r", evidence=[]), "active", "hold"),
+        (J(decision="silent", urgent=False, reason="r", evidence=[]), "active", "silent"),
+    ]
+    for j, level, expected in cases:
+        assert judge.final_decision(j, level) == expected, (j, level, expected)
+    print(f"최종 결정 규칙 OK ({len(cases)}건: 급하지 않은 추천은 '적극'일 때만 바로 알림)")
+
+    # 2. 에이전트 판단 → 기록
+    set_level("normal")
+    o = run(event("new_arrival", "9780000000310"), "act", urgent=False)
+    assert o.decision == "digest" and o.judgment.decision == "act"
+    o = run(event("wishlist_available", "9780000000311"), "act", urgent=True)
+    assert o.decision == "act"
+    o_hold = run(event("new_arrival", "9780000000312"), "hold")
+    o_silent = run(event("new_arrival", "9780000000313"), "silent")
+    assert (o_hold.decision, o_silent.decision) == ("hold", "silent")
+    set_level("active")
+    assert run(event("new_arrival", "9780000000314"), "act").decision == "act"
+    set_level("normal")
+    print("에이전트 판단 OK (묶음, 개입, 보류, 침묵, '적극'이면 바로 개입)")
+
+    rows = {r["id"]: r for r in hs.recent_decisions("sample")}
+    rec = rows[o_hold.decision_id]
+    d = rec["detail"]
+    assert rec["reason"] == "hold 테스트 이유" and rec["isbn13"] == "9780000000312"
+    assert d["stage"] == "agent" and d["agent_decision"] == "hold"
+    assert d["tools_called"] == ["get_user_profile"], d["tools_called"]
+    assert len(d["evidence"]) == 2 and d["langsmith_run_id"] == o_hold.run_id
+    print("판단 기록 OK (근거, 확인한 사실, 호출한 도구, 알림 강도, LangSmith 실행 id)")
+
+    # 3. 처리 흐름: 사전 필터에 걸린 이벤트는 에이전트를 부르지 않음
+    calls: list[str] = []
+    agent = fake_agent("act", False, "흐름 테스트")
+    base = judge.make_handler(agent)
+
+    def counting(e):
+        calls.append(e.event_id)
+        return base(e)
+
+    events = [event("new_arrival", READ), event("new_arrival", "9780000000320")]
+    report = replay.process(events, prefilter.make_handler(counting))
+    assert len(report.handled) == 2 and calls == [events[1]["event_id"]], (report, calls)
+    print("처리 흐름 OK (읽은 책은 사전 필터에서 침묵, 새 책만 에이전트 판단 → 묶음)")
+
+    # 묶음은 알린 것으로 세어 다음 신착 알림을 막는다 (반복 한도)
+    assert hs.notification_count("sample", "9780000000320") == 1
+
+
+if __name__ == "__main__":
+    try:
+        main()
+        print("모두 통과")
+    finally:
+        with db.connect() as conn:
+            conn.execute(f'DROP SCHEMA IF EXISTS "{SCHEMA}" CASCADE')

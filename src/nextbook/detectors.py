@@ -143,7 +143,9 @@ def main() -> None:
 
     user_id = sys.argv[1] if len(sys.argv) > 1 else "sample"
     print(f"실시간 감지: user={user_id}, {today_kst().isoformat()} (KST)")
-    report = process(detect_all(user_id))
+    from nextbook import judge, prefilter
+
+    report = process(detect_all(user_id), handler=prefilter.make_handler(judge.make_handler()))
     print(report.summary())
 
 

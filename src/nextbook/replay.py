@@ -2,11 +2,12 @@
 
 process()는 실시간 감지기와 재생기가 함께 쓰는 처리 흐름이다.
   검증 → 이미 처리한 이벤트 건너뜀 → 처리기 호출 → 처리 완료 표시
-CLI는 사전 필터(prefilter)를 거친 뒤 통과한 이벤트만 출력한다. Step 2-3에서 출력 대신 에이전트 판단을 붙인다.
+CLI는 사전 필터(prefilter)를 거친 뒤 통과한 이벤트를 에이전트가 판단한다(judge). --no-llm이면 출력만 한다.
 
 실행:
   uv run python -m nextbook.replay data/events/<시나리오>.json
   uv run python -m nextbook.replay data/events/<시나리오>.json --reset   # 처리 기록을 지우고 다시
+  uv run python -m nextbook.replay data/events/<시나리오>.json --no-llm  # LLM 없이 사전 필터까지만
 """
 
 import argparse
@@ -97,11 +98,17 @@ def main() -> None:
     parser = argparse.ArgumentParser(description="이벤트 시나리오 재생")
     parser.add_argument("scenario", type=Path, help="data/events/ 아래 시나리오 JSON")
     parser.add_argument("--reset", action="store_true", help="처리 기록을 지우고 처음부터 다시 처리")
+    parser.add_argument("--no-llm", action="store_true", help="에이전트 판단 없이 사전 필터 결과만 출력")
     args = parser.parse_args()
 
     print(f"재생: {args.scenario}{' (reset)' if args.reset else ''}")
     from nextbook import prefilter  # prefilter가 이 모듈을 쓰지 않도록 여기서 가져온다
-    report = replay(args.scenario, handler=prefilter.make_handler(print_handler), reset=args.reset)
+    if args.no_llm:
+        next_handler = print_handler
+    else:
+        from nextbook import judge
+        next_handler = judge.make_handler()
+    report = replay(args.scenario, handler=prefilter.make_handler(next_handler), reset=args.reset)
     for event_id, reason in report.rejected:
         print(f"  형식 오류 {event_id}: {reason}")
     print(report.summary())
