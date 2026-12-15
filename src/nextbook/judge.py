@@ -5,7 +5,8 @@
 2. 코드가 알림 강도에 따라 '지금 알림(act)'과 '이번 주 묶음(digest)'을 나눈다.
    - 급한 건(놓치면 손해: 대출 가능해진 찜한 책, 반납 기한 등)은 강도와 상관없이 바로 알림
    - 급하지 않은 추천은 '적극'일 때만 바로 알리고, '조용'·'보통'이면 이번 주 묶음으로 모음
-3. 결정, 근거, 확인한 사실, 호출한 도구, LangSmith 실행 id를 판단 기록(decisions)에 남긴다.
+3. 알리는 결정(개입·묶음)이면 추천 카드를 만든다 (cards.py, Step 2-4).
+4. 결정, 근거, 확인한 사실, 호출한 도구, 카드, LangSmith 실행 id를 판단 기록(decisions)에 남긴다.
 """
 
 import json
@@ -15,7 +16,7 @@ from typing import Callable, Literal
 
 from pydantic import BaseModel, Field
 
-from nextbook import history_store, profile_store
+from nextbook import cards, history_store, profile_store
 from nextbook.config import LLM_MODEL
 from nextbook.events import Event, now_iso
 
@@ -55,6 +56,7 @@ JUDGE_PROMPT = """당신은 사용자의 도서관 독서 비서 "다음책"입�
 
 ## 답변
 - reason은 사용자에게 그대로 보여 줄 한국어 한두 문장입니다. 책 제목과 핵심 근거를 담습니다.
+- reason의 표현은 decision과 맞춥니다. silent이면 '보류', hold이면 '알림을 생략'처럼 다른 결정으로 읽히는 말을 쓰지 않습니다.
 - evidence에는 도구로 확인한 사실만 적습니다."""
 
 
@@ -64,6 +66,7 @@ class Outcome:
     judgment: Judgment   # 에이전트 판단 원본
     decision_id: int     # 판단 기록 id
     run_id: str          # LangSmith 실행 id
+    card: dict | None = None  # 알리는 결정일 때만
 
 
 def final_decision(judgment: Judgment, alert_level: str) -> str:
@@ -131,6 +134,12 @@ def judge(event: Event, agent) -> Outcome:
     profile = profile_store.load_profile(event.user_id) or {}
     alert_level = profile.get("alert_level", "normal")
     decision = final_decision(judgment, alert_level)
+    card, card_error = None, None
+    if decision in history_store.NOTIFIED:
+        try:
+            card = cards.build_card(event, judgment.reason, judgment.evidence, profile)
+        except Exception as e:  # 카드를 못 만들어도 판단 기록은 남긴다
+            card_error = f"{type(e).__name__}: {e}"
     decision_id = history_store.record_decision(
         event.user_id, event.type, decision, judgment.reason,
         event_id=event.event_id, isbn13=event.isbn13, lib_code=event.lib_code,
@@ -143,9 +152,11 @@ def judge(event: Event, agent) -> Outcome:
             "tools_called": _tools_called(result["messages"]),
             "model": LLM_MODEL,
             "langsmith_run_id": run_id,
+            **({"card": card} if card else {}),
+            **({"card_error": card_error} if card_error else {}),
         },
     )
-    return Outcome(decision, judgment, decision_id, run_id)
+    return Outcome(decision, judgment, decision_id, run_id, card)
 
 
 LABELS = {"act": "개입", "digest": "묶음", "hold": "보류", "silent": "침묵"}
@@ -159,7 +170,10 @@ def make_handler(agent=None) -> Callable[[Event], Outcome]:
         if holder["agent"] is None:
             holder["agent"] = build_judge_agent()
         outcome = judge(event, holder["agent"])
-        print(f"  [{event.type}] {LABELS[outcome.decision]}: {outcome.judgment.reason}")
+        if outcome.card:
+            print(f"  [{event.type}] {LABELS[outcome.decision]}: {cards.format_card(outcome.card)}")
+        else:
+            print(f"  [{event.type}] {LABELS[outcome.decision]}: {outcome.judgment.reason}")
         return outcome
 
     return handler
