@@ -1,10 +1,15 @@
-"""에이전트가 쓰는 읽기 도구. (1~2단계에서 정보나루 조회 도구를 추가)"""
+"""에이전트가 쓰는 읽기 도구."""
 
 import json
 
 from langchain_core.tools import tool
 
+from nextbook import library_api
 from nextbook.config import PROFILE_DIR
+
+
+def _dump(data) -> str:
+    return json.dumps(data, ensure_ascii=False)
 
 
 @tool
@@ -13,7 +18,34 @@ def get_user_profile(user_id: str = "sample") -> str:
     path = PROFILE_DIR / f"{user_id}.json"
     if not path.exists():
         return f"프로필 없음: {user_id}"
-    return json.dumps(json.loads(path.read_text(encoding="utf-8")), ensure_ascii=False)
+    return _dump(json.loads(path.read_text(encoding="utf-8")))
 
 
-READ_TOOLS = [get_user_profile]
+@tool
+def check_book_availability(lib_code: str, isbn13: str) -> str:
+    """특정 도서관이 책을 소장하는지, 지금 대출 가능한지 조회한다. 대출 가능 여부는 조회일 전날 기준이다."""
+    try:
+        return _dump(library_api.book_exists(lib_code, isbn13))
+    except library_api.LibraryAPIError as e:
+        return f"조회 실패: {e}"
+
+
+@tool
+def get_book_detail(isbn13: str) -> str:
+    """ISBN으로 도서명, 저자, 출판사, 주제분류(KDC), 책소개를 조회한다. 선호 주제·제외 조건과 맞는지 판단할 때 쓴다."""
+    try:
+        return _dump(library_api.book_detail(isbn13))
+    except library_api.LibraryAPIError as e:
+        return f"조회 실패: {e}"
+
+
+@tool
+def get_new_arrivals(lib_code: str, month: str = "") -> str:
+    """도서관의 신착 도서 목록을 조회한다. month는 yyyy-mm 형식이고 비우면 이번 달이다."""
+    try:
+        return _dump(library_api.new_arrivals(lib_code, month or None))
+    except library_api.LibraryAPIError as e:
+        return f"조회 실패: {e}"
+
+
+READ_TOOLS = [get_user_profile, check_book_availability, get_book_detail, get_new_arrivals]
