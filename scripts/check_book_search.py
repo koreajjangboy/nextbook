@@ -101,7 +101,7 @@ def check_function() -> None:
     r2 = book_search.search_page("책", LIBS, page=2, skip_isbns={"001", "002", "003"})
     assert [x["book"]["isbn13"] for x in r2["rows"]] == ["004"] and r2["rows"][0]["status"] == "unknown"
     assert sorted(exist_calls) == [("L3", "004"), ("L4", "004")], exist_calls
-    rows = book_search.sort_rows(r["rows"] + r2["rows"])
+    rows = book_search.sort_rows(r["rows"] + r2["rows"], "책")  # 제목 일치도가 모두 같으면 상태 순
     assert [x["status"] for x in rows] == ["available", "on_loan", "unknown", "not_held"]
     assert book_search.summarize(rows) == {"available": 1, "on_loan": 1, "unknown": 1, "not_held": 1}
     # 도서관 지역을 못 읽으면 모두 직접 묻기
@@ -109,7 +109,33 @@ def check_function() -> None:
     with mock.patch.object(library_store, "library_regions", side_effect=RuntimeError("DB 없음")):
         r3 = book_search.search_page("다음 쪽", LIBS)
     assert len(exist_calls) == 4 and r3["rows"][0]["status"] == "available"
+    check_sort()
     print("정리 함수 OK (소장 목록으로 거른 뒤 소장한 곳만 대출 조회, 지역 모름·조회 실패는 직접 조회, 중복 제외, 상태 순)")
+
+
+def check_sort() -> None:
+    tm = book_search.title_match
+    assert tm("자본주의", "(EBS 다큐프라임) 자본주의") == 0, "앞의 괄호 말머리는 떼고 비교"
+    assert tm("자본주의", "자본주의 :EBS 다큐프라임") == 0, "부제는 빼고 비교"
+    assert tm("데이터분석", "데이터 분석의 힘 :그 많은 숫자들은") == 1, "띄어쓰기 무시, 검색어로 시작"
+    assert tm("자본주의", "숲속의 자본주의자 =자본주의의 변두리에서") == 2
+    assert tm("데이터 분석", "(밑바닥부터 시작하는) 데이터 과학 :데이터 분석을 위한") == 3, "부제에만 있음"
+    assert tm("자본주의", "레버리지") == 4
+
+    def row(name, status, loans, libs):
+        return {"book": {"bookname": name, "loan_count": str(loans)}, "status": status,
+                "libs": [{"has_book": h, "loan_available": a} for h, a in libs]}
+    rows = [
+        row("숲속의 자본주의자", "available", 900, [(True, True)] * 3),      # 제목 2
+        row("자본주의 편의점", "available", 10, [(False, False), (True, True), (False, False)]),  # 제목 1, 2순위 도서관
+        row("자본주의 사용설명서", "available", 10, [(True, True), (False, False), (False, False)]),  # 제목 1, 1순위 도서관
+        row("자본주의 수업", "available", 500, [(False, False), (False, False), (True, True)]),  # 제목 1, 인기
+        row("자본주의 강의", "on_loan", 9999, [(True, False)] * 3),            # 제목 1, 대출 중
+        row("자본주의", "on_loan", 1, [(True, False)] * 3),                    # 제목 0
+    ]
+    order = [r["book"]["bookname"] for r in book_search.sort_rows(rows, "자본주의")]
+    assert order == ["자본주의", "자본주의 수업", "자본주의 사용설명서", "자본주의 편의점", "자본주의 강의", "숲속의 자본주의자"], order
+    print("정렬 OK (제목 일치 → 대출 가능 여부 → 전국 대출 건수 → 앞 순위 도서관)")
 
 
 def check_page() -> None:
@@ -123,24 +149,28 @@ def check_page() -> None:
     at = at.text_input(key="b_q").set_value("책").run()
     assert not at.exception, at.exception
     metrics = {m.label: m.value for m in at.metric}
-    assert metrics == {"대출 가능": "1권", "대출 중": "1권", "소장 안 함": "1권"}, metrics
+    assert metrics == {"대출 가능": "1권", "대출 중": "1권"}, metrics  # 소장 안 함은 권수에 없음
     text = "\n".join(m.value for m in at.markdown)
     assert "**빌릴 수 있는 책** — 대출 가능" in text and "대출 가능: 다 도서관" in text and "대출 중: 가 도서관" in text
-    assert any("검색된 7권 중 3권" in c.value for c in at.caption)
+    assert "없는 책" not in text and "소장 안 함" not in text, "소장 안 한 책·도서관은 보이지 않음"
+    assert any("제목이 맞는 책 7권 중 전국 대출이 많은 3권" in c.value for c in at.caption)
     # 더 보기 → 2쪽(확인 실패 책), 다시 → 3쪽(다음 쪽 책), 끝나면 버튼 없음
     at = at.button(key="b_more").click().run()
     metrics = {m.label: m.value for m in at.metric}
-    assert metrics == {"대출 가능": "1권", "대출 중": "1권", "확인 못 함": "1권", "소장 안 함": "1권"}, metrics
+    assert metrics == {"대출 가능": "1권", "대출 중": "1권", "확인 못 함": "1권"}, metrics
     at = at.button(key="b_more").click().run()
     assert {m.label: m.value for m in at.metric}["대출 가능"] == "2권"
-    assert any("검색된 7권 중 5권" in c.value for c in at.caption)
+    assert any("7권 중 전국 대출이 많은 5권" in c.value for c in at.caption)
     assert not [b for b in at.button if b.key == "b_more"], "마지막 쪽이면 더 보기 없음"
     # 버튼으로 새 검색 → 처음부터
     at.text_input(key="b_q").set_value("대출 중")
     at = at.button(key="b_search").click().run()
-    assert [m.label for m in at.metric] == ["대출 가능", "대출 중", "소장 안 함"]
-    assert {m.label: m.value for m in at.metric}["대출 중"] == "1권"
+    assert {m.label: m.value for m in at.metric} == {"대출 가능": "0권", "대출 중": "1권"}
     assert not [b for b in at.button if b.key == "b_more"]
+    # 찾은 책이 모두 주 이용 도서관에 없으면 안내만
+    at = at.text_input(key="b_q").set_value("없는").run()
+    assert any("확인한 1권은 주 이용 도서관에 없습니다" in x.value for x in at.info), [x.value for x in at.info]
+    assert "**없는 책**" not in "\n".join(m.value for m in at.markdown)
     at = at.text_input(key="b_q").set_value("아무것도").run()
     assert any("검색 결과가 없습니다" in x.value for x in at.info)
     print("도서 검색 페이지 OK (엔터·버튼 검색, 상태별 권수, 도서관별 상태, 더 보기로 덧붙이기, 결과 없음)")

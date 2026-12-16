@@ -9,6 +9,8 @@
 
 한 책의 상태: 한 곳이라도 빌릴 수 있으면 '대출 가능', 소장한 곳이 모두 대출 중이면 '대출 중',
 어디에도 없으면 '소장 안 함', 일부 도서관을 확인하지 못해 판단할 수 없으면 '확인 못 함'.
+화면에는 '소장 안 함'인 책과 책마다 소장하지 않은 도서관은 보여 주지 않는다 (권수에서도 뺌).
+확인한 책 전체를 sort_rows 순서(제목 일치 → 대출 가능 여부 → 전국 대출 건수 → 주 이용 도서관 순위)로 보여 준다.
 """
 
 from concurrent.futures import ThreadPoolExecutor
@@ -19,7 +21,7 @@ from nextbook import library_api, library_store, profile_store
 from nextbook.ui import theme
 
 DEFAULT_USER = "demo"
-PAGE_SIZE = 10  # 한 번에(검색·더 보기) 정리하는 책 수
+PAGE_SIZE = 30  # 한 번에(검색·더 보기) 확인하는 책 수. 정보나루가 전국 대출 많은 순으로 주므로 그 앞쪽부터
 WORKERS = 8
 STATUS = {  # 상태 → (표시 이름, 정렬 순서)
     "available": ("대출 가능", 0),
@@ -97,38 +99,80 @@ def summarize(rows: list[dict]) -> dict:
     return {k: sum(r["status"] == k for r in rows) for k in STATUS}
 
 
-def sort_rows(rows: list[dict]) -> list[dict]:
-    """대출 가능 → 대출 중 → 확인 못 함 → 소장 안 함. 같은 상태 안에서는 검색 순서 그대로."""
-    return sorted(rows, key=lambda r: STATUS[r["status"]][1])
+def _norm(text: str) -> str:
+    return "".join(text.split()).lower()
+
+
+def title_match(query: str, bookname: str) -> int:
+    """제목이 검색어와 얼마나 맞는지 (작을수록 잘 맞음). 띄어쓰기·대소문자는 무시.
+    본제목 = 앞의 괄호 말머리('(EBS 다큐프라임)')를 떼고 부제(':', '=' 뒤)를 뺀 것.
+    0 본제목이 검색어와 같음 / 1 본제목이 검색어로 시작 / 2 본제목에 포함 / 3 부제 등 제목 어딘가에 포함 / 4 그 밖"""
+    q, full = _norm(query), _norm(bookname)
+    main = bookname.strip()
+    while main.startswith("(") and ")" in main:
+        main = main[main.index(")") + 1:].strip()
+    for sep in (":", "="):
+        main = main.split(sep)[0]
+    main = _norm(main)
+    if main == q:
+        return 0
+    if main.startswith(q):
+        return 1
+    if q in main:
+        return 2
+    return 3 if q in full else 4
+
+
+def library_rank(row: dict) -> tuple[int, int]:
+    """빌릴 수 있는(없으면 소장한) 도서관 중 가장 높은 우선순위, 그다음 그런 도서관이 많을수록 앞.
+    row["libs"]는 주 이용 도서관 우선순위 순이다."""
+    libs = row["libs"]
+    good = [i for i, x in enumerate(libs) if x["loan_available"]] or [i for i, x in enumerate(libs) if x["has_book"]]
+    return (good[0] if good else len(libs), -len(good))
+
+
+def sort_rows(rows: list[dict], query: str) -> list[dict]:
+    """정렬 순서: ① 제목이 맞는 정도 → ② 대출 가능·대출 중·확인 못 함 → ③ 전국 대출 건수 많은 순
+    → ④ 앞 순위 주 이용 도서관에서 빌릴 수 있는 책, 빌릴 수 있는 도서관이 많은 책."""
+    def key(r):
+        try:
+            loans = int(r["book"].get("loan_count") or 0)
+        except ValueError:
+            loans = 0
+        return (title_match(query, r["book"].get("bookname") or ""), STATUS[r["status"]][1], -loans, library_rank(r))
+    return sorted(rows, key=key)
 
 
 # ---- 화면 ----
+# 버튼 콜백은 할 일만 적어 두고(b_todo), 실제 조회는 화면을 그리는 중에 진행 표시와 함께 한다.
 
 def _search() -> None:
     s = st.session_state
     query = s["b_q"].strip()
     s["b_rows"], s["b_error"], s["b_query"] = None, None, query
-    if not query:
-        return
-    try:
-        result = search_page(query, s["b_libraries"], page=1)
-    except Exception as e:
-        s["b_error"] = f"도서 검색 실패: {e}"
-        return
-    s["b_rows"], s["b_total"], s["b_page"] = result["rows"], result["total"], 1
+    s["b_todo"] = "search" if query else None
 
 
 def _more() -> None:
-    """'더 보기': 다음 쪽 책들을 정리해 덧붙인다 (이미 본 책은 뺌)."""
+    st.session_state["b_todo"] = "more"
+
+
+def _run_todo() -> None:
+    """검색: 첫 PAGE_SIZE권 / 더 보기: 다음 PAGE_SIZE권을 확인해 덧붙인다 (이미 본 책은 뺌)."""
     s = st.session_state
-    seen = {r["book"]["isbn13"] for r in s["b_rows"]}
+    todo = s.pop("b_todo", None)
+    if not todo:
+        return
+    page = 1 if todo == "search" else s["b_page"] + 1
+    seen = {r["book"]["isbn13"] for r in s["b_rows"] or []} if todo == "more" else set()
     try:
-        result = search_page(s["b_query"], s["b_libraries"], page=s["b_page"] + 1, skip_isbns=seen)
+        with st.spinner(f"주 이용 도서관에서 책 {PAGE_SIZE}권을 확인하는 중입니다..."):
+            result = search_page(s["b_query"], s["b_libraries"], page=page, skip_isbns=seen)
     except Exception as e:
         s["b_error"] = f"도서 검색 실패: {e}"
         return
-    s["b_rows"] = s["b_rows"] + result["rows"]
-    s["b_page"] = result["page"]
+    s["b_rows"] = (s["b_rows"] or []) + result["rows"] if todo == "more" else result["rows"]
+    s["b_total"], s["b_page"] = result["total"], page
 
 
 def _book_item(i: int, row: dict) -> None:
@@ -138,9 +182,8 @@ def _book_item(i: int, row: dict) -> None:
         meta = [x for x in (b.get("authors"), b.get("publisher"), b.get("publication_year")) if x]
         if meta:
             st.caption(" · ".join(meta))
-        groups = (("대출 가능", [x for x in row["libs"] if x["loan_available"]]),
+        groups = (("대출 가능", [x for x in row["libs"] if x["loan_available"]]),  # 소장 안 한 도서관은 적지 않음
                   ("대출 중", [x for x in row["libs"] if x["has_book"] and not x["loan_available"]]),
-                  ("소장 안 함", [x for x in row["libs"] if x["has_book"] is False]),
                   ("확인 못 함", [x for x in row["libs"] if x["has_book"] is None]))
         st.markdown("  \n".join(f"{name}: {', '.join(x['lib_name'] for x in libs)}"
                                 for name, libs in groups if libs))
@@ -169,6 +212,7 @@ def render() -> None:
     query_col, button_col = st.columns([4, 1], vertical_alignment="bottom")
     query_col.text_input("책 이름", key="b_q", placeholder="예: 데이터 분석", on_change=_search)
     button_col.button("검색", key="b_search", on_click=_search)
+    _run_todo()
     if s.get("b_error"):
         st.error(s["b_error"])
     rows = s.get("b_rows")
@@ -177,12 +221,17 @@ def render() -> None:
     if not rows:
         st.info("검색 결과가 없습니다.")
         return
-    counts = summarize(rows)
-    shown = [k for k in STATUS if counts[k] or k != "unknown"]  # '확인 못 함'은 있을 때만
+    # 주 이용 도서관 어디에도 없는 책(소장 안 함)은 권수·목록 모두에서 뺀다
+    visible = [r for r in rows if r["status"] != "not_held"]
+    counts = summarize(visible)
+    shown = [k for k in ("available", "on_loan", "unknown") if counts[k] or k != "unknown"]  # '확인 못 함'은 있을 때만
     for col, key in zip(st.columns(len(shown)), shown):
         col.metric(STATUS[key][0], f"{counts[key]}권")
-    st.caption(f"검색된 {s['b_total']}권 중 {len(rows)}권을 정리했습니다.")
-    for i, row in enumerate(sort_rows(rows)):
+    st.caption(f"제목이 맞는 책 {s['b_total']}권 중 전국 대출이 많은 {len(rows)}권을 주 이용 도서관에서 확인했습니다. "
+               "제목이 잘 맞는 책부터 보여 줍니다.")
+    if not visible:
+        st.info(f"확인한 {len(rows)}권은 주 이용 도서관에 없습니다.")
+    for i, row in enumerate(sort_rows(visible, s["b_query"])):
         _book_item(i, row)
     if s["b_page"] * PAGE_SIZE < s["b_total"]:
         st.button("더 보기", key="b_more", on_click=_more)
