@@ -21,7 +21,8 @@ REQUIRED_KEYS = (
 NEARBY_RADIUS_KM = (1, 10)  # 근처 도서관 찾기 반경 범위
 DEFAULT_RADIUS_KM = 3
 # 화면 겉모습 '내 책 고르기' (선택 항목, 없으면 첫 번째). 이름·CSS는 nextbook.ui.theme.THEMES
-UI_THEMES = ("manuscript", "seonjang", "passport")
+# giftwrap은 이벤트 테마: 기간(12/1~12/25)에만 화면에서 고를 수 있고, 기간 밖에서는 기본 테마로 보임
+UI_THEMES = ("manuscript", "seonjang", "passport", "giftwrap")
 
 
 class ProfileError(ValueError):

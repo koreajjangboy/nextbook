@@ -1,4 +1,5 @@
-"""책 테마 틀(표지 열기 + 테마별 CSS)과 A 중세 필사본 테마를 검사한다.
+"""책 테마 틀(표지 열기 + 테마별 CSS), 테마 세 벌(A 중세 필사본, C 한국 옛 책, D 독서 여권)과
+선호 설정 '내 책 고르기'를 검사한다.
 
 1. 정적 검사: 등록된 테마마다 CSS 파일이 있고 공통 변수(REQUIRED_VARS)를 모두 정하는지,
    공통 뼈대(base.css)가 색을 직접 쓰지 않고 변수만 쓰는지(그림자용 검정 rgba 제외),
@@ -8,6 +9,8 @@
    끝나면 숨김·클릭 통과, '동작 줄이기'면 회전하지 않음.
 3. AppTest: 앱을 열면 테마 CSS와 표지가 들어가고, COVER_SECONDS가 지나면 표지는 빠지고 CSS는 남음.
    알림함 페이지에도 같은 CSS. 임시 DB 스키마, requests 차단(외부 호출 0번).
+4. 내 책 고르기: 고르면 바로 그 테마 CSS, 불러오기로 저장값 복귀, 저장하면 프로필 ui_theme에 남고
+   새 세션은 표지부터 저장한 책, 알림함은 보는 사용자의 책, 없는 테마 id는 저장 거부.
 실행: uv run python scripts/check_theme.py
 """
 
@@ -16,6 +19,7 @@ import os
 import re
 import sys
 import uuid
+from datetime import date
 from pathlib import Path
 from unittest import mock
 
@@ -30,10 +34,11 @@ os.environ["LANGSMITH_TRACING"] = "false"
 import requests  # noqa: E402
 from streamlit.testing.v1 import AppTest  # noqa: E402
 
-from nextbook import db, library_api  # noqa: E402
+from nextbook import db, library_api, profile_store  # noqa: E402
 from nextbook.ui import theme  # noqa: E402
 
 APP = str(ROOT / "app" / "streamlit_app.py")
+USER = "demo"  # data/profiles/demo.json이 임시 스키마에 처음 저장됨 (ui_theme: manuscript)
 EMOJI = re.compile("[\U0001F300-\U0001FAFF☀-➿⬀-⯿️]")
 http_calls: list[str] = []
 
@@ -77,7 +82,7 @@ def check_css() -> None:
     assert used <= set(theme.REQUIRED_VARS), f"base.css가 쓰는데 REQUIRED_VARS에 없음: {used - set(theme.REQUIRED_VARS)}"
 
     assert theme.DEFAULT_THEME in theme.THEMES
-    for tid, t in theme.THEMES.items():
+    for tid, t in theme.THEMES.items():  # 이벤트 테마도 같은 규칙
         path = theme.THEME_DIR / t.css_file
         assert path.exists(), path
         css = path.read_text(encoding="utf-8")
@@ -93,9 +98,19 @@ def check_css() -> None:
         radius = [r for r in re.findall(r"border-radius\s*:\s*([^;]+);", full) if r.strip().split()[0] not in ("0", "0!important")]
         assert not radius, f"{tid}: 둥근 모서리 {radius}"
         assert not EMOJI.search(full), f"{tid}: CSS에 이모지"
+        # st.html의 HTML 정리(DOMPurify)는 글 안에 '<글자'·'</'·'<!'가 있으면 스타일 요소를 통째로 지운다
+        tag_like = re.findall(r"<[/\w!].{0,12}", full)
+        assert not tag_like, f"{tid}: CSS 안에 태그처럼 보이는 글자 {tag_like[:3]} (\\00003C로 이스케이프)"
         assert "@import" not in full and not re.search(r"url\(\s*['\"]?https?:", full), f"{tid}: 외부에서 불러옴"
         assert not re.search(r"(^|[;{\s])cursor\s*:", full), f"{tid}: 커서 바꾸기는 나중 작업"
         assert "max-width: 30rem" in full and "@media (max-width: 34rem)" in full, "모바일 폭 책 페이지"
+        assert t.name and t.blurb and not EMOJI.search(t.name + t.blurb + t.cover_mark + t.cover_subtitle)
+        hinge = re.search(r"--nb-hinge:\s*(\w+)", css).group(1)
+        angle = float(re.search(r"--nb-open-angle:\s*(-?[\d.]+)deg", css).group(1))
+        # 축이 왼쪽이면 음수, 오른쪽이면 양수 각도라야 표지 바깥쪽 가장자리가 보는 사람 쪽으로 넘어옴
+        assert (hinge, angle < 0) in (("left", True), ("right", False)), f"{tid}: 축 {hinge}, 각도 {angle}"
+    assert re.search(r"--nb-hinge:\s*right", (theme.THEME_DIR / "seonjang.css").read_text(encoding="utf-8")), \
+        "한국 옛 책은 오른쪽을 축으로 열림"
     print(f"테마 CSS OK ({', '.join(theme.THEMES)}: 변수 {len(theme.REQUIRED_VARS)}개, "
           "보라색·글래스모피즘·둥근 모서리·이모지·외부 불러오기·커서 없음, 모바일 폭)")
 
@@ -169,6 +184,78 @@ def check_app() -> None:
         print("알림함 페이지 OK (같은 테마 CSS, 표지 다시 안 나옴)")
 
 
+def shown(at: AppTest) -> str:
+    """지금 화면에 들어간 테마 CSS의 id (스타일은 base.css + 테마 파일 하나)."""
+    styles = [b for b in html_bodies(at) if b.lstrip().startswith("<style>")]
+    assert len(styles) == 1, len(styles)
+    hits = [tid for tid, t in theme.THEMES.items()
+            if styles[0].rstrip().endswith((theme.THEME_DIR / t.css_file).read_text(encoding="utf-8") + "</style>")]
+    assert len(hits) == 1, hits
+    return hits[0]
+
+
+def saved(user_id: str) -> str | None:
+    return profile_store.load_profile(user_id).get("ui_theme")
+
+
+def check_choose() -> None:
+    """선호 설정 '내 책 고르기'. 이벤트 테마 기간이 아닌 날로 고정 (이벤트는 check_theme_select.py)."""
+    def ok(at: AppTest) -> AppTest:
+        assert not at.exception, at.exception
+        return at
+
+    with mock.patch.object(theme, "kst_today", lambda now=None: date(2027, 1, 10)):
+        at = AppTest.from_file(APP, default_timeout=60)
+        ok(at.run())
+        radio = at.radio(key="s_theme")
+        # 1/10은 이벤트 기간 밖이라 이벤트 테마(선물 포장)는 목록에 없음 (기간 검사는 check_theme_select.py)
+        assert radio.options == [t.name for t in theme.THEMES.values() if t.period is None], radio.options
+        assert radio.value == "manuscript" and shown(at) == "manuscript" and saved(USER) == "manuscript"
+        assert at.header[0].value == "내 책 고르기"
+
+        ok(radio.set_value("seonjang").run())
+        assert shown(at) == "seonjang" and saved(USER) == "manuscript", "고르면 바로 입혀 보고, 저장 전이라 프로필은 그대로"
+        ok(at.radio(key="s_theme").set_value("passport").run())
+        assert shown(at) == "passport"
+        ok(at.button(key="s_load").click().run())
+        assert at.radio(key="s_theme").value == "manuscript" and shown(at) == "manuscript", "불러오기로 저장값 복귀"
+        print("내 책 고르기 미리보기 OK (고르면 바로 그 CSS, 저장 전 프로필 그대로, 불러오기로 복귀)")
+
+        ok(at.radio(key="s_theme").set_value("seonjang").run())
+        ok(at.button(key="s_save").click().run())
+        assert saved(USER) == "seonjang" and shown(at) == "seonjang", "저장하면 프로필 ui_theme"
+        assert any("저장했습니다" in m.value for m in at.success)
+        ok(at.switch_page("inbox_page.py").run())
+        assert at.title[0].value == "알림함" and shown(at) == "seonjang"
+        print("저장 OK (프로필 ui_theme=seonjang, 알림함도 같은 책)")
+
+        now = {"t": 5000.0}
+        with mock.patch.object(theme, "_clock", lambda: now["t"]):
+            fresh = AppTest.from_file(APP, default_timeout=60)
+            ok(fresh.run())
+            covers = [b for b in html_bodies(fresh) if is_cover(b)]
+            assert len(covers) == 1 and "nb-theme-seonjang" in covers[0], "새 세션은 표지부터 저장한 책"
+            assert shown(fresh) == "seonjang" and fresh.radio(key="s_theme").value == "seonjang"
+        print("새 세션 OK (표지·CSS·라디오 모두 저장한 책)")
+
+        other = {**profile_store.load_profile("sample"), "ui_theme": "passport"}
+        profile_store.save_profile(other)
+        ok(fresh.switch_page("inbox_page.py").run())
+        assert shown(fresh) == "seonjang"
+        fresh.text_input(key="i_user_id").set_value("sample")
+        ok(fresh.run())
+        assert shown(fresh) == "passport", "알림함은 보고 있는 사용자의 책"
+        print("알림함 사용자별 OK (demo는 선장본, sample은 독서 여권)")
+
+    for bad in ("purple", "", 3):
+        try:
+            profile_store.validate_profile({**other, "ui_theme": bad})
+        except profile_store.ProfileError:
+            continue
+        raise AssertionError(f"없는 테마 id를 저장하면 안 됨: {bad}")
+    print("없는 테마 id 저장 거부 OK")
+
+
 def main() -> None:
     check_css()
     check_cover()
@@ -178,6 +265,7 @@ def main() -> None:
          mock.patch.object(requests, "get", no_http), \
          mock.patch.object(requests, "post", no_http):
         check_app()
+        check_choose()
     assert not http_calls, http_calls
     print("외부 호출 0번")
     print("모두 통과")

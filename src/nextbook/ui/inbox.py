@@ -291,7 +291,8 @@ def render() -> None:
     if profile is None:
         st.error(f"'{user_id}' 프로필이 없습니다.")
         return
-    theme.use(profile.get("ui_theme"))  # 이 사용자가 고른 책으로 (다르면 새 CSS로 다시 실행)
+    # 이 사용자가 고른 책·이벤트 테마 켜기로 (다르면 새 CSS로 다시 실행)
+    theme.use(profile.get("ui_theme"))
     try:
         rows = history_store.recent_decisions(user_id, limit=LIMIT)
         pending = history_store.pending_approvals(user_id)

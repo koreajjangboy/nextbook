@@ -176,6 +176,20 @@
   color: var(--nb-paper);
 }
 
+/* 체크박스·라디오·슬라이더: config.toml의 강조색(하나뿐) 대신 테마 강조색.
+   Streamlit 1.68(react-aria) 구조 기준, 바뀌는 클래스 이름 대신 data 속성으로 고름 */
+[data-testid="stCheckbox"] label[data-selected="true"] > div:not([data-testid]),
+[data-testid="stRadioOption"][data-selected="true"] > div > div:first-child {
+  background-color: var(--nb-accent) !important;
+  border-color: var(--nb-accent) !important;
+}
+[data-testid="stCheckbox"] label > div:not([data-testid]) svg { color: var(--nb-accent-ink); stroke: var(--nb-accent-ink); }
+[data-testid="stSlider"] [role="group"] div[style*="translate(-50%"] { background-color: var(--nb-accent) !important; }
+[data-testid="stSliderThumbValue"],
+[data-testid="stSliderThumbValue"] p { color: var(--nb-accent) !important; }
+/* 채워진 막대는 Streamlit이 퍼센트 그라데이션을 직접 넣어 색만 바꿀 수 없음 → 잉크로 그은 한 줄 */
+[data-testid="stSlider"] [role="group"] > div > div:first-child { background: var(--nb-ink-soft) !important; }
+
 /* 접는 목록 */
 [data-testid="stExpander"] details {
   border: none;

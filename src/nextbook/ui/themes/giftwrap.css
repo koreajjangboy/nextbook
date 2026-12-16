@@ -1,0 +1,224 @@
+/* 이벤트 테마: 크리스마스 선물 포장 책 ('내 책 고르기'에서 12/1~12/25에만 고를 수 있음, Theme.period).
+   표지는 붉은 포장지에 금색 점무늬, 크림색 리본을 십자로 두르고 매듭을 지은 상자.
+   앞에는 끈 구멍이 뚫린 갈색 선물 꼬리표에 이름을 적었다.
+   열 때는 리본을 오른쪽으로 당겨 풀고, 포장지를 아래에서 위로 걷어 올린다 (축이 위쪽).
+   속지는 포장 안에 든 미색 카드 종이, 위쪽에 리본 띠를 두르고 오른쪽 위에 꼬리표를 단다.
+   이 파일은 변수와 꾸밈만 정한다. 구조는 base.css. 글꼴은 설치된 명조·바탕 계열. */
+
+:root {
+  --nb-desk: #1d3027;            /* 짙은 전나무색 책상 */
+  --nb-paper: #f6f0e3;           /* 미색 카드 종이 */
+  --nb-paper-deep: #e9dfca;
+  --nb-ink: #2b2520;             /* 짙은 갈색 잉크 */
+  --nb-ink-soft: #5e554b;
+  --nb-rule: #a98a4a;            /* 금박 선 */
+  --nb-accent: #9e2a2b;          /* 포장지 다홍 */
+  --nb-accent-ink: #fbf5e8;
+  --nb-ribbon: #efe4c8;          /* 크림색 리본 */
+  --nb-ribbon-edge: #b8964f;     /* 리본 가장자리 금실 */
+  --nb-gold: #c9a55a;
+  --nb-font-body: "Gowun Batang", "Nanum Myeongjo", "Noto Serif KR", "Noto Serif CJK KR",
+                  "Batang", "AppleMyungjo", serif;
+  --nb-font-title: "Nanum Myeongjo", "Noto Serif KR", "Noto Serif CJK KR", "Batang",
+                   "AppleMyungjo", serif;
+  /* 카드 종이: 고운 잡티 + 아주 옅은 사선 인쇄 무늬 + 가장자리 손때 */
+  --nb-paper-texture:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.35 0 0 0 0 0.28 0 0 0 0 0.2 0 0 0 0.06 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"),
+    repeating-linear-gradient(135deg, rgba(158, 42, 43, 0.035) 0 1px, transparent 1px 0.9rem),
+    radial-gradient(ellipse at 50% 50%, transparent 62%, rgba(120, 90, 50, 0.12) 100%);
+  /* 포장지: 다홍 바탕에 금색 점, 가는 줄 인쇄, 종이 결과 구김 */
+  --nb-cover: #962628;
+  --nb-cover-ink: #2b2520;       /* 표지 글자는 꼬리표 위에 쓰므로 잉크색 */
+  --nb-cover-texture:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='260' height='260'%3E%3Cfilter id='c'%3E%3CfeTurbulence type='turbulence' baseFrequency='0.006 0.02' numOctaves='3' seed='4' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 -7 0.55'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23c)'/%3E%3C/svg%3E"),
+    radial-gradient(circle at 50% 50%, rgba(214, 178, 98, 0.85) 0 0.09rem, transparent 0.12rem) 0 0 / 1.1rem 1.1rem,
+    radial-gradient(circle at 50% 50%, rgba(214, 178, 98, 0.5) 0 0.05rem, transparent 0.08rem) 0.55rem 0.55rem / 1.1rem 1.1rem,
+    repeating-linear-gradient(90deg, rgba(0, 0, 0, 0.06) 0 1px, transparent 1px 0.55rem),
+    radial-gradient(ellipse at 50% 45%, transparent 55%, rgba(40, 8, 8, 0.4) 100%);
+  --nb-hinge: left;              /* base의 rotateY 축. 이 테마는 아래에서 위로 걷도록 덮어씀 */
+  --nb-open-angle: -115deg;
+}
+
+/* ---- 내용 페이지 ---- */
+
+/* 위쪽 리본 띠와 오른쪽 위 꼬리표 */
+[data-testid="stMainBlockContainer"] { position: relative; }
+[data-testid="stMainBlockContainer"]::before,
+[data-testid="stMainBlockContainer"]::after {
+  content: "";
+  position: absolute;
+  pointer-events: none;
+}
+[data-testid="stMainBlockContainer"]::before {
+  top: 0.9rem;
+  left: 0;
+  right: 0;
+  height: 0.7rem;
+  background:
+    linear-gradient(var(--nb-ribbon-edge), var(--nb-ribbon-edge)) 0 0 / 100% 1px no-repeat,
+    linear-gradient(var(--nb-ribbon-edge), var(--nb-ribbon-edge)) 0 100% / 100% 1px no-repeat,
+    linear-gradient(var(--nb-accent), var(--nb-accent));
+  box-shadow: 0 1px 1px rgba(0, 0, 0, 0.18);
+}
+/* 꼬리표: 모서리 둘을 깎은 갈색 카드, 끈 구멍 */
+[data-testid="stMainBlockContainer"]::after {
+  top: 0.45rem;
+  right: 1.4rem;
+  width: 1.5rem;
+  height: 2.3rem;
+  background:
+    radial-gradient(circle at 50% 0.42rem, var(--nb-paper) 0 0.14rem, var(--nb-ribbon-edge) 0.15rem 0.2rem, transparent 0.21rem),
+    linear-gradient(#b48a57, #a77c4a);
+  clip-path: polygon(30% 0, 70% 0, 100% 22%, 100% 100%, 0 100%, 0 22%);
+  transform: rotate(6deg);
+  filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.25));
+}
+
+/* 페이지 제목: 굵게, 아래에 금실 두 줄 */
+[data-testid="stHeading"] h1 {
+  font-weight: 800;
+  font-size: 1.95rem;
+  padding: 0.6rem 0 0.4rem;
+  border-bottom: 3px double var(--nb-rule);
+}
+
+/* 단락 제목: 앞에 작은 꼬리표 모양(깎은 모서리 사각) */
+[data-testid="stHeading"] h2 {
+  font-size: 1.25rem;
+  font-weight: 800;
+  margin-top: 0.6rem;
+}
+[data-testid="stHeading"] h2::before {
+  content: "";
+  display: inline-block;
+  width: 0.55rem;
+  height: 0.85rem;
+  margin-right: 0.5rem;
+  vertical-align: -0.05rem;
+  background: var(--nb-accent);
+  clip-path: polygon(50% 0, 100% 30%, 100% 100%, 0 100%, 0 30%);
+}
+
+[data-testid="stMainBlockContainer"] h4 { font-size: 1.1rem; font-weight: 800; }
+[data-testid="stMainBlockContainer"] strong { color: var(--nb-accent); font-weight: 700; }
+[data-testid="stBaseButton-primary"] strong { color: inherit; }
+
+/* 추천 카드: 왼쪽을 붉은·크림 사선 줄무늬 끈으로 묶은 카드 */
+[class*="st-key-i_card_"] {
+  border: none !important;
+  border-bottom: 1px solid var(--nb-rule) !important;
+  padding: 0.5rem 0.8rem 0.6rem 1.1rem !important;
+  background:
+    repeating-linear-gradient(-45deg, var(--nb-accent) 0 0.3rem, var(--nb-ribbon) 0.3rem 0.6rem)
+    0 0 / 0.35rem 100% no-repeat;
+}
+
+/* 승인 요청: 리본을 십자로 두른 작은 상자 (위 띠 + 오른쪽 세로 띠) */
+[class*="st-key-i_approval_"] {
+  border: 1px solid var(--nb-ink-soft) !important;
+  padding: 0.9rem 2rem 0.8rem 0.8rem !important;
+  background:
+    linear-gradient(var(--nb-accent), var(--nb-accent)) 0 0 / 100% 0.35rem no-repeat,
+    linear-gradient(var(--nb-accent), var(--nb-accent)) calc(100% - 0.7rem) 0 / 0.35rem 100% no-repeat,
+    rgba(233, 223, 202, 0.55);
+}
+
+/* 버튼: 사각, 주 버튼은 포장지 다홍에 금실 안쪽 선 */
+[data-testid="stBaseButton-primary"] { box-shadow: inset 0 0 0 2px rgba(201, 165, 90, 0.55); }
+
+/* 알림 상자: 금실 */
+[data-testid="stAlertContainer"] {
+  border-left: 3px solid var(--nb-rule);
+  background: rgba(233, 223, 202, 0.45);
+}
+[data-testid="stMainBlockContainer"] hr { border-top: 3px double var(--nb-rule); }
+
+/* ---- 표지: 포장한 선물 ---- */
+
+/* 리본: 세로 띠 + 가로 띠 (가장자리 금실), 그리고 교차점의 매듭.
+   ::before는 리본 띠, ::after는 나비 매듭 */
+.nb-theme-giftwrap .nb-cover::before,
+.nb-theme-giftwrap .nb-cover::after {
+  content: "";
+  position: absolute;
+  pointer-events: none;
+}
+.nb-theme-giftwrap .nb-cover::before {
+  inset: 0;
+  background:
+    linear-gradient(90deg, var(--nb-ribbon-edge) 0 1px, var(--nb-ribbon) 1px calc(100% - 1px), var(--nb-ribbon-edge) calc(100% - 1px))
+      72% 0 / 2.1rem 100% no-repeat,
+    linear-gradient(var(--nb-ribbon-edge) 0 1px, var(--nb-ribbon) 1px calc(100% - 1px), var(--nb-ribbon-edge) calc(100% - 1px))
+      0 30% / 100% 2.1rem no-repeat;
+  filter: drop-shadow(0 1px 1.5px rgba(0, 0, 0, 0.35));
+  animation: nb-gift-ribbon 0.55s ease-in 0.75s forwards;
+}
+/* 나비 매듭: 두 고리(삼각) + 가운데 매듭, 늘어진 두 끝 */
+.nb-theme-giftwrap .nb-cover::after {
+  width: 5.2rem;
+  height: 3.6rem;
+  /* 리본 띠(2.1rem, 위치 72% / 30%)의 교차점 가운데에 매듭(가로 50%, 세로 38%)이 오도록 */
+  left: calc(72% - 3.06rem);
+  top: calc(30% - 0.95rem);
+  background:
+    linear-gradient(var(--nb-ribbon-edge), var(--nb-ribbon-edge)) 50% 38% / 1rem 1.1rem no-repeat,
+    linear-gradient(var(--nb-ribbon), var(--nb-ribbon));
+  clip-path: polygon(0 0, 40% 30%, 60% 30%, 100% 0, 100% 62%, 60% 46%, 78% 100%, 64% 100%, 50% 50%,
+                     36% 100%, 22% 100%, 40% 46%, 0 62%);
+  filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.4));
+  animation: nb-gift-bow 0.45s ease-in 0.6s forwards;
+}
+
+/* 선물 꼬리표: 이름을 적은 갈색 카드 (base의 표지 틀 위치·크기를 바꿈) */
+.nb-theme-giftwrap .nb-cover-frame {
+  inset: auto auto 11% 8%;
+  width: 54%;
+  height: auto;
+  padding: 1.6rem 0.9rem 1.1rem;
+  gap: 0.5rem;
+  z-index: 1;
+  background:
+    radial-gradient(circle at 50% 0.7rem, var(--nb-desk) 0 0.2rem, var(--nb-ribbon-edge) 0.21rem 0.3rem, transparent 0.31rem),
+    var(--nb-paper-texture),
+    linear-gradient(#c9a06b, #b88d58);
+  clip-path: polygon(22% 0, 78% 0, 100% 14%, 100% 100%, 0 100%, 0 14%);
+  transform: rotate(-4deg);
+  filter: drop-shadow(0 2px 2px rgba(0, 0, 0, 0.35));
+}
+.nb-theme-giftwrap .nb-cover-title { font-size: 2.1rem; font-weight: 800; }
+.nb-theme-giftwrap .nb-cover-sub { font-size: 0.8rem; line-height: 1.35; }
+.nb-theme-giftwrap .nb-cover-rule { width: 55%; border-top: 1px dashed var(--nb-cover-ink); }
+/* 기간 표시: 꼬리표 아래쪽에 작게 */
+.nb-theme-giftwrap .nb-cover p.nb-cover-mark {
+  position: static;
+  margin-top: 0.3rem;
+  font-size: 0.7rem;
+  color: var(--nb-ink-soft);
+  opacity: 1;
+}
+
+/* 포장 풀기: 리본을 오른쪽으로 당겨 빼고, 포장지를 아래에서 위로 걷어 올림 (축이 위) */
+.nb-theme-giftwrap .nb-cover {
+  transform-origin: center top;
+  animation: nb-gift-unwrap 1.05s cubic-bezier(0.5, 0.05, 0.35, 1) 1.15s forwards;
+}
+@keyframes nb-gift-bow {
+  0%   { transform: none; opacity: 1; }
+  35%  { transform: translateY(-0.3rem) scale(1.06) rotate(-4deg); opacity: 1; }
+  100% { transform: translate(5rem, -2rem) scale(0.7) rotate(24deg); opacity: 0; }
+}
+@keyframes nb-gift-ribbon {
+  0%   { transform: none; opacity: 1; }
+  100% { transform: translateX(60%) scaleY(0.4); opacity: 0; }
+}
+@keyframes nb-gift-unwrap {
+  0%   { transform: none; }
+  18%  { transform: rotateX(-8deg) skewX(-1.5deg); }
+  100% { transform: rotateX(-118deg) skewX(-3deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .nb-theme-giftwrap .nb-cover,
+  .nb-theme-giftwrap .nb-cover::before,
+  .nb-theme-giftwrap .nb-cover::after { animation: none; }
+}

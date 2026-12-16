@@ -10,12 +10,16 @@
   같은 자리에 같은 HTML이라 애니메이션이 이어지고, 그 뒤 실행부터는 그리지 않는다.
 - 사용자가 고르는 테마('내 책 고르기')는 프로필 ui_theme에 저장한다. 세션 처음에는 기본 사용자의 저장값으로,
   그 뒤에는 화면이 st.session_state["ui_theme"]을 바꾸면(선호 설정 미리보기·불러오기, 알림함 사용자) 그 테마로 그린다.
+- 이벤트 테마(지금은 크리스마스 선물 포장)도 '내 책 고르기'의 한 항목이다. 다만 고를 수 있는 기간(period, KST)이
+  있어 그 기간에만 목록에 나오고, 기간 밖에서는 저장돼 있어도 기본 테마로 보인다 (자동으로 입히지 않음).
+  기간 판단은 is_available() 하나, 보여 줄 테마는 resolve().
 - 커서·클릭 효과는 나중 작업 (CONCEPT.md 3장 ③ '나중에 할 것').
 """
 
 import html
 import time
 from dataclasses import dataclass
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
 import streamlit as st
@@ -42,6 +46,12 @@ class Theme:
     cover_subtitle: str
     cover_mark: str    # 표지 아래쪽 작은 표시 (글자만, 이모지 쓰지 않음)
     blurb: str = ""    # '내 책 고르기'에서 이름 옆 한 줄 설명
+    # 고를 수 있는 기간 ((시작 월, 일), (끝 월, 일)), 양 끝 포함, KST. None이면 언제나 (이벤트 테마만 씀)
+    period: tuple[tuple[int, int], tuple[int, int]] | None = None
+
+    def period_text(self) -> str:
+        (m1, d1), (m2, d2) = self.period
+        return f"{m1}월 {d1}일~{'' if m1 == m2 else f'{m2}월 '}{d2}일"
 
 
 # id는 프로필 ui_theme 값 (profile_store.UI_THEMES와 같아야 함, check_theme.py가 확인)
@@ -55,13 +65,50 @@ THEMES: dict[str, Theme] = {
     "passport": Theme("passport", "독서 여권", "passport.css",
                       cover_subtitle="도서관을 오가는 독서 비서", cover_mark="독서 여권",
                       blurb="무늬 인쇄 속지에 도장. 수첩처럼 왼쪽으로 펼침"),
-    # 선물 포장(이벤트 테마)도 CSS 파일만 추가해 여기에 등록한다.
+    # 이벤트 테마: 기간에만 고를 수 있음. 이벤트를 늘리면 period를 붙여 여기에 더한다
+    "giftwrap": Theme("giftwrap", "선물 포장 책 (크리스마스)", "giftwrap.css",
+                      cover_subtitle="올해 끝자락에 도착한 독서 비서", cover_mark="12월 1일부터 25일까지",
+                      blurb="붉은 포장지에 리본. 리본을 풀고 포장지를 걷어 올림",
+                      period=((12, 1), (12, 25))),
 }
+KST = timezone(timedelta(hours=9), "KST")
 
 
 def get_theme(theme_id: str | None) -> Theme:
-    """없는 테마 id면 기본 테마."""
+    """등록된 테마. 없는 id면 기본 테마 (기간은 보지 않음 → resolve)."""
     return THEMES.get(theme_id or "", THEMES[DEFAULT_THEME])
+
+
+def kst_today(now: datetime | None = None) -> date:
+    """한국 시간(KST) 기준 오늘. now가 시간대 없는 값이면 UTC로 본다."""
+    now = now or datetime.now(timezone.utc)
+    if now.tzinfo is None:
+        now = now.replace(tzinfo=timezone.utc)
+    return now.astimezone(KST).date()
+
+
+def is_available(theme_id: str | None, day: date | None = None) -> bool:
+    """그날(KST, 없으면 오늘) 고를 수 있는·보여 줄 수 있는 테마인지. 기간 없는 테마는 늘 True."""
+    theme = get_theme(theme_id)
+    if theme.period is None:
+        return True
+    day = day or kst_today()
+    start, end = theme.period
+    today = (day.month, day.day)
+    # 해를 넘기는 기간(예: 12/20~1/5)도 받는다
+    return start <= today <= end if start <= end else (today >= start or today <= end)
+
+
+def available_themes(day: date | None = None) -> list[str]:
+    """'내 책 고르기'에 보일 테마 id (등록 순서). 기간 밖 이벤트 테마는 빠진다."""
+    day = day or kst_today()
+    return [tid for tid in THEMES if is_available(tid, day)]
+
+
+def resolve(theme_id: str | None, day: date | None = None) -> str:
+    """보여 줄 테마 id: 고른 테마가 그날 고를 수 없으면(이벤트 기간이 끝남) 기본 테마."""
+    tid = get_theme(theme_id).id
+    return tid if is_available(tid, day) else DEFAULT_THEME
 
 
 def theme_css(theme_id: str | None = None) -> str:
@@ -93,31 +140,33 @@ def cover_html(theme_id: str | None = None) -> str:
 
 
 def saved_theme(user_id: str) -> str:
-    """프로필에 저장된 테마('내 책 고르기'). 프로필이 없거나 DB를 못 읽으면 기본 테마."""
+    """프로필에 저장된 테마('내 책 고르기', 기간은 보지 않음). 프로필이 없거나 DB를 못 읽으면 기본 테마."""
     from nextbook import profile_store  # 화면 밖 검사(check_css 등)가 DB 없이 이 모듈을 쓰도록 늦게 불러옴
 
     try:
-        profile = profile_store.load_profile(user_id)
+        profile = profile_store.load_profile(user_id) or {}
     except Exception:
-        return DEFAULT_THEME
-    return get_theme((profile or {}).get("ui_theme")).id
+        profile = {}
+    return get_theme(profile.get("ui_theme")).id
 
 
 def current_theme_id(user_id: str | None = None) -> str:
-    """지금 세션의 테마. 세션 처음에는 user_id 프로필에 저장된 테마로 정한다.
-    그 뒤에는 화면이 정한 값(선호 설정 '내 책 고르기' 미리보기, 불러온 프로필)을 따른다."""
+    """지금 세션에 보여 줄 테마. 세션 처음에는 user_id 프로필에 저장된 테마로 정하고,
+    그 뒤에는 화면이 정한 값(선호 설정 미리보기, 불러온 프로필)을 따른다.
+    고른 테마가 오늘 고를 수 없는 이벤트 테마면(기간이 끝남) 기본 테마 (resolve)."""
     s = st.session_state
     if "ui_theme" not in s:
         s["ui_theme"] = saved_theme(user_id) if user_id else DEFAULT_THEME
-    return get_theme(s["ui_theme"]).id
+    return resolve(s["ui_theme"])
 
 
 def use(theme_id: str | None) -> None:
-    """페이지가 그리는 중에 테마를 바꾼다. 이미 그 테마면 아무것도 하지 않고,
+    """페이지가 그리는 중에 고른 테마를 바꾼다. 이미 같으면 아무것도 하지 않고,
     다르면 이번 실행의 CSS가 이미 들어갔으므로 다시 실행해 새 CSS로 그린다."""
+    s = st.session_state
     tid = get_theme(theme_id).id
-    if st.session_state.get("ui_theme") != tid:
-        st.session_state["ui_theme"] = tid
+    if s.get("ui_theme") != tid:
+        s["ui_theme"] = tid
         st.rerun()
 
 

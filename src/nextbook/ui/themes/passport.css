@@ -1,0 +1,184 @@
+/* D 독서 여권: 위조 방지 무늬(겹친 동심원 선)를 인쇄한 옅은 속지, 감청 잉크, 청록 도장.
+   표지는 짙은 남색 수첩에 금박 문장과 전자여권 표시. 왼쪽을 축으로 넘긴다.
+   단락 제목은 이중 테두리 입국 도장, 카드는 절취선으로 나눈 사증 칸, 쪽 아래에는 기계 판독 줄.
+   이 파일은 변수와 꾸밈만 정한다. 구조와 표지 애니메이션은 base.css.
+   글꼴은 설치된 고딕 계열을 차례로 쓰고 외부에서 받지 않는다. */
+
+:root {
+  --nb-desk: #21272c;            /* 짙은 회청색 책상 */
+  --nb-paper: #ecefe5;           /* 옅은 녹회색 속지 */
+  --nb-paper-deep: #dde3d5;
+  --nb-ink: #1c2833;             /* 감청 인쇄 잉크 */
+  --nb-ink-soft: #4a5866;
+  --nb-rule: #8a9ea4;            /* 무늬 인쇄 선 */
+  --nb-accent: #24675f;          /* 도장 잉크 (청록) */
+  --nb-accent-ink: #eef1e8;
+  --nb-gold: #c6a65c;
+  --nb-font-body: "Pretendard", "Noto Sans KR", "Noto Sans CJK KR", "Malgun Gothic",
+                  "Apple SD Gothic Neo", sans-serif;
+  --nb-font-title: "Pretendard", "Noto Sans KR", "Noto Sans CJK KR", "Malgun Gothic",
+                   "Apple SD Gothic Neo", sans-serif;
+  --nb-font-mrz: "OCR-B", "OCR B", "Consolas", "Courier New", monospace;
+  /* 속지: 두 귀퉁이에서 퍼지는 가는 동심원이 겹쳐 생기는 물결 무늬 + 고운 종이 잡티 */
+  --nb-paper-texture:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='200'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.95' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.2 0 0 0 0 0.26 0 0 0 0 0.28 0 0 0 0.06 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"),
+    repeating-radial-gradient(circle at 0% 100%, transparent 0 7px, rgba(70, 110, 120, 0.075) 7px 8px),
+    repeating-radial-gradient(circle at 100% 0%, transparent 0 9px, rgba(60, 120, 110, 0.055) 9px 10px),
+    radial-gradient(ellipse at 50% 40%, rgba(236, 239, 229, 0.65) 30%, transparent 75%);
+  /* 표지: 짙은 남색 수첩, 오돌토돌한 결 */
+  --nb-cover: #1c2f45;
+  --nb-cover-ink: #c6a65c;
+  --nb-cover-texture:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='200'%3E%3Cfilter id='p'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='1.1' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0.02 0 0 0 0 0.05 0 0 0 0.45 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23p)'/%3E%3C/svg%3E"),
+    linear-gradient(100deg, rgba(255, 255, 255, 0.05), rgba(255, 255, 255, 0) 40%),
+    linear-gradient(90deg, rgba(0, 0, 0, 0.4), rgba(0, 0, 0, 0) 6%);
+  --nb-hinge: left;
+  --nb-open-angle: -112deg;
+}
+
+/* ---- 내용 페이지 ---- */
+
+/* 인쇄 잉크는 번지지 않지만, 도장과 손글씨만 살짝 번짐 (아래 h2) */
+[data-testid="stMainBlockContainer"] p,
+[data-testid="stMainBlockContainer"] li { text-shadow: 0 0 0.3px rgba(28, 40, 51, 0.4); }
+
+/* 쪽 아래 기계 판독 줄. 자리를 차지하지 않고, 아래 여백을 늘려 글과 겹치지 않게 */
+[data-testid="stMainBlockContainer"] { position: relative; padding-bottom: 4rem; }
+[data-testid="stMainBlockContainer"]::after {
+  /* 글자·숫자 바로 앞의 부등호는 CSS 이스케이프(\00003C)로 씀.
+     그대로 쓰면 st.html의 HTML 정리가 태그로 보고 스타일 요소를 통째로 지움 */
+  content: "PB\00003CKOR<\00003CDAUMCHAEK<<<<<<<<<<<<<<<<<<<<<<<<<<<\A NB0000001\00003C0KOR2701013<<<<<<<<<<<<<<<<<<<<<<<";
+  white-space: pre;
+  position: absolute;
+  left: 1.1rem;
+  right: 1.1rem;
+  bottom: 1rem;
+  overflow: hidden;
+  font-family: var(--nb-font-mrz);
+  font-size: 0.68rem;
+  line-height: 1.35;
+  letter-spacing: 0;
+  color: var(--nb-ink-soft);
+  opacity: 0.5;
+  pointer-events: none;
+}
+/* 같은 쪽 위쪽 테두리: 무늬 인쇄 띠 */
+[data-testid="stMainBlockContainer"]::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 0.45rem;
+  background: repeating-linear-gradient(90deg, rgba(36, 103, 95, 0.28) 0 1px, transparent 1px 4px),
+              linear-gradient(rgba(36, 103, 95, 0.1), rgba(36, 103, 95, 0.1));
+  border-bottom: 1px solid rgba(36, 103, 95, 0.35);
+  pointer-events: none;
+}
+
+/* 페이지 제목: 신원면 머리글처럼 굵은 고딕과 두 줄 */
+[data-testid="stHeading"] h1 {
+  font-weight: 800;
+  font-size: 1.85rem;
+  letter-spacing: 0;
+  padding-bottom: 0.3rem;
+  border-bottom: 2px solid var(--nb-ink);
+  box-shadow: 0 3px 0 -2px var(--nb-rule), 0 5px 0 -2px var(--nb-rule);
+}
+
+/* 단락 제목: 이중 테두리 입국 도장. 살짝 기울고 잉크가 고르지 않음 */
+[data-testid="stHeading"] h2 {
+  display: inline-block;
+  margin: 0.9rem 0 0.2rem 0.15rem;
+  padding: 0.15rem 0.55rem 0.1rem;
+  font-size: 1.1rem;
+  font-weight: 800;
+  color: var(--nb-accent);
+  border: 2px solid var(--nb-accent);
+  outline: 1px solid var(--nb-accent);
+  outline-offset: 2px;
+  opacity: 0.88;
+  transform: rotate(-1.6deg);
+  text-shadow: 0 0 0.8px rgba(36, 103, 95, 0.7);
+}
+
+/* 책 제목 */
+[data-testid="stMainBlockContainer"] h4 { font-size: 1.08rem; font-weight: 800; }
+[data-testid="stMainBlockContainer"] strong { color: var(--nb-ink); font-weight: 700; }
+[data-testid="stBaseButton-primary"] strong { color: inherit; }
+[data-testid="stCaptionContainer"] p { font-style: normal; }
+
+/* 추천 카드: 위쪽 절취선으로 나눈 사증 칸 */
+[class*="st-key-i_card_"] {
+  border: none !important;
+  border-top: 1px dashed var(--nb-ink-soft) !important;
+  padding: 0.7rem 0.1rem 0.5rem !important;
+  background: transparent;
+}
+
+/* 승인 요청: 아직 찍지 않은 도장 자리 (이중 테두리) */
+[class*="st-key-i_approval_"] {
+  border: 2px solid var(--nb-accent) !important;
+  outline: 1px solid var(--nb-accent);
+  outline-offset: 3px;
+  margin: 4px;
+  padding: 0.8rem !important;
+  background: rgba(36, 103, 95, 0.05);
+}
+
+/* 버튼: 가는 인쇄선 사각. 주 버튼은 도장 잉크 */
+[data-testid^="stBaseButton-"] { border-width: 1px; }
+[data-testid="stBaseButton-primary"] { font-weight: 700; }
+
+[data-testid="stAlertContainer"] {
+  border-left: 3px solid var(--nb-accent);
+  background: rgba(221, 227, 213, 0.6);
+}
+
+[data-testid="stMainBlockContainer"] hr { border-top: 1px dashed var(--nb-ink-soft); }
+
+/* ---- 표지 ---- */
+.nb-theme-passport .nb-cover-frame {
+  justify-content: flex-start;
+  padding-top: 1.6rem;
+  gap: 0.6rem;
+}
+.nb-theme-passport .nb-cover-title { font-size: 2.3rem; font-weight: 800; }
+.nb-theme-passport .nb-cover-rule { width: 30%; }
+.nb-theme-passport .nb-cover-sub { font-size: 0.85rem; }
+.nb-theme-passport .nb-cover-mark { font-size: 0.95rem; font-weight: 700; opacity: 0.95; bottom: 1.4rem; }
+/* 금박 글씨: 눌러 찍은 자국 */
+.nb-theme-passport .nb-cover p { text-shadow: 0 1px 0 rgba(0, 0, 0, 0.55); }
+/* 가운데 문장: 두 겹 고리 안의 '冊' (원은 그라데이션으로 그림) */
+.nb-theme-passport .nb-cover::before {
+  content: "\518A";
+  position: absolute;
+  left: 50%;
+  top: 54%;
+  width: 6rem;
+  height: 6rem;
+  margin: -3rem 0 0 -3rem;
+  display: grid;
+  place-items: center;
+  font-family: "Nanum Myeongjo", "Noto Serif KR", "Batang", serif;
+  font-size: 2.4rem;
+  color: var(--nb-cover-ink);
+  text-shadow: 0 1px 0 rgba(0, 0, 0, 0.55);
+  background: radial-gradient(circle closest-side, transparent 0 82%, var(--nb-cover-ink) 82% 85%,
+                              transparent 85% 91%, var(--nb-cover-ink) 91% 96%, transparent 96%);
+}
+/* 전자여권 표시: 사각 안의 원과 가로선 */
+.nb-theme-passport .nb-cover::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  bottom: 4.5rem;
+  width: 2.1rem;
+  height: 1.3rem;
+  margin-left: -1.05rem;
+  border: 1.5px solid var(--nb-cover-ink);
+  background:
+    radial-gradient(circle closest-side, var(--nb-cover) 0 62%, var(--nb-cover-ink) 62% 82%, transparent 82%) center / 0.8rem 0.8rem no-repeat,
+    linear-gradient(var(--nb-cover-ink), var(--nb-cover-ink)) center / 100% 1.5px no-repeat;
+}
+.nb-theme-passport .nb-first-title { font-weight: 800; }

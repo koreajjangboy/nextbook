@@ -101,7 +101,7 @@ def fill_state(profile: dict) -> None:
     s["s_lon"] = float(point["lon"]) if point else DEFAULT_CENTER[1]
     s["s_label"] = (point or {}).get("label") or ""
     s["s_radius"] = int(round(profile.get("nearby_radius_km", profile_store.DEFAULT_RADIUS_KM)))
-    s["s_theme"] = theme.get_theme(profile.get("ui_theme")).id
+    s["s_theme"] = theme.resolve(profile.get("ui_theme"))  # 기간이 끝난 이벤트 테마면 기본 테마
     s["s_search_results"] = None
 
 
@@ -135,6 +135,7 @@ def build_profile(s) -> tuple[dict, list[str]]:
     profile["alert_level"] = s["s_alert"]
     profile["approval_required"] = [a for a in ACTIONS if s[f"s_appr_{a}"]]
     profile["ui_theme"] = theme.get_theme(s.get("s_theme")).id
+    profile.pop("event_theme", None)  # 예전 '이벤트 테마 자동 켜기' 항목 (이벤트 테마도 고르는 책이 됨)
     return profile, errors
 
 
@@ -211,13 +212,28 @@ def _show(notice_key: str) -> None:
 
 # ---- 화면 ----
 
+def _theme_caption(t: theme.Theme) -> str:
+    if t.period is None:
+        return t.blurb
+    return f"{t.blurb} — {t.period_text()}에만 고를 수 있음 (기간이 지나면 기본 책으로 보임)"
+
+
 def _theme_section() -> None:
+    s = st.session_state
     st.header("내 책 고르기")
     st.caption("앱의 겉모습입니다. 고르면 바로 입혀 보고, '저장'을 눌러야 다음에 열 때도 이 책으로 펼쳐집니다.")
-    ids = list(theme.THEMES)
+    today = theme.kst_today()
+    ids = theme.available_themes(today)  # 기간 밖 이벤트 테마는 목록에 없음
+    if s["s_theme"] not in ids:  # 화면을 연 채 이벤트 기간이 끝난 경우
+        s["s_theme"] = theme.resolve(s["s_theme"], today)
+        s["ui_theme"] = s["s_theme"]
     st.radio("책", options=ids, key="s_theme", format_func=lambda t: theme.THEMES[t].name,
-             captions=[theme.THEMES[t].blurb for t in ids], on_change=_preview_theme,
+             captions=[_theme_caption(theme.THEMES[t]) for t in ids], on_change=_preview_theme,
              label_visibility="collapsed")
+    saved = theme.get_theme(s["s_base"].get("ui_theme"))
+    if not theme.is_available(saved.id, today):
+        st.caption(f"저장된 '{saved.name}'은 고를 수 있는 기간({saved.period_text()})이 지나 "
+                   f"'{theme.THEMES[theme.DEFAULT_THEME].name}'으로 보입니다.")
 
 
 def _libraries_section() -> None:

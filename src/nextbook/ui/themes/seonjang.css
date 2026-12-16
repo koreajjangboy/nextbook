@@ -21,7 +21,7 @@
   /* 한지: 고운 잡티 + 가늘게 엉킨 닥 섬유 + 아주 옅은 얼룩 */
   --nb-paper-texture:
     url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.3 0 0 0 0 0.26 0 0 0 0 0.2 0 0 0 0.07 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"),
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='300' height='300'%3E%3Cfilter id='f'%3E%3CfeTurbulence type='turbulence' baseFrequency='0.012 0.035' numOctaves='3' seed='7' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.42 0 0 0 0 0.36 0 0 0 0 0.27 0 0 0 -9 1.1'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23f)'/%3E%3C/svg%3E"),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='300' height='300'%3E%3Cfilter id='f'%3E%3CfeTurbulence type='turbulence' baseFrequency='0.012 0.035' numOctaves='3' seed='7' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.42 0 0 0 0 0.36 0 0 0 0 0.27 0 0 0 -7 0.32'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23f)'/%3E%3C/svg%3E"),
     radial-gradient(ellipse 45% 35% at 85% 15%, rgba(140, 110, 60, 0.07), transparent 70%),
     radial-gradient(ellipse at 50% 50%, transparent 60%, rgba(120, 95, 55, 0.14) 100%);
   /* 표지: 치자 물들인 종이에 능화문(마름모 꽃무늬)을 눌러 찍고, 손때로 가장자리가 짙어짐 */
@@ -191,7 +191,7 @@
     linear-gradient(var(--nb-thread), var(--nb-thread)) 0.2rem 50% / 1.15rem 2px no-repeat,
     linear-gradient(var(--nb-thread), var(--nb-thread)) 0.2rem 72.8% / 1.15rem 2px no-repeat,
     linear-gradient(var(--nb-thread), var(--nb-thread)) 0.2rem 93.4% / 1.15rem 2px no-repeat,
-    linear-gradient(var(--nb-thread), var(--nb-thread)) 0.2rem 6.6% / 2px 87% no-repeat,
+    linear-gradient(var(--nb-thread), var(--nb-thread)) 0.2rem 50% / 2px 87.6% no-repeat,
     linear-gradient(90deg, transparent, rgba(0, 0, 0, 0.18));
 }
 .nb-theme-seonjang .nb-first-title { font-weight: 800; }
