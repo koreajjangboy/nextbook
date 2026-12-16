@@ -134,9 +134,9 @@ def check_app() -> None:
     assert shown(at) == (PICKED, PICKED), "기간 중이라도 고른 책 그대로 (자동으로 입히지 않음)"
     assert radio_ids(at) == list(theme.THEMES), radio_ids(at)
     assert at.radio(key="s_theme").value == PICKED
-    assert "12월 1일~25일에만 고를 수 있음" in " ".join(at.radio(key="s_theme").proto.captions)
+    assert "고를 수 있음" not in " ".join(at.radio(key="s_theme").proto.captions), "기간 안내 문구는 뺌"
     assert all(c.key != "s_event_theme" for c in at.checkbox), "예전 '이벤트 기간에는 이벤트 책으로 보기' 체크박스는 없앰"
-    print("기간 중 기본 동작 OK (고른 책 그대로, 목록에 선물 포장 + 기간 안내)")
+    print("기간 중 기본 동작 OK (고른 책 그대로, 목록에 선물 포장)")
 
     at.radio(key="s_theme").set_value(GIFT)
     run(at, dec16)

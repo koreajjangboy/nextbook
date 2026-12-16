@@ -246,6 +246,32 @@
   text-underline-offset: 2px;
 }
 [data-testid="stMainBlockContainer"] a.nb-lib-link:hover { color: var(--nb-ink); }
+/* 책 카드 전체를 상태 색으로: 글이 잘 읽히게 바탕은 아주 옅게, 왼쪽 굵은 선과 제목은 진하게.
+   색만으로 구분하지 않도록 상태 도장 글자는 그대로 둔다 */
+[class*="st-key-b_book_available_"],
+[class*="st-key-b_book_on_loan_"],
+[class*="st-key-b_book_unknown_"] {
+  border-radius: 0 !important;
+  border-width: 1px 1px 1px 4px !important;
+  border-style: solid !important;
+}
+[class*="st-key-b_book_available_"] {
+  background: color-mix(in srgb, var(--nb-ok) 9%, transparent) !important;
+  border-color: color-mix(in srgb, var(--nb-ok) 40%, transparent) !important;
+  border-left-color: var(--nb-ok) !important;
+}
+[class*="st-key-b_book_on_loan_"] {
+  background: color-mix(in srgb, var(--nb-busy) 8%, transparent) !important;
+  border-color: color-mix(in srgb, var(--nb-busy) 40%, transparent) !important;
+  border-left-color: var(--nb-busy) !important;
+}
+[class*="st-key-b_book_unknown_"] {
+  border-color: var(--nb-rule) !important;
+  border-left-style: dashed !important;
+  border-left-color: var(--nb-ink-soft) !important;
+}
+[class*="st-key-b_book_available_"] .nb-book-title { color: var(--nb-ok); }
+[class*="st-key-b_book_on_loan_"] .nb-book-title { color: var(--nb-busy); }
 .st-key-b_metric_available [data-testid="stMetricValue"],
 .st-key-b_metric_available [data-testid="stMetricValue"] div { color: var(--nb-ok); }
 .st-key-b_metric_on_loan [data-testid="stMetricValue"],

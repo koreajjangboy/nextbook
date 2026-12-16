@@ -1,4 +1,5 @@
 """도서 검색 페이지: 책 이름으로 찾아 주 이용 도서관 전체의 소장·대출 가능 여부를 정리해 보여 준다.
+'선호 도서 검색' 버튼은 선호 설정의 관심 키워드마다 제목 검색해 같은 방식으로 정리한다 (제외 조건·읽은 책은 뺌).
 
 검색 한 번(또는 '더 보기' 한 번)에 책 PAGE_SIZE권씩:
 1. 제목 검색 (srchBooks) 1번 → ISBN
@@ -18,7 +19,7 @@ from concurrent.futures import ThreadPoolExecutor
 
 import streamlit as st
 
-from nextbook import library_api, library_store, profile_store
+from nextbook import library_api, library_store, prefilter, profile_store
 from nextbook.ui import theme
 
 DEFAULT_USER = "demo"
@@ -75,14 +76,42 @@ def book_states(isbn: str, libs: list[dict], regions: dict[str, int]) -> list[di
     return states
 
 
-def search_page(title: str, libraries: list[dict], page: int = 1, skip_isbns: set[str] = frozenset()) -> dict:
-    """제목 검색의 page쪽 책들을 주 이용 도서관 기준으로 정리한다.
-    돌려주는 값: {"rows": [{"book", "status", "libs"}], "total": 검색된 전체 책 수, "page": page}"""
-    found, total = library_api.search_books_page(title=title, page=page, page_size=PAGE_SIZE)
-    books, seen = [], set(skip_isbns)
+def _loans(book: dict) -> int:
+    try:
+        return int(book.get("loan_count") or 0)
+    except ValueError:
+        return 0
+
+
+def _fetch(query: str | list[str], page: int) -> tuple[list[dict], int, bool]:
+    """검색어(제목) 또는 선호 키워드 목록으로 page쪽 책을 받는다. (책, 전체 수, 다음 쪽 있음)
+    선호 키워드는 키워드마다 PAGE_SIZE를 나눠 제목 검색으로 받고, 전국 대출 많은 순으로 합친다.
+    (정보나루 keyword 검색은 '데이터'에 소설 등 제목과 무관한 책까지 섞여 나와 제목 검색을 쓴다. 12/16 실제 확인)"""
+    if isinstance(query, str):
+        found, total = library_api.search_books_page(title=query, page=page, page_size=PAGE_SIZE)
+        return found, total, page * PAGE_SIZE < total
+    per = max(1, -(-PAGE_SIZE // len(query)))
+    found, total, more = [], 0, False
+    for kw in query:
+        books, n = library_api.search_books_page(title=kw, page=page, page_size=per)
+        found += books
+        total += n
+        more = more or page * per < n
+    return sorted(found, key=lambda b: -_loans(b)), total, more
+
+
+def search_page(query: str | list[str], libraries: list[dict], page: int = 1,
+                skip_isbns: set[str] = frozenset(), profile: dict | None = None) -> dict:
+    """제목 검색(query가 글자) 또는 선호 도서 검색(query가 관심 키워드 목록)의 page쪽 책들을
+    주 이용 도서관 기준으로 정리한다. profile을 주면 제외 조건에 걸린 책과 이미 읽은 책은 뺀다.
+    돌려주는 값: {"rows": [{"book", "status", "libs"}], "total": 검색된 전체 책 수, "page": page, "more": 다음 쪽 있음}"""
+    found, total, more = _fetch(query, page)
+    exclude = (profile or {}).get("exclude") or {}
+    read = {b.get("isbn13") for b in (profile or {}).get("read_books", [])}
+    books, seen = [], set(skip_isbns) | read
     for b in found:
         isbn = (b.get("isbn13") or "").strip()
-        if isbn and isbn not in seen:
+        if isbn and isbn not in seen and not (profile and prefilter.excluded(b, exclude)):
             seen.add(isbn)
             books.append(b)
     libs = sorted(libraries, key=lambda x: x.get("priority") or 99)
@@ -93,7 +122,7 @@ def search_page(title: str, libraries: list[dict], page: int = 1, skip_isbns: se
     with ThreadPoolExecutor(max_workers=WORKERS) as pool:
         all_states = list(pool.map(lambda b: book_states(b["isbn13"], libs, regions), books))
     rows = [{"book": b, "status": book_status(st_), "libs": st_} for b, st_ in zip(books, all_states)]
-    return {"rows": rows, "total": total, "page": page}
+    return {"rows": rows, "total": total, "page": page, "more": more}
 
 
 def summarize(rows: list[dict]) -> dict:
@@ -133,30 +162,53 @@ def library_rank(row: dict) -> tuple[int, int]:
     return (good[0] if good else len(libs), -len(good))
 
 
-def sort_rows(rows: list[dict], query: str) -> list[dict]:
+def sort_rows(rows: list[dict], query: str | list[str]) -> list[dict]:
     """정렬 순서: ① 제목이 맞는 정도 → ② 대출 가능·대출 중·확인 못 함 → ③ 전국 대출 건수 많은 순
-    → ④ 앞 순위 주 이용 도서관에서 빌릴 수 있는 책, 빌릴 수 있는 도서관이 많은 책."""
+    → ④ 앞 순위 주 이용 도서관에서 빌릴 수 있는 책, 빌릴 수 있는 도서관이 많은 책.
+    선호 도서 검색(키워드 목록)이면 ①은 가장 잘 맞는 키워드 기준."""
+    queries = [query] if isinstance(query, str) else query
+
     def key(r):
-        try:
-            loans = int(r["book"].get("loan_count") or 0)
-        except ValueError:
-            loans = 0
-        return (title_match(query, r["book"].get("bookname") or ""), STATUS[r["status"]][1], -loans, library_rank(r))
+        name = r["book"].get("bookname") or ""
+        match = min(title_match(q, name) for q in queries)
+        return (match, STATUS[r["status"]][1], -_loans(r["book"]), library_rank(r))
     return sorted(rows, key=key)
 
 
 # ---- 화면 ----
 # 버튼 콜백은 할 일만 적어 두고(b_todo), 실제 조회는 화면을 그리는 중에 진행 표시와 함께 한다.
 
+# 이 페이지의 입력·버튼 콜백은 b_act를 남긴다. b_act 없이 다시 그려지면(메뉴의 '도서 검색'을 다시 누름,
+# 다른 메뉴에서 돌아옴) 초기 화면으로. 검색 중에 누르면 진행 중인 조회가 끝나는 대로 결과를 버리고 초기 화면.
+
 def _search() -> None:
     s = st.session_state
     query = s["b_q"].strip()
     s["b_rows"], s["b_error"], s["b_query"] = None, None, query
     s["b_todo"] = "search" if query else None
+    s["b_act"] = True
+
+
+def _search_prefs() -> None:
+    """'선호 도서 검색': 선호 설정의 관심 키워드로 같은 방식으로 찾는다 (제외 조건·읽은 책은 뺌)."""
+    s = st.session_state
+    keywords = [k for k in ((s["b_profile"].get("interests") or {}).get("keywords") or []) if k.strip()]
+    s["b_q"] = ""
+    s["b_rows"], s["b_query"], s["b_act"] = None, keywords, True
+    s["b_error"] = None if keywords else "선호 설정에 관심 키워드가 없습니다. '선호 설정' 메뉴에서 키워드를 넣어 주세요."
+    s["b_todo"] = "search" if keywords else None
 
 
 def _more() -> None:
     st.session_state["b_todo"] = "more"
+    st.session_state["b_act"] = True
+
+
+def _reset() -> None:
+    s = st.session_state
+    s["b_q"] = ""
+    for key in ("b_rows", "b_error", "b_todo", "b_query", "b_total", "b_page", "b_has_more"):
+        s.pop(key, None)
 
 
 def _run_todo() -> None:
@@ -169,12 +221,13 @@ def _run_todo() -> None:
     seen = {r["book"]["isbn13"] for r in s["b_rows"] or []} if todo == "more" else set()
     try:
         with st.spinner(f"주 이용 도서관에서 책 {PAGE_SIZE}권을 확인하는 중입니다..."):
-            result = search_page(s["b_query"], s["b_libraries"], page=page, skip_isbns=seen)
+            prefs = s["b_profile"] if isinstance(s["b_query"], list) else None  # 선호 도서 검색만 제외 조건 적용
+            result = search_page(s["b_query"], s["b_libraries"], page=page, skip_isbns=seen, profile=prefs)
     except Exception as e:
         s["b_error"] = f"도서 검색 실패: {e}"
         return
     s["b_rows"] = (s["b_rows"] or []) + result["rows"] if todo == "more" else result["rows"]
-    s["b_total"], s["b_page"] = result["total"], page
+    s["b_total"], s["b_page"], s["b_has_more"] = result["total"], page, result["more"]
 
 
 def _tag(status: str) -> str:
@@ -194,8 +247,9 @@ def _book_item(i: int, row: dict, homepages: dict[str, str]) -> None:
     b = row["book"]
     # 제목은 HTML로 그린다. 정보나루 제목 끝의 공백이 마크다운 '**…**'를 깨뜨려 별표가 그대로 보였음
     title = html.escape((b.get("bookname") or "제목 없음").strip())
-    with st.container(border=True, key=f"b_book_{i}"):
-        st.markdown(f"<strong>{title}</strong> {_tag(row['status'])}", unsafe_allow_html=True)
+    # 카드 전체(옅은 바탕·왼쪽 굵은 선)와 제목을 상태 색으로 (base.css의 st-key-b_book_<상태>_)
+    with st.container(border=True, key=f"b_book_{row['status']}_{i}"):
+        st.markdown(f'<strong class="nb-book-title">{title}</strong> {_tag(row["status"])}', unsafe_allow_html=True)
         meta = [html.escape(str(x).strip()) for x in (b.get("authors"), b.get("publisher"), b.get("publication_year")) if x]
         if meta:
             st.markdown(f'<span class="nb-book-meta">{" · ".join(meta)}</span>', unsafe_allow_html=True)
@@ -229,12 +283,15 @@ def render() -> None:
     if not libraries:
         st.info("등록된 주 이용 도서관이 없습니다. '주 이용 도서관' 메뉴에서 먼저 등록하세요.")
         return
-    s["b_libraries"] = libraries
-    st.caption(f"주 이용 도서관 {len(libraries)}곳에서 찾습니다. 대출 가능 여부는 전날 기준입니다.")
+    s["b_libraries"], s["b_profile"] = libraries, profile
+    if not s.pop("b_act", False):  # 메뉴로 들어오거나 다시 누름 → 초기 화면
+        _reset()
 
     query_col, button_col = st.columns([4, 1], vertical_alignment="bottom")
     query_col.text_input("책 이름", key="b_q", placeholder="예: 데이터 분석", on_change=_search)
     button_col.button("검색", key="b_search", on_click=_search)
+    st.button("선호 도서 검색", key="b_pref", on_click=_search_prefs,
+              help="선호 설정의 관심 키워드로 찾습니다. 제외 조건에 걸린 책과 읽은 책은 뺍니다.")
     _run_todo()
     if s.get("b_error"):
         st.error(s["b_error"])
@@ -251,8 +308,12 @@ def render() -> None:
     for col, key in zip(st.columns(len(shown)), shown):
         with col.container(key=f"b_metric_{key}"):  # 권수 색도 상태 색으로 (base.css)
             st.metric(STATUS[key][0], f"{counts[key]}권")
-    st.caption(f"제목이 맞는 책 {s['b_total']}권 중 전국 대출이 많은 {len(rows)}권을 주 이용 도서관에서 확인했습니다. "
-               "제목이 잘 맞는 책부터 보여 줍니다.")
+    if isinstance(s["b_query"], list):
+        st.caption(f"관심 키워드({', '.join(s['b_query'])})로 찾은 책 {s['b_total']}권 중 "
+                   f"전국 대출이 많은 {len(rows)}권을 주 이용 도서관에서 확인했습니다.")
+    else:
+        st.caption(f"제목이 맞는 책 {s['b_total']}권 중 전국 대출이 많은 {len(rows)}권을 주 이용 도서관에서 확인했습니다. "
+                   "제목이 잘 맞는 책부터 보여 줍니다.")
     if not visible:
         st.info(f"확인한 {len(rows)}권은 주 이용 도서관에 없습니다.")
     try:
@@ -261,5 +322,5 @@ def render() -> None:
         homepages = {}
     for i, row in enumerate(sort_rows(visible, s["b_query"])):
         _book_item(i, row, homepages)
-    if s["b_page"] * PAGE_SIZE < s["b_total"]:
+    if s.get("b_has_more"):
         st.button("더 보기", key="b_more", on_click=_more)

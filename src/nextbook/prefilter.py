@@ -52,6 +52,9 @@ def _excluded(book: dict, exclude: dict) -> str | None:
     return None
 
 
+excluded = _excluded  # 도서 검색 화면의 '선호 도서 검색'도 같은 제외 조건을 쓴다
+
+
 def check(event: Event, profile: dict) -> Verdict | None:
     """침묵해야 하면 Verdict, LLM 판단으로 넘길 이벤트면 None."""
     isbn = event.isbn13

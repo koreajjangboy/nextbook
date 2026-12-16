@@ -135,7 +135,10 @@ def check_css() -> None:
         "테마 커서는 마우스 기기에서만, 입력 칸은 기본 커서"
     assert re.search(r'\.st-key-s_done \[data-testid="stBaseButton-primary"\][^{]*{[^}]*background: var\(--nb-ink-soft\)', base), \
         "'완료'는 저장과 같은 모양에 다른 색"
-    print("버튼 누름 효과·입력 안내 숨김·테마 커서·'완료' 색 OK (공통 CSS라 모든 페이지)")
+    for status, var in (("available", "--nb-ok"), ("on_loan", "--nb-busy")):
+        assert re.search(rf'\[class\*="st-key-b_book_{status}_"\]\s*{{[^}}]*var\({var}\)', base), f"도서 검색 {status} 카드 색"
+        assert f'[class*="st-key-b_book_{status}_"] .nb-book-title {{ color: var({var}); }}' in base, f"{status} 제목 색"
+    print("버튼 누름 효과·입력 안내 숨김·테마 커서·'완료' 색·도서 검색 카드 색 OK (공통 CSS라 모든 페이지)")
 
 
 def check_cover() -> None:

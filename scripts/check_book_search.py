@@ -33,7 +33,10 @@ LIBS = [{"lib_code": "L1", "lib_name": "가 도서관", "priority": 1},
         {"lib_code": "L4", "lib_name": "라 도서관", "priority": 4}]  # L4는 지역을 모름 → 직접 묻기
 REGIONS = {"L1": 11, "L2": 11, "L3": 31, "X9": 11}
 HOMEPAGES = {"L3": "https://da.example.kr"}  # L1·L2는 홈페이지 없음 → 링크 없이 이름
-PROFILE = {"user_id": "demo", "libraries": LIBS, "ui_theme": "manuscript"}
+PROFILE = {"user_id": "demo", "libraries": LIBS, "ui_theme": "manuscript",
+           "interests": {"keywords": ["빌릴", "책"]},       # 선호 도서 검색에 쓰는 관심 키워드
+           "exclude": {"keywords": ["실패"]},               # '확인 실패 책'은 제외
+           "read_books": [{"isbn13": "003"}]}              # '없는 책'은 이미 읽음
 BOOKS = [
     # 끝 공백: 정보나루 제목에 실제로 있음 (굵은 글씨가 깨졌던 원인)
     {"bookname": "빌릴 수 있는 책 ", "authors": "병", "publisher": "출판1", "publication_year": "2020", "isbn13": "001"},
@@ -66,8 +69,9 @@ def no_http(url, *args, **kwargs):
     raise AssertionError(f"외부 호출 금지: {url}")
 
 
-def fake_search_books_page(title=None, page=1, page_size=10, **kwargs):
-    found = [b for b in BOOKS if title == "책" or title in b["bookname"]]
+def fake_search_books_page(title=None, keyword=None, page=1, page_size=10, **kwargs):
+    q = title or keyword
+    found = [b for b in BOOKS if q in b["bookname"]]
     return found[(page - 1) * page_size:page * page_size], len(found)
 
 
@@ -146,7 +150,7 @@ def check_page() -> None:
     at = at.switch_page("book_search_page.py").run()
     assert not at.exception, at.exception
     assert at.title[0].value == "도서 검색"
-    assert any("4곳" in c.value for c in at.caption)
+    assert not any("곳에서 찾습니다" in c.value for c in at.caption), "안내 문구 없음"
     # 엔터(검색어 입력)로 검색 → 첫 쪽 3권
     at = at.text_input(key="b_q").set_value("책").run()
     assert not at.exception, at.exception
@@ -154,7 +158,7 @@ def check_page() -> None:
     assert metrics == {"대출 가능": "1권", "대출 중": "1권"}, metrics  # 소장 안 함은 권수에 없음
     text = "\n".join(m.value for m in at.markdown)
     ok, busy = '<span class="nb-status nb-status-available">대출 가능</span>', '<span class="nb-status nb-status-on_loan">대출 중</span>'
-    assert f"<strong>빌릴 수 있는 책</strong> {ok}" in text, "제목은 앞뒤 공백 없이 굵게, 상태는 색 도장"
+    assert f'<strong class="nb-book-title">빌릴 수 있는 책</strong> {ok}' in text, "제목은 앞뒤 공백 없이 굵게, 상태는 색 도장"
     assert f'{ok} <a class="nb-lib-link" href="https://da.example.kr" target="_blank" rel="noopener">다 도서관</a>' in text, \
         "대출 가능한 도서관은 홈페이지 링크"
     assert f"{busy} 가 도서관" in text, "대출 중인 도서관은 링크 없이 이름만"
@@ -176,9 +180,39 @@ def check_page() -> None:
     # 찾은 책이 모두 주 이용 도서관에 없으면 안내만
     at = at.text_input(key="b_q").set_value("없는").run()
     assert any("확인한 1권은 주 이용 도서관에 없습니다" in x.value for x in at.info), [x.value for x in at.info]
-    assert "<strong>없는 책</strong>" not in "\n".join(m.value for m in at.markdown)
+    assert ">없는 책</strong>" not in "\n".join(m.value for m in at.markdown)
     at = at.text_input(key="b_q").set_value("아무것도").run()
     assert any("검색 결과가 없습니다" in x.value for x in at.info)
+    # 메뉴의 '도서 검색'을 다시 누르면 초기 화면 (검색어·결과 지움)
+    at = at.text_input(key="b_q").set_value("책").run()
+    assert at.metric
+    at = at.switch_page("book_search_page.py").run()
+    assert not at.exception, at.exception
+    assert at.text_input(key="b_q").value == "" and not at.metric and not at.info, "초기 화면"
+    assert "b_rows" not in at.session_state, "검색 결과를 지움"
+    # 다른 메뉴에 갔다 와도 초기 화면
+    at = at.text_input(key="b_q").set_value("책").run()
+    at = at.switch_page("settings_page.py").run()
+    at = at.switch_page("book_search_page.py").run()
+    assert at.text_input(key="b_q").value == "" and not at.metric
+    print("메뉴 다시 누르기 OK (검색어·결과를 지우고 초기 화면)")
+
+    # 선호 도서 검색: 관심 키워드(빌릴, 책)로 키워드마다 나눠 찾고, 제외 키워드('실패')·읽은 책(003)은 뺌
+    at = at.button(key="b_pref").click().run()
+    assert not at.exception, at.exception
+    assert {m.label: m.value for m in at.metric} == {"대출 가능": "1권", "대출 중": "1권"}, [(m.label, m.value) for m in at.metric]
+    assert any("관심 키워드(빌릴, 책)로 찾은 책" in c.value for c in at.caption), [c.value for c in at.caption]
+    text = "\n".join(m.value for m in at.markdown)
+    assert ">빌릴 수 있는 책</strong>" in text and ">대출 중인 책</strong>" in text
+    assert "확인 실패 책" not in text and ">없는 책</strong>" not in text
+    assert [b for b in at.button if b.key == "b_more"], "키워드 중 하나라도 다음 쪽이 있으면 더 보기"
+    at = at.button(key="b_more").click().run()  # 2쪽은 읽은 책·제외 책뿐 → 그대로
+    assert {m.label: m.value for m in at.metric}["대출 가능"] == "1권"
+    with mock.patch.object(profile_store, "load_profile", return_value={**PROFILE, "interests": {"keywords": []}}):
+        at = at.run()  # 화면이 그 프로필을 읽은 뒤 버튼을 누름
+        at = at.button(key="b_pref").click().run()
+        assert any("관심 키워드가 없습니다" in e.value for e in at.error)
+    print("선호 도서 검색 OK (관심 키워드로 같은 방식, 제외 조건·읽은 책 빼기, 더 보기, 키워드 없음 안내)")
     print("도서 검색 페이지 OK (엔터·버튼 검색, 상태별 권수, 도서관별 상태, 더 보기로 덧붙이기, 결과 없음)")
 
     with mock.patch.object(profile_store, "load_profile", return_value={**PROFILE, "libraries": []}):

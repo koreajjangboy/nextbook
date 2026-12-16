@@ -37,7 +37,7 @@ ADD_CODE_NAMES = {
 }
 PREFS, LIBS, ENV = "prefs", "libs", "env"  # build_profile의 part: 각 페이지 항목 (None이면 전부)
 ALERT_NAMES = {
-    "quiet": "조용 — 급한 것만 바로, 나머지는 이번 주 묶음 (인기 순위 변화는 알리지 않음)",
+    "quiet": "조용 — 급한 것만 바로, 나머지는 이번 주 묶음",
     "normal": "보통 — 급한 것만 바로, 추천은 이번 주 묶음",
     "active": "적극 — 추천도 바로 알림",
 }
@@ -209,23 +209,16 @@ def _show(notice_key: str) -> None:
 
 # ---- 화면 ----
 
-def _theme_caption(t: theme.Theme) -> str:
-    if t.period is None:
-        return t.blurb
-    return f"{t.blurb} — {t.period_text()}에만 고를 수 있음 (기간이 지나면 기본 책으로 보임)"
-
-
 def _theme_section() -> None:
     s = st.session_state
     st.header("내 책 고르기")
-    st.caption("앱의 겉모습입니다. 고르면 바로 입혀 보고, '저장'을 눌러야 다음에 열 때도 이 책으로 펼쳐집니다.")
     today = theme.kst_today()
     ids = theme.available_themes(today)  # 기간 밖 이벤트 테마는 목록에 없음
     if s["s_theme"] not in ids:  # 화면을 연 채 이벤트 기간이 끝난 경우
         s["s_theme"] = theme.resolve(s["s_theme"], today)
         s["ui_theme"] = s["s_theme"]
     st.radio("책", options=ids, key="s_theme", format_func=lambda t: theme.THEMES[t].name,
-             captions=[_theme_caption(theme.THEMES[t]) for t in ids], on_change=_preview_theme,
+             captions=[theme.THEMES[t].blurb for t in ids], on_change=_preview_theme,
              label_visibility="collapsed")
     saved = theme.get_theme(s["s_base"].get("ui_theme"))
     if not theme.is_available(saved.id, today):
@@ -411,7 +404,7 @@ def render_env() -> None:
 
     st.header("알림")
     st.radio("알림 강도", options=list(ALERT_NAMES), key="s_alert", format_func=ALERT_NAMES.get)
-    st.markdown("**승인이 필요한 행동** — 체크를 풀면 승인 없이 바로 실행합니다 (실행 기록은 남음).")
+    st.markdown("**승인이 필요한 행동**")
     for action, label in ACTIONS.items():
         st.checkbox(label, key=f"s_appr_{action}")
 
