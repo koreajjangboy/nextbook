@@ -179,6 +179,25 @@ def library_regions() -> dict[str, int]:
     return {r["lib_code"]: r["region"] for r in rows}
 
 
+def library_homepages(codes: list[str]) -> dict[str, str]:
+    """도서관 코드 → 홈페이지 주소. 도서 검색 화면의 도서관 링크에 쓴다.
+    'www.…'처럼 앞의 http가 빠진 주소는 http://를 붙이고, 주소 모양이 아니면 뺀다."""
+    if not codes:
+        return {}
+    ensure_fresh()
+    with db.connect() as conn:
+        rows = conn.execute("SELECT lib_code, homepage FROM libraries WHERE lib_code = ANY(%s)",
+                            (list(codes),)).fetchall()
+    out = {}
+    for r in rows:
+        url = (r["homepage"] or "").strip()
+        if url and not url.lower().startswith(("http://", "https://")):
+            url = "http://" + url
+        if "." in url and " " not in url:
+            out[r["lib_code"]] = url
+    return out
+
+
 def find_libraries_by_name(name: str, limit: int = 20) -> list[dict]:
     """도서관 이름(부분 일치, 띄어쓰기 무시)으로 전체 지역에서 검색한다."""
     needle = "".join(name.split())

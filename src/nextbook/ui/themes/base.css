@@ -226,6 +226,31 @@
   .stApp textarea { cursor: text; }
 }
 
+/* 도서 검색: 상태 글자는 테마의 두 색(--nb-ok 대출 가능, --nb-busy 대출 중)으로 찍은 작은 도장 */
+.nb-status {
+  display: inline-block;
+  padding: 0 0.35rem;
+  border: 1px solid currentColor;
+  font-size: 0.8rem;
+  font-weight: 700;
+  line-height: 1.5;
+  white-space: nowrap;
+}
+[data-testid="stMainBlockContainer"] .nb-status-available { color: var(--nb-ok); }
+[data-testid="stMainBlockContainer"] .nb-status-on_loan { color: var(--nb-busy); }
+[data-testid="stMainBlockContainer"] .nb-status-unknown { color: var(--nb-ink-soft); border-style: dashed; }
+[data-testid="stMainBlockContainer"] .nb-book-meta { color: var(--nb-ink-soft); font-size: 0.85rem; }
+[data-testid="stMainBlockContainer"] a.nb-lib-link {
+  color: var(--nb-ok);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+[data-testid="stMainBlockContainer"] a.nb-lib-link:hover { color: var(--nb-ink); }
+.st-key-b_metric_available [data-testid="stMetricValue"],
+.st-key-b_metric_available [data-testid="stMetricValue"] div { color: var(--nb-ok); }
+.st-key-b_metric_on_loan [data-testid="stMetricValue"],
+.st-key-b_metric_on_loan [data-testid="stMetricValue"] div { color: var(--nb-busy); }
+
 /* 입력 칸 안의 'Press Enter to apply' 같은 안내는 보이지 않게 */
 [data-testid="InputInstructions"] { display: none !important; }
 

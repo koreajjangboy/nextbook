@@ -35,6 +35,8 @@
     radial-gradient(ellipse at 45% 50%, transparent 50%, rgba(70, 45, 15, 0.38) 100%);
   --nb-hinge: right;              /* 오른쪽을 꿰맨 책: 오른쪽을 축으로 열림 */
   --nb-open-angle: 112deg;
+  --nb-ok: #2f5b4c;              /* 대출 가능: 쪽빛 도는 청록 먹 */
+  --nb-busy: #b23a22;            /* 대출 중: 인주 */
   /* 커서: 붓 (대나무 붓대, 먹 묻은 붓털) */
   --nb-cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='32' viewBox='0 0 32 32'%3E%3Cpath d='M15 17 L29 3' stroke='%231e1c1a' stroke-width='4.6' stroke-linecap='round'/%3E%3Cpath d='M15 17 L29 3' stroke='%23b48d4c' stroke-width='3' stroke-linecap='round'/%3E%3Cpath d='M12.5 15.5 L16.5 19.5' stroke='%231e1c1a' stroke-width='2.4'/%3E%3Cpath d='M2 30 C4 25 8 20 12 16 L16 20 C12 24 7 28 2 30 Z' fill='%231e1c1a' stroke='%23f0e9d8' stroke-width='0.9'/%3E%3C/svg%3E");
 }

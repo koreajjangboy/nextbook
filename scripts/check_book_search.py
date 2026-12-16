@@ -32,9 +32,11 @@ LIBS = [{"lib_code": "L1", "lib_name": "가 도서관", "priority": 1},
         {"lib_code": "L3", "lib_name": "다 도서관", "priority": 3},
         {"lib_code": "L4", "lib_name": "라 도서관", "priority": 4}]  # L4는 지역을 모름 → 직접 묻기
 REGIONS = {"L1": 11, "L2": 11, "L3": 31, "X9": 11}
+HOMEPAGES = {"L3": "https://da.example.kr"}  # L1·L2는 홈페이지 없음 → 링크 없이 이름
 PROFILE = {"user_id": "demo", "libraries": LIBS, "ui_theme": "manuscript"}
 BOOKS = [
-    {"bookname": "빌릴 수 있는 책", "authors": "병", "publisher": "출판1", "publication_year": "2020", "isbn13": "001"},
+    # 끝 공백: 정보나루 제목에 실제로 있음 (굵은 글씨가 깨졌던 원인)
+    {"bookname": "빌릴 수 있는 책 ", "authors": "병", "publisher": "출판1", "publication_year": "2020", "isbn13": "001"},
     {"bookname": "대출 중인 책", "authors": "을", "isbn13": "002"},
     {"bookname": "없는 책", "isbn13": "003"},
     {"bookname": "확인 실패 책", "isbn13": "004"},
@@ -151,7 +153,11 @@ def check_page() -> None:
     metrics = {m.label: m.value for m in at.metric}
     assert metrics == {"대출 가능": "1권", "대출 중": "1권"}, metrics  # 소장 안 함은 권수에 없음
     text = "\n".join(m.value for m in at.markdown)
-    assert "**빌릴 수 있는 책** — 대출 가능" in text and "대출 가능: 다 도서관" in text and "대출 중: 가 도서관" in text
+    ok, busy = '<span class="nb-status nb-status-available">대출 가능</span>', '<span class="nb-status nb-status-on_loan">대출 중</span>'
+    assert f"<strong>빌릴 수 있는 책</strong> {ok}" in text, "제목은 앞뒤 공백 없이 굵게, 상태는 색 도장"
+    assert f'{ok} <a class="nb-lib-link" href="https://da.example.kr" target="_blank" rel="noopener">다 도서관</a>' in text, \
+        "대출 가능한 도서관은 홈페이지 링크"
+    assert f"{busy} 가 도서관" in text, "대출 중인 도서관은 링크 없이 이름만"
     assert "없는 책" not in text and "소장 안 함" not in text, "소장 안 한 책·도서관은 보이지 않음"
     assert any("제목이 맞는 책 7권 중 전국 대출이 많은 3권" in c.value for c in at.caption)
     # 더 보기 → 2쪽(확인 실패 책), 다시 → 3쪽(다음 쪽 책), 끝나면 버튼 없음
@@ -170,7 +176,7 @@ def check_page() -> None:
     # 찾은 책이 모두 주 이용 도서관에 없으면 안내만
     at = at.text_input(key="b_q").set_value("없는").run()
     assert any("확인한 1권은 주 이용 도서관에 없습니다" in x.value for x in at.info), [x.value for x in at.info]
-    assert "**없는 책**" not in "\n".join(m.value for m in at.markdown)
+    assert "<strong>없는 책</strong>" not in "\n".join(m.value for m in at.markdown)
     at = at.text_input(key="b_q").set_value("아무것도").run()
     assert any("검색 결과가 없습니다" in x.value for x in at.info)
     print("도서 검색 페이지 OK (엔터·버튼 검색, 상태별 권수, 도서관별 상태, 더 보기로 덧붙이기, 결과 없음)")
@@ -191,6 +197,7 @@ def main() -> None:
              mock.patch.object(library_api, "libraries_holding_book", fake_holding), \
              mock.patch.object(library_api, "book_exists", fake_book_exists), \
              mock.patch.object(library_store, "library_regions", return_value=REGIONS), \
+             mock.patch.object(library_store, "library_homepages", return_value=HOMEPAGES), \
              mock.patch.object(profile_store, "load_profile", return_value=PROFILE), \
              mock.patch.object(requests, "get", no_http), \
              mock.patch.object(requests, "post", no_http):

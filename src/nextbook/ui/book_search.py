@@ -13,6 +13,7 @@
 확인한 책 전체를 sort_rows 순서(제목 일치 → 대출 가능 여부 → 전국 대출 건수 → 주 이용 도서관 순위)로 보여 준다.
 """
 
+import html
 from concurrent.futures import ThreadPoolExecutor
 
 import streamlit as st
@@ -50,7 +51,7 @@ def _ask(lib: dict, isbn: str) -> dict:
         has, avail = r["has_book"], r["loan_available"]
     except Exception:
         has, avail = None, None
-    return {"lib_name": name, "has_book": has, "loan_available": bool(has and avail)}
+    return {"lib_code": lib["lib_code"], "lib_name": name, "has_book": has, "loan_available": bool(has and avail)}
 
 
 def book_states(isbn: str, libs: list[dict], regions: dict[str, int]) -> list[dict]:
@@ -67,7 +68,8 @@ def book_states(isbn: str, libs: list[dict], regions: dict[str, int]) -> list[di
     for lib in libs:
         code = lib["lib_code"]
         if regions.get(code) in checked_regions and code not in holders:
-            states.append({"lib_name": lib.get("lib_name") or code, "has_book": False, "loan_available": False})
+            states.append({"lib_code": code, "lib_name": lib.get("lib_name") or code,
+                           "has_book": False, "loan_available": False})
         else:  # 소장한 곳, 또는 지역을 모르거나 소장 목록을 받지 못한 곳
             states.append(_ask(lib, isbn))
     return states
@@ -175,18 +177,39 @@ def _run_todo() -> None:
     s["b_total"], s["b_page"] = result["total"], page
 
 
-def _book_item(i: int, row: dict) -> None:
+def _tag(status: str) -> str:
+    """상태 글자. 색은 테마 변수(--nb-ok 대출 가능, --nb-busy 대출 중)로 base.css의 .nb-status-*가 정한다."""
+    return f'<span class="nb-status nb-status-{status}">{STATUS[status][0]}</span>'
+
+
+def _lib_link(lib: dict, homepages: dict[str, str]) -> str:
+    name = html.escape(lib["lib_name"])
+    url = homepages.get(lib.get("lib_code"))
+    if not url:
+        return name
+    return f'<a class="nb-lib-link" href="{html.escape(url, quote=True)}" target="_blank" rel="noopener">{name}</a>'
+
+
+def _book_item(i: int, row: dict, homepages: dict[str, str]) -> None:
     b = row["book"]
+    # 제목은 HTML로 그린다. 정보나루 제목 끝의 공백이 마크다운 '**…**'를 깨뜨려 별표가 그대로 보였음
+    title = html.escape((b.get("bookname") or "제목 없음").strip())
     with st.container(border=True, key=f"b_book_{i}"):
-        st.markdown(f"**{b.get('bookname') or '제목 없음'}** — {STATUS[row['status']][0]}")
-        meta = [x for x in (b.get("authors"), b.get("publisher"), b.get("publication_year")) if x]
+        st.markdown(f"<strong>{title}</strong> {_tag(row['status'])}", unsafe_allow_html=True)
+        meta = [html.escape(str(x).strip()) for x in (b.get("authors"), b.get("publisher"), b.get("publication_year")) if x]
         if meta:
-            st.caption(" · ".join(meta))
-        groups = (("대출 가능", [x for x in row["libs"] if x["loan_available"]]),  # 소장 안 한 도서관은 적지 않음
-                  ("대출 중", [x for x in row["libs"] if x["has_book"] and not x["loan_available"]]),
-                  ("확인 못 함", [x for x in row["libs"] if x["has_book"] is None]))
-        st.markdown("  \n".join(f"{name}: {', '.join(x['lib_name'] for x in libs)}"
-                                for name, libs in groups if libs))
+            st.markdown(f'<span class="nb-book-meta">{" · ".join(meta)}</span>', unsafe_allow_html=True)
+        avail = [x for x in row["libs"] if x["loan_available"]]  # 소장 안 한 도서관은 적지 않음
+        on_loan = [x for x in row["libs"] if x["has_book"] and not x["loan_available"]]
+        unknown = [x for x in row["libs"] if x["has_book"] is None]
+        lines = []
+        if avail:  # 대출 가능한 도서관은 홈페이지로 연결
+            lines.append(f"{_tag('available')} {', '.join(_lib_link(x, homepages) for x in avail)}")
+        if on_loan:
+            lines.append(f"{_tag('on_loan')} {', '.join(html.escape(x['lib_name']) for x in on_loan)}")
+        if unknown:
+            lines.append(f"{_tag('unknown')} {', '.join(html.escape(x['lib_name']) for x in unknown)}")
+        st.markdown("<br>".join(lines), unsafe_allow_html=True)
 
 
 def render() -> None:
@@ -226,12 +249,17 @@ def render() -> None:
     counts = summarize(visible)
     shown = [k for k in ("available", "on_loan", "unknown") if counts[k] or k != "unknown"]  # '확인 못 함'은 있을 때만
     for col, key in zip(st.columns(len(shown)), shown):
-        col.metric(STATUS[key][0], f"{counts[key]}권")
+        with col.container(key=f"b_metric_{key}"):  # 권수 색도 상태 색으로 (base.css)
+            st.metric(STATUS[key][0], f"{counts[key]}권")
     st.caption(f"제목이 맞는 책 {s['b_total']}권 중 전국 대출이 많은 {len(rows)}권을 주 이용 도서관에서 확인했습니다. "
                "제목이 잘 맞는 책부터 보여 줍니다.")
     if not visible:
         st.info(f"확인한 {len(rows)}권은 주 이용 도서관에 없습니다.")
+    try:
+        homepages = library_store.library_homepages([x["lib_code"] for x in libraries])
+    except Exception:  # 홈페이지를 못 읽으면 링크 없이 이름만
+        homepages = {}
     for i, row in enumerate(sort_rows(visible, s["b_query"])):
-        _book_item(i, row)
+        _book_item(i, row, homepages)
     if s["b_page"] * PAGE_SIZE < s["b_total"]:
         st.button("더 보기", key="b_more", on_click=_more)

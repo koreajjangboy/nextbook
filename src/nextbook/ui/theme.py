@@ -37,6 +37,7 @@ REQUIRED_VARS = (
     "--nb-accent", "--nb-accent-ink", "--nb-font-body", "--nb-font-title", "--nb-paper-texture",
     "--nb-cover", "--nb-cover-ink", "--nb-cover-texture", "--nb-hinge", "--nb-open-angle",
     "--nb-cursor",  # 테마 마우스 커서 그림 (32px SVG, 끝점이 왼쪽 아래 (2, 30))
+    "--nb-ok", "--nb-busy",  # 도서 검색의 '대출 가능'·'대출 중' 글자색
 )
 
 
