@@ -221,6 +221,16 @@
     - 확인하지 못한 것: 실제 브라우저에서 버튼 눌러 보기, 실제 DB·실제 LLM 판단으로 생긴 승인 요청으로 보기 (`seed_inbox_demo.py`의 예시 기록에는 행동 제안이 없어 '승인 대기'가 나오지 않음), 실제 LLM이 바뀐 `get_history` 결과(`dismissed`·`rejected_actions`)를 어떻게 쓰는지
     - 정할 것: 거절한 행동을 에이전트가 다시 제안해도 시스템이 막기만 하고 판단 기록에는 남지 않음(제안한 행동은 기록되지만 '요청 안 만듦'은 출력만). 처리한 결과 메시지는 그 화면 세션에만 남고 새로 열면 사라짐
 - [ ] **Step 3-4** 완료 확인: 설정을 바꾸고 저장하면 다음 판단에 바로 반영됨
+  - WorkPlace 작업 결과 (12/16)
+    - 만든 것: 검사 `scripts/check_settings_effect.py` (AppTest, 임시 DB 스키마, 정보나루는 가짜 함수, LLM은 `GenericFakeChatModel`, LangSmith 추적 끔, requests 차단)
+    - 방법: `demo_basic.json`의 첫 신착(신대방누리도서관 『자본주의는 계속 살아남을 것인가?』, KDC 322.01) 1건을 두고, 선호 설정 화면에서 값을 바꿔 [저장](`build_profile` → `profile_store.save_profile`)을 누를 때마다 `replay.reset_scenario()`(재생기 `--reset`과 같음)로 이 이벤트의 기록을 지우고 `replay.process` → 사전 필터 → 에이전트 판단으로 다시 처리. 앱 재시작·캐시 정리 없음
+    - 확인한 것: `scripts/check_settings_effect.py` 통과
+      1. demo 그대로: 사전 필터 통과 → 에이전트가 `get_user_profile`로 원래 프로필(세부 주제 00·31·32, 키워드 인공지능·데이터, 알림 '보통')을 받음 → 묶음
+      2. 제외 키워드에 '자본주의' 추가·저장 → 사전 필터 `excluded`('제외 키워드 '자본주의'')로 침묵, 에이전트 호출 없음
+      3. 제외 키워드 되돌리고 세부 주제에서 32 빼기·키워드 '자본주의' 추가·알림 '적극'으로 저장 → 다시 통과, 에이전트가 받은 프로필이 방금 저장한 프로필과 같고 1번과 다른 항목은 `interests`·`alert_level`뿐. 같은 가짜 판단(급하지 않은 act)이 묶음 → 바로 개입
+      4. 제외 세부 주제 '32' 저장 → 사전 필터 `excluded`('제외한 주제(KDC 32)')로 침묵, 에이전트 호출 없음
+    - 확인하지 못한 것: 실제 모델이 바뀐 관심 주제를 보고 판단을 바꾸는지 (가짜 모델은 설정과 상관없이 같은 답을 냄), 실제 브라우저에서 저장 후 재생, 실제 DB(`public`)의 demo 프로필로 확인
+    - 실제 모델로 확인할 명령 (OpenAI·LangSmith·정보나루 호출, 실행하지 않음): `uv run streamlit run app/streamlit_app.py`에서 demo 설정을 바꾸고 저장 → `uv run python -m nextbook.replay data/events/demo_basic.json --reset` (사전 필터만 보려면 `--no-llm`). 실제 DB의 demo 설정이 바뀌므로 확인 뒤 화면에서 되돌려야 함
 - 디자인: 책 테마 (시안 확정 12/15, 내용은 [CONCEPT.md](CONCEPT.md) 3장 ③)
   - [ ] 테마 틀(표지 열기 애니메이션 + 테마별 CSS)과 A 중세 필사본 먼저
   - [ ] C 한국 옛 책, D 독서 여권을 CSS 교체로 추가, 선호 설정에 '내 책 고르기'
