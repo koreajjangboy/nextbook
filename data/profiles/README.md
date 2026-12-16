@@ -20,6 +20,7 @@
 | `goal` | 독서 목표 (기간, 권수, 주제) | `start`·`end`는 yyyy-mm-dd |
 | `alert_level` | 알림 강도 | `quiet` 조용 / `normal` 보통 / `active` 적극 |
 | `approval_required` | 실행 전 승인이 필요한 외부 행동 | `reservation_guide` 예약 안내, `email_draft` 메일 초안 |
+| `ui_theme` | 화면 겉모습 '내 책 고르기' (선택, 없으면 `manuscript`). 판단에는 쓰지 않음 | `manuscript` 중세 필사본 / `seonjang` 한국 옛 책(선장본) / `passport` 독서 여권 |
 | `read_books` | 읽은 책 (중복 추천 방지) | `{"isbn13", "title", "finished_on"}` |
 | `wishlist` | 찜한 책 (대출 가능 알림) | `{"isbn13", "title", "added_on"}` |
 | `loans` | 대출 중인 책 (반납 기한 알림) | `{"isbn13", "title", "lib_code", "due_date"}` |

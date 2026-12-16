@@ -148,6 +148,11 @@ def texts(node) -> list[str]:
     return [m.value for m in node.markdown] + [c.value for c in node.caption]
 
 
+def near_lines(all_text: list[str]) -> list[str]:
+    """'근처에서 빌리기'의 도서관 줄 (조회한 도서관 목록의 '- 이름 (근처 Nkm): 상태'와 구분)."""
+    return [t for t in all_text if t.startswith("- ") and t.endswith("km, 대출 가능")]
+
+
 def check_helpers() -> None:
     libs = [{"lib_code": "A", "distance_km": 2.0, "loan_available": True},
             {"lib_code": "B", "distance_km": 0.4, "loan_available": False},
@@ -175,16 +180,16 @@ def check_page(ids: dict) -> None:
     assert headers[:2] == ["이번 주 묶음", "알림"], headers
     digest = cards.weekly_digest(USER)
     assert digest["count"] == 2, digest["count"]  # AVAIL, ONLOAN (10일 전 OLD는 빠짐)
-    assert "📦 이번 주 신대방누리도서관에서 빌릴 책 1권: 『새로 들어온 AI 책』" in all_text, all_text
-    assert "📦 이번 주 근처둘째도서관에서 빌릴 책 1권: 『모두 대출 중인 책』" in all_text
-    assert not any(t.startswith("📦") and TITLES[OLD] in t for t in all_text), "지난 기록은 묶음에서 빠짐"
+    assert "- 이번 주 신대방누리도서관에서 빌릴 책 1권: 『새로 들어온 AI 책』" in all_text, all_text
+    assert "- 이번 주 근처둘째도서관에서 빌릴 책 1권: 『모두 대출 중인 책』" in all_text
+    assert not any(t.startswith("- 이번 주") and TITLES[OLD] in t for t in all_text), "지난 기록은 묶음에서 빠짐"
     print("이번 주 묶음 OK (맨 위, 도서관별, 7일 지난 기록 제외)")
 
     # 2. 추천 카드: 개입·묶음만, 최신순
     titles = [t for t in all_text if t.startswith("#### ")]
     assert titles == [f"#### 『{TITLES[b]}』" for b in (WISH, ONLOAN, AVAIL, OLD)], titles
     assert TITLES[HOLD] not in joined and TITLES[NOVEL] not in joined, "보류·침묵은 카드로 보이지 않음"
-    assert "✅ **서울특별시교육청구로도서관에서 바로 빌릴 수 있음 (전날 기준)**" in all_text
+    assert "**서울특별시교육청구로도서관에서 바로 빌릴 수 있음 (전날 기준)**" in all_text
     assert "**추천 이유:** 독서 목표 'AI와 데이터'와 맞는 신착" in all_text
     assert any("가상 저자 · 가상 출판사 · KDC 004 전산학" == t for t in all_text)
     assert any("찜한 책 대출 가능 · 개입 — 바로 알림" in t for t in all_text)
@@ -203,8 +208,8 @@ def check_page(ids: dict) -> None:
     print("판단 기록 OK (판단·이유·확인한 사실·호출한 도구)")
 
     # 4. 근처에서 빌리기: 대출 중인 책(ONLOAN)에만, 대출 가능 도서관을 가까운 순으로
-    near = [t for t in all_text if t.startswith("- 📍")]
-    assert near == ["- 📍 근처둘째도서관 — 0.8km, 대출 가능", "- 📍 근처첫째도서관 — 2.1km, 대출 가능"], near
+    near = near_lines(all_text)
+    assert near == ["- 근처둘째도서관 — 0.8km, 대출 가능", "- 근처첫째도서관 — 2.1km, 대출 가능"], near
     assert sum("근처에서 빌리기" in t for t in all_text) == 1, "대출 중인 카드 1장에만"
     assert any(t.startswith("카드를 만들 때 조회 · 반경 3km") for t in all_text)
     assert "- 서울특별시교육청구로도서관: 대출 중" in joined and "- 서울도서관: 소장 안 함" in joined
@@ -215,8 +220,8 @@ def check_page(ids: dict) -> None:
     nearby_calls.clear()
     run(at.button(key=f"i_near_{ids[ONLOAN]}").click())
     assert nearby_calls == [(ONLOAN, 37.48525, 126.90148, 3)], nearby_calls
-    near = [t for t in texts(at) if t.startswith("- 📍")]
-    assert near == ["- 📍 새로찾은도서관 — 0.3km, 대출 가능", "- 📍 근처둘째도서관 — 0.8km, 대출 가능"], near
+    near = near_lines(texts(at))
+    assert near == ["- 새로찾은도서관 — 0.3km, 대출 가능", "- 근처둘째도서관 — 0.8km, 대출 가능"], near
     assert any(t.startswith("방금 조회 · 반경 3km") for t in texts(at))
     print("근처 다시 찾기 OK (기준점·반경으로 nearby.py 호출, 결과를 가까운 순으로)")
 

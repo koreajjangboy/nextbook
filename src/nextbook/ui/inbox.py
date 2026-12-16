@@ -11,6 +11,7 @@
   거절은 actions.reject()로 기록한다. 이 행동만 거절하면 이 책에 같은 행동을 다시 제안하지 않고(알림은 계속),
   이 책 관심 없음이면 같은 책은 다음부터 사전 필터에서 침묵한다 (rejected_before).
   승인 흐름은 actions.py 방식 그대로다 (Deep Agents interrupt_on을 쓰지 않음).
+화면 테마는 보고 있는 사용자의 프로필(ui_theme, 선호 설정 '내 책 고르기')을 따른다.
 판단 기록은 history_store.recent_decisions()로 읽는다. 화면을 그리는 것만으로는 정보나루를 호출하지 않는다.
 """
 
@@ -18,6 +19,7 @@ import streamlit as st
 
 from nextbook import actions, cards, history_store, library_api, nearby, profile_store
 from nextbook.events import KST
+from nextbook.ui import theme
 
 DEFAULT_USER = "demo"
 LIMIT = 100  # 한 번에 보여 줄 최근 판단 수
@@ -34,8 +36,7 @@ RULE_LABELS = {  # 사전 필터 규칙 (prefilter.py)
     "repeat_limit": "반복 알림 한도", "quiet_mode": "알림 강도 '조용'",
 }
 ALERT_LABELS = {"quiet": "조용", "normal": "보통", "active": "적극"}
-STATUS_ICONS = {"available": "✅", "on_loan": "⏳", "not_held": "❌", "unknown": "❔",
-                "due_soon": "📅", "finished": "📖"}
+# 상태·목록 앞에 이모지 아이콘을 붙이지 않는다 (책 테마 디자인 원칙). 꾸밈은 테마 CSS가 맡는다.
 
 
 # ---- 화면과 상관없는 정리 (검사에서 직접 부름) ----
@@ -133,7 +134,7 @@ def _digest_section(user_id: str) -> None:
         st.info(digest["summary"])
         return
     for line in digest["summary"].split("\n"):
-        st.markdown(f"📦 {line}")
+        st.markdown(f"- {line}")
 
 
 def _approval_section(user_id: str, pending: list[dict]) -> None:
@@ -216,7 +217,7 @@ def _nearby_section(row: dict, card: dict, profile: dict) -> None:
     libs, basis = (live, "방금 조회") if live is not None else (stored_nearby(card), "카드를 만들 때 조회")
     if libs:
         for lib in libs:
-            st.markdown(f"- 📍 {lib.get('lib_name') or lib['lib_code']} — {lib['distance_km']}km, 대출 가능")
+            st.markdown(f"- {lib.get('lib_name') or lib['lib_code']} — {lib['distance_km']}km, 대출 가능")
     else:
         st.caption(f"기준점({point.get('label') or '설정한 위치'}) 반경 {radius}km 안에 대출 가능한 도서관을 찾지 못했습니다.")
     st.caption(f"{basis} · 반경 {radius}km · 가까운 순 · 대출 가능 여부는 전날 기준")
@@ -250,7 +251,7 @@ def _card(row: dict, profile: dict) -> None:
         st.caption(f"{when(row)} · {EVENT_LABELS.get(row['event_type'], row['event_type'])} · "
                    f"{DECISION_LABELS.get(row['decision'], row['decision'])}")
         if card:
-            st.markdown(f"{STATUS_ICONS.get(card.get('status'), '')} **{card['status_text']}**")
+            st.markdown(f"**{card['status_text']}**")
             st.markdown(f"**추천 이유:** {card['reason']}")
             if card.get("where"):
                 st.markdown("**조회한 도서관**\n" + "\n".join(where_line(w) for w in card["where"]))
@@ -284,9 +285,14 @@ def render() -> None:
         st.button("새로 고침", key="i_refresh")
     try:
         profile = profile_store.load_profile(user_id)
-        if profile is None:
-            st.error(f"'{user_id}' 프로필이 없습니다.")
-            return
+    except Exception as e:  # DB 미설정·연결 실패
+        st.error(f"판단 기록을 불러오지 못했습니다: {e}")
+        return
+    if profile is None:
+        st.error(f"'{user_id}' 프로필이 없습니다.")
+        return
+    theme.use(profile.get("ui_theme"))  # 이 사용자가 고른 책으로 (다르면 새 CSS로 다시 실행)
+    try:
         rows = history_store.recent_decisions(user_id, limit=LIMIT)
         pending = history_store.pending_approvals(user_id)
         _digest_section(user_id)

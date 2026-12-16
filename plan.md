@@ -233,6 +233,17 @@
     - 실제 모델로 확인할 명령 (OpenAI·LangSmith·정보나루 호출, 실행하지 않음): `uv run streamlit run app/streamlit_app.py`에서 demo 설정을 바꾸고 저장 → `uv run python -m nextbook.replay data/events/demo_basic.json --reset` (사전 필터만 보려면 `--no-llm`). 실제 DB의 demo 설정이 바뀌므로 확인 뒤 화면에서 되돌려야 함
 - 디자인: 책 테마 (시안 확정 12/15, 내용은 [CONCEPT.md](CONCEPT.md) 3장 ③)
   - [ ] 테마 틀(표지 열기 애니메이션 + 테마별 CSS)과 A 중세 필사본 먼저
+    - WorkPlace 작업 결과 (12/16)
+      - 만든 것: [ui/theme.py](src/nextbook/ui/theme.py)(테마 목록·CSS 합치기·표지 HTML), `ui/themes/base.css`(공통 뼈대), `ui/themes/manuscript.css`(A 중세 필사본), `.streamlit/config.toml`(체크박스·라디오·슬라이더 강조색과 펼침 목록 바탕), 검사 `scripts/check_theme.py`. 진입점 `app/streamlit_app.py`가 `page.run()` 전에 `theme.apply()`를 불러 두 페이지에 같은 테마를 씀
+      - 구조: 테마마다 CSS 파일 하나만 바꿔 끼움. `base.css`는 색·글꼴·질감을 테마 변수 16개(`--nb-paper`, `--nb-hinge`, `--nb-open-angle` 등, `theme.REQUIRED_VARS`)로만 씀. 표지 HTML은 모든 테마가 같고(`nb-theme-<id>` 클래스만 다름), 화면 코드(settings·inbox)는 테마를 모름. 새 테마는 `themes/<id>.css` + `THEMES`에 한 줄
+      - 표지 열기: CSS만 씀(JavaScript 없음). 세션 처음 4초 동안만 표지를 그림 → 가죽 표지(에이전트 이름 '다음책')가 0.9초 보인 뒤 1.25초 동안 축(`--nb-hinge`, A는 왼쪽) 기준으로 열리고, 첫 페이지가 0.6초 동안 사라짐. 끝나면 `visibility: hidden`이라 클릭을 막지 않음. '동작 줄이기'면 회전 없이 0.8초 뒤 바로 사라짐
+      - A 중세 필사본: 양피지(SVG 잡티 질감 + 얼룩 + 가장자리 변색), 갈색 잉크와 살짝 번진 글자, 페이지 제목 첫 글자 장식 머리글자, 단락 제목은 붉은 주서 + ¶, 항목 이름은 붉게, 추천 카드는 둥근 상자 대신 붉은 세로 괘선, 승인 요청은 이중선, 버튼·입력 칸은 사각·밑줄, 고른 값은 알약 대신 종이 꼬리표. 표지는 가죽 질감 + 황토 금박 이중 테두리 + 네 귀퉁이 장식 쇠. 글꼴은 설치된 명조·바탕 계열(외부에서 받지 않음)
+      - 모바일 폭: 넓은 화면에서도 가운데 한 쪽(최대 30rem)으로 보이고 바깥은 짙은 책상. 34rem 이하에서는 종이가 화면 전체. 640px 이하에서 Streamlit이 열을 세로로 쌓는 것을 막아 ↑↓삭제·승인/거절 버튼이 한 줄에 나란히(좁은 버튼은 줄임표 대신 두 줄). 이 때문에 도서관 줄의 열 비율을 [6,1,1,1] → [4,1,1,1.4]로 바꿈
+      - 'AI가 만든 티' 없애기: 알림함의 이모지 아이콘(상태 ✅⏳…, 묶음 📦, 근처 📍)과 페이지 아이콘(⚙️📬📚)을 뺌. 화면 정보는 그대로(글자만 바뀜), `check_inbox_page.py` 기대값도 맞춰 고침
+      - 확인한 것: `scripts/check_theme.py` 통과 — 테마 CSS가 변수를 모두 정함, `base.css`에 색 직접 쓰기 없음, 보라·자주 계열 색·`backdrop-filter`·0이 아닌 `border-radius`·이모지·외부 불러오기·`cursor` 없음, 화면 코드(`ui/*.py`, `app/*.py`)에 이모지 없음, 표지 구조가 테마마다 같고 JS 없음, AppTest로 첫 실행에 CSS 1개 + 표지, 여는 중 다시 그려도 표지 유지, 4초 뒤 표지 빠지고 CSS는 남음, 알림함에도 같은 CSS(외부 호출 0번). `check_settings_page.py`·`check_inbox_page.py`·`check_approval_page.py`·`check_settings_effect.py` 다시 통과
+      - 실제 브라우저 확인(임시 스크립트, 커밋 안 함): 설치된 Edge(헤드리스, playwright)로 390×844 모바일 폭과 1280×900에서 임시 DB 스키마 + `seed_inbox_demo.py`와 같은 가짜 기록 + 가짜 승인 요청 1건으로 띄워 화면을 찍어 봄(키 비움, 외부 호출 없음). 표지 → 열림 → 선호 설정 전체, 알림함(묶음·승인 대기·카드·판단 기록·알리지 않은 책) 확인. '동작 줄이기'에서 표지 애니메이션 없음·1.6초 뒤 숨김 확인. 이때 고친 것: 종이가 첫 화면 높이에서 끊김(`flex-shrink: 0`), 입력 칸·태그가 흰 둥근 상자로 남음(Streamlit 1.68은 baseweb가 아니라 react-aria 구조라 선택자 교체), 표지 글자가 본문 잉크색으로 덮임, 미리보기 속 `#` 제목에도 장식 머리글자가 붙음(페이지 제목 `stHeading`으로만 한정), 미리보기 메일 본문이 가로로 넘침
+      - 확인하지 못한 것: 실제 휴대폰(iOS Safari·Android Chrome)에서 보기, 나눔명조·Noto Serif KR이 없는 기기의 글꼴 모양, 사람이 직접 보고 판단한 디자인 품질(시안 캔버스와 비교 못 함 — 로그인이 필요한 주소), 실제 DB의 demo 데이터로 보기
+      - 남은 문제·정할 것: `.streamlit/config.toml`의 강조색은 테마별로 바꿀 수 없어 A 기준 붉은색을 모든 테마가 같이 씀. 지도(folium, iframe 안)의 파란 반경 원·마커는 CSS가 닿지 않아 그대로. 모바일에서 Streamlit 상단 툴바(Deploy, 개발 실행에서만 보임)와 사이드바 열기 버튼이 스크롤한 글 위에 겹침. 테마 선택은 아직 없고 `st.session_state["ui_theme"]`로만 바뀜('내 책 고르기'는 다음 항목)
   - [ ] C 한국 옛 책, D 독서 여권을 CSS 교체로 추가, 선호 설정에 '내 책 고르기'
   - [ ] 크리스마스 이벤트 테마(선물 포장 책) — 시간이 남으면
   - [ ] 나중에: 테마별 커서와 클릭(탭) 효과 (구현·검증 미룸)

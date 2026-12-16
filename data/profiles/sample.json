@@ -43,6 +43,7 @@
     "reservation_guide",
     "email_draft"
   ],
+  "ui_theme": "manuscript",
   "read_books": [],
   "wishlist": [],
   "loans": []

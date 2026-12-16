@@ -3,6 +3,8 @@
 - 프로필은 profile_store.load_profile()로 불러오고 save_profile()로 저장한다 (형식은 data/profiles/README.md).
 - 주 이용 도서관은 DB의 전체 도서관 목록에서 이름으로 검색해 최대 MAX_LIBRARIES곳 등록, 순서가 우선순위.
 - 근처 도서관 기준점은 지도를 클릭해 정하고(위도·경도 칸에 채워짐), 반경은 1~10km.
+- '내 책 고르기'(화면 테마)는 고르는 즉시 이 세션 화면에 입혀 보고, '저장'을 누르면 프로필 ui_theme에 남는다.
+  불러오기·다른 페이지에 다녀오기로 저장값으로 돌아가면 화면 테마도 저장값으로 돌아간다.
 - 화면에서 다루지 않는 항목(reader, 읽은 책·찜한 책·대출 중인 책 등)은 불러온 값을 그대로 저장한다.
 - 위젯 값은 session_state의 's_' 키에 둔다. 불러오기 → fill_state(), 저장 → build_profile().
 """
@@ -15,6 +17,7 @@ from streamlit_folium import st_folium
 
 from nextbook import library_store, profile_store
 from nextbook.actions import ACTIONS
+from nextbook.ui import theme
 
 DEFAULT_USER = "demo"
 MAX_LIBRARIES = 3  # 화면에서 등록할 수 있는 주 이용 도서관 수 (3단계 결정). 저장소는 개수를 제한하지 않음
@@ -98,6 +101,7 @@ def fill_state(profile: dict) -> None:
     s["s_lon"] = float(point["lon"]) if point else DEFAULT_CENTER[1]
     s["s_label"] = (point or {}).get("label") or ""
     s["s_radius"] = int(round(profile.get("nearby_radius_km", profile_store.DEFAULT_RADIUS_KM)))
+    s["s_theme"] = theme.get_theme(profile.get("ui_theme")).id
     s["s_search_results"] = None
 
 
@@ -130,23 +134,30 @@ def build_profile(s) -> tuple[dict, list[str]]:
                        "topic": s["s_goal_topic"].strip()}
     profile["alert_level"] = s["s_alert"]
     profile["approval_required"] = [a for a in ACTIONS if s[f"s_appr_{a}"]]
+    profile["ui_theme"] = theme.get_theme(s.get("s_theme")).id
     return profile, errors
 
 
 # ---- 버튼 콜백 (스크립트가 다시 돌기 전에 실행됨) ----
 
-def _load(user_id: str) -> None:
+def _load(user_id: str) -> bool:
     s = st.session_state
     try:
         profile = profile_store.load_profile(user_id)
     except Exception as e:  # DB 미설정·연결 실패를 화면에 보여 줌
         s["s_notice"] = ("error", f"프로필을 불러오지 못했습니다: {e}")
-        return
+        return False
     if profile is None:
         s["s_notice"] = ("error", f"'{user_id}' 프로필이 없습니다 (DB와 data/profiles/{user_id}.json 모두).")
-        return
+        return False
     fill_state(profile)
     s["s_notice"] = ("info", f"'{user_id}' 프로필을 불러왔습니다.")
+    return True
+
+
+def _preview_theme() -> None:
+    """'내 책 고르기'를 바꾸면 다음 실행부터 그 테마 CSS로 그림 (저장 전 미리보기)."""
+    st.session_state["ui_theme"] = st.session_state["s_theme"]
 
 
 def _search() -> None:
@@ -200,6 +211,15 @@ def _show(notice_key: str) -> None:
 
 # ---- 화면 ----
 
+def _theme_section() -> None:
+    st.header("내 책 고르기")
+    st.caption("앱의 겉모습입니다. 고르면 바로 입혀 보고, '저장'을 눌러야 다음에 열 때도 이 책으로 펼쳐집니다.")
+    ids = list(theme.THEMES)
+    st.radio("책", options=ids, key="s_theme", format_func=lambda t: theme.THEMES[t].name,
+             captions=[theme.THEMES[t].blurb for t in ids], on_change=_preview_theme,
+             label_visibility="collapsed")
+
+
 def _libraries_section() -> None:
     s = st.session_state
     st.header("주 이용 도서관")
@@ -211,7 +231,8 @@ def _libraries_section() -> None:
         st.info("등록된 도서관이 없습니다. 아래에서 이름으로 검색해 등록하세요.")
     for i, lib in enumerate(libs):
         code = lib["lib_code"]
-        name_col, up_col, down_col, del_col = st.columns([6, 1, 1, 1], vertical_alignment="center")
+        # 모바일 폭에서도 한 줄에 들어가도록 버튼 칸을 넉넉히 (테마 CSS가 열을 쌓지 않게 함)
+        name_col, up_col, down_col, del_col = st.columns([4, 1, 1, 1.4], vertical_alignment="center")
         name_col.markdown(f"**{i + 1}순위 · {lib['lib_name']}** ({code})  \n{lib.get('address') or ''}")
         up_col.button("↑", key=f"s_up_{code}", on_click=_move, args=(i, -1), disabled=i == 0,
                       help="우선순위 올리기")
@@ -274,15 +295,20 @@ def render() -> None:
     with st.sidebar:
         st.text_input("사용자 ID", value=DEFAULT_USER, key="s_user_id")
         load_clicked = st.button("불러오기", key="s_load")
+    filled = False
     if load_clicked or "s_base" not in s:
-        _load(s["s_user_id"].strip())
+        filled = _load(s["s_user_id"].strip())
     elif "s_alert" not in s:  # 다른 페이지에 다녀오면 위젯 값이 지워지므로 마지막으로 불러온·저장한 값으로 채움
         fill_state(s["s_base"])
+        filled = True
+    if filled:  # 화면 테마도 불러온·저장한 책으로 (다르면 새 CSS로 다시 실행)
+        theme.use(s["s_theme"])
     _show("s_notice")
     if "s_base" not in s:
         return
     st.caption(f"편집 중인 프로필: `{s['s_base']['user_id']}` — 바꾼 내용은 '저장'을 눌러야 반영됩니다.")
 
+    _theme_section()
     _libraries_section()
 
     st.header("관심 주제")
