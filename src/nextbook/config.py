@@ -10,6 +10,7 @@ DATA_DIR = PROJECT_ROOT / "data"
 PROFILE_DIR = DATA_DIR / "profiles"
 EVENT_DIR = DATA_DIR / "events"
 CACHE_DIR = DATA_DIR / "cache"
+EXAMPLE_CACHE_DIR = DATA_DIR / "example_cache"  # 시연·재현용, 커밋함 (표지 URL 제외)
 LOG_DIR = PROJECT_ROOT / "logs"
 
 load_dotenv(PROJECT_ROOT / ".env")

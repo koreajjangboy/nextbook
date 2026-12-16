@@ -10,7 +10,7 @@
 """
 
 import sys
-from datetime import date
+from datetime import date, timedelta
 
 from nextbook import history_store, library_api, profile_store
 from nextbook.events import make_event_id, now_iso, today_kst
@@ -34,16 +34,27 @@ def _book_from_entry(entry: dict) -> dict:
     return {"isbn13": entry["isbn13"], "bookname": entry.get("title") or entry["isbn13"]}
 
 
-def detect_new_arrivals(profile: dict, month: str | None = None) -> list[dict]:
-    """주 이용 도서관마다 이번 달(또는 month) 신착 도서를 이벤트로 만든다.
+ARRIVAL_LOOKBACK_DAYS = 3  # 하루 한 번 감지하므로, 며칠 놓쳐도 되도록 여유를 둔다
+
+
+def detect_new_arrivals(profile: dict, month: str | None = None,
+                        today: date | None = None) -> list[dict]:
+    """주 이용 도서관마다 최근 며칠 사이 등록된 신착 도서를 이벤트로 만든다.
 
     같은 책은 event_id가 같으므로 이미 처리했으면 처리 흐름에서 건너뛴다.
+    신착 정보를 주지 않는 도서관이 있어도 다른 도서관은 계속 본다.
     """
     user_id = profile["user_id"]
+    since = ((today or today_kst()) - timedelta(days=ARRIVAL_LOOKBACK_DAYS)).isoformat()
     events = []
     for lib in profile["libraries"]:
         lib_code = lib["lib_code"]
-        for book in library_api.new_arrivals(lib_code, month):
+        try:
+            books = library_api.new_arrivals(lib_code, month, since=since)
+        except library_api.LibraryAPIError as e:
+            print(f"  신착 감지 건너뜀 ({lib.get('lib_name') or lib_code}): {e}")
+            continue
+        for book in books:
             if not book.get("isbn13"):
                 continue
             events.append(_event(
@@ -125,7 +136,7 @@ def detect_all(user_id: str = "sample", today: date | None = None) -> list[dict]
         raise ValueError(f"프로필 없음: {user_id}")
     today = today or today_kst()
     runs = (
-        ("신착 입고", lambda: detect_new_arrivals(profile, today.strftime("%Y-%m"))),
+        ("신착 입고", lambda: detect_new_arrivals(profile, today.strftime("%Y-%m"), today)),
         ("찜한 책 대출 가능", lambda: detect_wishlist_available(profile, today)),
         ("반납 기한", lambda: detect_due_soon(profile, today)),
     )

@@ -1,9 +1,11 @@
 """도서관 정보나루 Open API 클라이언트와 응답 캐시.
 
 API 명세는 정보나루 API 매뉴얼(v20260620)을 따른다.
-- 키가 있으면 실제로 호출하고, 응답을 data/cache/<API명>/ 에 저장한다.
+- 응답은 data/cache/<API명>/ 에 저장하고, API별 유효 기간(CACHE_TTL) 안이면 다시 부르지 않는다.
+  정보나루 데이터는 하루 한 번 갱신되고, 키는 서버 IP를 등록하지 않으면 하루 500건까지만 부를 수 있다.
 - 키가 없거나 호출에 실패하면 같은 요청의 캐시를 읽는다 (이벤트 재생, 심사자 재현용).
-- DATA4LIBRARY_MODE=cache 로 두면 네트워크 없이 캐시만 쓴다.
+- DATA4LIBRARY_MODE: auto(기본, 유효한 캐시 먼저) | live(항상 호출) | cache(네트워크 없이 캐시만)
+- 전체 도서관 목록은 DB에 두고 월 1회 갱신한다 (library_store.py).
 
 이용 조건: bookImageURL(책표지)은 비영리 화면 표시에만 쓸 수 있고 AI 입력은 금지되어 있다.
 그래서 응답을 정리할 때 bookImageURL을 기본으로 지운다.
@@ -12,13 +14,14 @@ API 명세는 정보나루 API 매뉴얼(v20260620)을 따른다.
 import hashlib
 import json
 import os
+import sys
 import time
-from datetime import datetime
+from datetime import datetime, timedelta
 from typing import Any
 
 import requests
 
-from nextbook.config import CACHE_DIR, DATA4LIBRARY_API_KEY
+from nextbook.config import CACHE_DIR, DATA4LIBRARY_API_KEY, EXAMPLE_CACHE_DIR
 
 BASE_URL = "http://data4library.kr/api"
 TIMEOUT = 15
@@ -32,17 +35,51 @@ class LibraryAPIError(RuntimeError):
 # ---------------------------------------------------------------- 호출과 캐시
 
 
-def _cache_path(endpoint: str, params: dict[str, Any]):
+def _cache_path(endpoint: str, params: dict[str, Any], root=None):
     key = json.dumps(params, sort_keys=True, ensure_ascii=False)
     digest = hashlib.sha1(key.encode("utf-8")).hexdigest()[:16]
-    return CACHE_DIR / endpoint / f"{digest}.json"
+    return (root or CACHE_DIR) / endpoint / f"{digest}.json"
 
 
-def _read_cache(endpoint: str, params: dict[str, Any]) -> dict | None:
+def _read_record(endpoint: str, params: dict[str, Any]) -> dict | None:
     path = _cache_path(endpoint, params)
     if not path.exists():
         return None
-    return json.loads(path.read_text(encoding="utf-8"))["response"]
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+def _read_cache(endpoint: str, params: dict[str, Any]) -> dict | None:
+    """호출하지 못할 때 쓰는 캐시. 실행 중 캐시가 없으면 커밋된 예시 캐시(시연·재현용)를 읽는다."""
+    record = _read_record(endpoint, params)
+    if record is None:
+        path = _cache_path(endpoint, params, EXAMPLE_CACHE_DIR)
+        if path.exists():
+            record = json.loads(path.read_text(encoding="utf-8"))
+    return record["response"] if record else None
+
+
+# 캐시를 다시 부르지 않고 쓰는 기간. "day"는 같은 날짜(정보나루는 하루 한 번 갱신)까지.
+DAY = "day"
+CACHE_TTL: dict[str, str | timedelta] = {
+    "bookExist": DAY,           # 소장·대출 가능 여부 (전날 기준)
+    "newArrivalBook": DAY,      # 신착 도서
+    "libSrchByBook": DAY,       # 이 책을 소장한 도서관
+    "itemSrch": DAY,            # 도서관별 장서
+    "loanItemSrch": DAY,        # 인기대출
+    "srchDtlList": timedelta(days=30),  # 도서 상세는 거의 바뀌지 않음
+    "srchBooks": timedelta(days=7),
+    "libSrch": timedelta(days=30),      # 도서관 목록 (DB 갱신과 같은 주기)
+}
+
+
+def _is_fresh(endpoint: str, record: dict) -> bool:
+    ttl = CACHE_TTL.get(endpoint)
+    if ttl is None:
+        return False
+    fetched = datetime.fromisoformat(record["fetched_at"])
+    if ttl == DAY:
+        return fetched.date() == datetime.now().date()
+    return datetime.now() - fetched < ttl
 
 
 def _write_cache(endpoint: str, params: dict[str, Any], response: dict) -> None:
@@ -57,28 +94,49 @@ def _write_cache(endpoint: str, params: dict[str, Any], response: dict) -> None:
     path.write_text(json.dumps(record, ensure_ascii=False, indent=2), encoding="utf-8")
 
 
-def call(endpoint: str, **params: Any) -> dict:
-    """API를 호출해 JSON의 response 객체를 돌려준다. 실패하면 캐시로 대체한다."""
+RETRY_WAITS = (1, 3)  # 빈 응답이면 이만큼(초) 기다렸다 다시 요청
+
+
+def _fetch(endpoint: str, params: dict[str, Any]) -> dict:
+    """실제로 호출한다. 정보나루는 큰 페이지 요청에 HTTP 200과 빈 본문을 돌려줄 때가 있어 다시 시도한다."""
+    for wait in (*RETRY_WAITS, None):
+        r = requests.get(
+            f"{BASE_URL}/{endpoint}",
+            params={**params, "authKey": DATA4LIBRARY_API_KEY, "format": "json"},
+            timeout=TIMEOUT,
+        )
+        r.raise_for_status()
+        if r.text.strip():
+            break
+        if wait is None:
+            raise LibraryAPIError(f"{endpoint}: 빈 응답 ({len(RETRY_WAITS) + 1}번 시도)")
+        time.sleep(wait)
+    response = r.json().get("response", {})
+    if "error" in response:
+        raise LibraryAPIError(f"{endpoint}: {response.get('errCode', '')} {response['error']}")
+    return response
+
+
+def call(endpoint: str, force: bool = False, **params: Any) -> dict:
+    """JSON의 response 객체를 돌려준다. 유효한 캐시가 있으면 쓰고, 없으면 호출한다.
+    force=True이거나 MODE=live이면 캐시가 있어도 호출한다. 호출에 실패하면 캐시로 대체한다."""
     params = {k: v for k, v in params.items() if v is not None and v != ""}
+
+    if MODE == "auto" and not force:
+        record = _read_record(endpoint, params)
+        if record and _is_fresh(endpoint, record):
+            return record["response"]
 
     if MODE != "cache" and DATA4LIBRARY_API_KEY:
         try:
-            r = requests.get(
-                f"{BASE_URL}/{endpoint}",
-                params={**params, "authKey": DATA4LIBRARY_API_KEY, "format": "json"},
-                timeout=TIMEOUT,
-            )
-            r.raise_for_status()
-            response = r.json().get("response", {})
-            if "error" in response:
-                raise LibraryAPIError(
-                    f"{endpoint}: {response.get('errCode', '')} {response['error']}"
-                )
+            response = _fetch(endpoint, params)
             _write_cache(endpoint, params, response)
             return response
         except (requests.RequestException, ValueError, LibraryAPIError) as e:
             cached = _read_cache(endpoint, params)
             if cached is not None:
+                # 실패를 숨기지 않는다: 캐시로 대신 답했다는 사실을 남긴다
+                print(f"[정보나루] {endpoint} 호출 실패, 캐시로 대신 답함: {e}", file=sys.stderr)
                 return cached
             raise LibraryAPIError(f"{endpoint} 호출 실패, 캐시 없음: {e}") from e
 
@@ -123,10 +181,6 @@ def search_libraries(region: int | None = None, dtl_region: int | None = None,
     return _items(response, "libs", "lib")
 
 
-# 도서관 목록처럼 자주 바뀌지 않는 응답은 프로세스 안에서 하루 동안 재사용한다 (호출량 절약).
-_MEMO: dict[tuple, tuple[float, Any]] = {}
-MEMO_SECONDS = 24 * 60 * 60
-
 # 광역 지역 코드 (API 매뉴얼 '20. 코드')
 REGION_CODES = {
     11: "서울", 21: "부산", 22: "대구", 23: "인천", 24: "광주", 25: "대전", 26: "울산",
@@ -135,68 +189,78 @@ REGION_CODES = {
 }
 
 
-def _memo(key: tuple, compute):
-    hit = _MEMO.get(key)
-    if hit and time.monotonic() - hit[0] < MEMO_SECONDS:
-        return hit[1]
-    value = compute()
-    _MEMO[key] = (time.monotonic(), value)
-    return value
+# 정보나루는 큰 페이지를 요청하면 빈 응답을 자주 돌려준다(500건 이상은 거의 매번, 100건도 일부 구간).
+# 그래서 100건씩 받고, 그래도 빈 응답인 페이지는 10건 단위로 한 번만 나눠 다시 받는다.
+# 더 잘게 나누지 않는다: 계속 실패하는 구간에서 호출이 수백 번으로 늘어나지 않게 (하루 호출 한도).
+PAGE_SIZE = 100
+SPLIT_SIZE = 10
 
 
-def _paged_libraries(page_size: int, **params: Any) -> list[dict]:
+def _library_page(endpoint: str, page: int, size: int, params: dict,
+                  how: dict | None = None) -> tuple[list[dict], int]:
+    """한 페이지를 받는다. 실패하면 SPLIT_SIZE 페이지로 나눠 받는다. (목록, 전체 건수)"""
+    try:
+        response = call(endpoint, pageNo=page, pageSize=size, **params, **(how or {}))
+        return _items(response, "libs", "lib"), int(response.get("numFound") or 0)
+    except LibraryAPIError:
+        if size <= SPLIT_SIZE:
+            raise
+    per = size // SPLIT_SIZE
+    parts, total = [], None
+    for k in range(per):
+        batch, total = _library_page(endpoint, (page - 1) * per + k + 1, SPLIT_SIZE, params, how)
+        parts.extend(batch)
+        if (page - 1) * size + (k + 1) * SPLIT_SIZE >= total:
+            break
+    return parts, total
+
+
+def _paged_libraries(page_size: int, endpoint: str = "libSrch", how: dict | None = None,
+                     **params: Any) -> list[dict]:
+    """페이지를 넘기며 모두 모은다. 한 구간이라도 받지 못하면 LibraryAPIError (일부만 돌려주지 않음)."""
     libraries: list[dict] = []
     page = 1
     while True:
-        response = call("libSrch", pageNo=page, pageSize=page_size, **params)
-        batch = _items(response, "libs", "lib")
+        batch, total = _library_page(endpoint, page, page_size, params, how)
         libraries.extend(batch)
-        total = int(response.get("numFound") or 0)
-        if not batch or len(libraries) >= total:
+        if page * page_size >= total:
             return libraries
         page += 1
 
 
-def all_libraries(page_size: int = 1000) -> list[dict]:
-    """정보공개 도서관 전체 목록. 페이지를 넘기며 모두 모은다 (위도·경도 포함)."""
-    return _memo(("all_libraries", page_size), lambda: _paged_libraries(page_size))
-
-
-def library_regions(page_size: int = 1000) -> dict[str, int]:
-    """도서관 코드 → 광역 지역 코드. libSrch 응답에는 지역 코드가 없어 지역별로 조회해 만든다."""
-    def build() -> dict[str, int]:
-        mapping: dict[str, int] = {}
-        for region in REGION_CODES:
-            for lib in _paged_libraries(page_size, region=region):
-                if lib.get("libCode"):
-                    mapping[str(lib["libCode"])] = region
-        return mapping
-    return _memo(("library_regions", page_size), build)
+def library_list(force: bool = False) -> list[dict]:
+    """정보공개 도서관 전국 목록 (위도·경도 포함). DB 갱신(library_store.sync)에서 쓴다.
+    지역별 조회(region)는 빈 응답이 더 잦아서 쓰지 않는다. 지역은 주소로 정한다."""
+    return _paged_libraries(PAGE_SIZE, how={"force": force})
 
 
 def libraries_holding_book(isbn13: str, region: int, dtl_region: int | None = None,
-                           page_size: int = 500) -> list[dict]:
+                           page_size: int = PAGE_SIZE) -> list[dict]:
     """도서 소장 도서관 조회 (libSrchByBook). 지역(region)은 필수다."""
-    response = call("libSrchByBook", isbn=isbn13, region=region, dtl_region=dtl_region,
-                    pageNo=1, pageSize=page_size)
-    return _items(response, "libs", "lib")
+    return _paged_libraries(page_size, "libSrchByBook", isbn=isbn13, region=region, dtl_region=dtl_region)
 
 
-def find_libraries_by_name(name: str, limit: int = 20) -> list[dict]:
-    """도서관 이름(부분 일치)으로 전체 지역에서 검색한다. libSrch에는 이름 조건이 없어 전체 목록에서 거른다."""
-    needle = name.replace(" ", "")
-    if not needle:
-        return []
-    found = [lib for lib in all_libraries()
-             if needle in str(lib.get("libName", "")).replace(" ", "")]
-    return [{"lib_code": lib.get("libCode"), "lib_name": lib.get("libName"),
-             "address": lib.get("address")} for lib in found[:limit]]
+# newArrivalBook은 pageSize를 무시하고 한 번에 10건만 준다 (12/16 확인, pageNo는 동작).
+# 한 달 신착이 수백 건이라 다 받으면 도서관 하나에 수십 번 호출하게 된다.
+# 등록일 최신순으로 오므로 필요한 날짜(since)까지만, 최대 max_pages쪽까지만 받는다.
+ARRIVAL_PAGE_SIZE = 10
 
 
-def new_arrivals(lib_code: str, month: str | None = None) -> list[dict]:
-    """신착도서 조회 (newArrivalBook). month는 yyyy-mm, 없으면 이번 달."""
-    response = call("newArrivalBook", libCode=lib_code, searchDt=month)
-    return _items(response, "docs", "doc")
+def new_arrivals(lib_code: str, month: str | None = None, since: str | None = None,
+                 max_pages: int = 3) -> list[dict]:
+    """신착도서 조회 (newArrivalBook). month는 yyyy-mm, 없으면 이번 달.
+    since(yyyy-mm-dd)를 주면 그날 이후 등록된 책만, 최신순으로 돌려준다.
+    신착 정보를 제공하지 않는 도서관은 정보나루가 libCodeErr를 돌려준다 (LibraryAPIError)."""
+    books: list[dict] = []
+    for page in range(1, max_pages + 1):
+        response = call("newArrivalBook", libCode=lib_code, searchDt=month,
+                        pageNo=page, pageSize=ARRIVAL_PAGE_SIZE)
+        batch = _items(response, "docs", "doc")
+        books.extend(b for b in batch if not since or str(b.get("reg_date", "")) >= since)
+        reached_since = since and any(str(b.get("reg_date", "")) < since for b in batch)
+        if reached_since or not batch or page * ARRIVAL_PAGE_SIZE >= int(response.get("numFound") or 0):
+            break
+    return books
 
 
 def items_by_reg_date(lib_code: str, start: str, end: str, kdc: str | None = None,

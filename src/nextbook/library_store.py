@@ -1,0 +1,201 @@
+"""정보공개 도서관 목록을 DB(libraries 테이블)에 두고 월 1회 갱신한다.
+
+도서관 목록은 거의 바뀌지 않는데, 정보나루에서 전체를 받으려면 수십 번 호출해야 한다.
+그래서 한 번 받아 DB에 두고, 이름 검색·근처 도서관 찾기·지역 매핑은 DB에서 처리한다.
+- 목록이 비어 있거나 마지막 갱신이 SYNC_DAYS보다 오래되면 처음 쓸 때 자동으로 갱신한다.
+- 직접 갱신: uv run python -m nextbook.library_store  (전국 목록 100건씩, 약 17번 호출)
+- 지역 코드는 주소의 시·도 이름으로 정한다. 정보나루의 지역별 조회는 빈 응답이 잦아 쓰지 않는다.
+"""
+
+import json
+import sys
+from datetime import datetime, timedelta, timezone
+
+from psycopg.types.json import Jsonb
+
+from nextbook import db, library_api
+
+SYNC_DAYS = 30
+
+
+def _coord(value) -> float | None:
+    try:
+        return float(value)
+    except (TypeError, ValueError):
+        return None
+
+
+def _as_api(row: dict) -> dict:
+    """DB 행을 정보나루 응답과 같은 키로 돌려준다 (기존 코드가 그대로 쓰도록)."""
+    return {"libCode": row["lib_code"], "libName": row["lib_name"], "address": row["address"],
+            "tel": row["tel"], "homepage": row["homepage"],
+            "latitude": row["latitude"], "longitude": row["longitude"], "region": row["region"]}
+
+
+def last_synced() -> datetime | None:
+    with db.connect() as conn:
+        return conn.execute("SELECT max(synced_at) AS t FROM libraries").fetchone()["t"]
+
+
+# 주소 첫 단어(시·도) → 광역 지역 코드
+ADDRESS_REGIONS = {
+    "서울": 11, "부산": 21, "대구": 22, "인천": 23, "광주": 24, "대전": 25, "울산": 26, "세종": 29,
+    "경기": 31, "강원": 32, "충청북": 33, "충북": 33, "충청남": 34, "충남": 34,
+    "전라북": 35, "전북": 35, "전라남": 36, "전남": 36, "경상북": 37, "경북": 37,
+    "경상남": 38, "경남": 38, "제주": 39,
+}
+GWANGJU_DISTRICTS = ("동구", "서구", "남구", "북구", "광산구")
+
+
+def region_from_address(address: str | None) -> int | None:
+    """주소로 광역 지역 코드를 정한다. 전남광주통합특별시는 광주 5개 구와 전남 시·군으로 나눈다."""
+    words = (address or "").split()
+    if not words:
+        return None
+    if words[0].startswith("전남광주"):
+        return 24 if len(words) > 1 and words[1] in GWANGJU_DISTRICTS else 36
+    for prefix, region in ADDRESS_REGIONS.items():
+        if words[0].startswith(prefix):
+            return region
+    return None
+
+
+def _assign_regions(libs: dict[str, dict], previous: dict[str, int]) -> None:
+    """주소로 지역을 정하고, 주소가 없으면 이전 값 → 도서관 코드 앞 두 자리가 같은 도서관들의 지역 순으로 채운다."""
+    by_prefix: dict[str, dict[int, int]] = {}
+    for code, lib in libs.items():
+        lib["region"] = region_from_address(lib.get("address"))
+        if lib["region"] is not None:
+            counts = by_prefix.setdefault(code[:2], {})
+            counts[lib["region"]] = counts.get(lib["region"], 0) + 1
+    for code, lib in libs.items():
+        if lib["region"] is None:
+            guess = by_prefix.get(code[:2])
+            lib["region"] = previous.get(code) or (max(guess, key=guess.get) if guess else None)
+
+
+def _cached_library_list() -> list[dict]:
+    """최근에 받아 둔 전국 목록 응답(페이지 크기와 상관없이)을 모아 하나의 목록으로 만든다.
+    모은 수가 numFound보다 적으면 LibraryAPIError (목록 일부만으로 DB를 바꾸지 않게)."""
+    libs: dict[str, dict] = {}
+    total = 0
+    since = datetime.now() - timedelta(days=SYNC_DAYS)
+    # 실행 중 캐시는 최근 것만, 커밋된 예시 캐시는 날짜와 상관없이 쓴다
+    paths = [(p, True) for p in (library_api.CACHE_DIR / "libSrch").glob("*.json")]
+    paths += [(p, False) for p in (library_api.EXAMPLE_CACHE_DIR / "libSrch").glob("*.json")]
+    for path, check_age in paths:
+        record = json.loads(path.read_text(encoding="utf-8"))
+        if set(record["params"]) - {"pageNo", "pageSize"}:
+            continue  # 지역별·도서관별 조회는 제외
+        if check_age and datetime.fromisoformat(record["fetched_at"]) < since:
+            continue
+        total = max(total, int(record["response"].get("numFound") or 0))
+        for lib in library_api._items(record["response"], "libs", "lib"):
+            if lib.get("libCode"):
+                libs[str(lib["libCode"])] = lib
+    if not libs or len(libs) < total:
+        raise library_api.LibraryAPIError(f"캐시에 전국 목록이 다 있지 않음 ({len(libs)}/{total}곳)")
+    return list(libs.values())
+
+
+def sync(cache_only: bool = False) -> int:
+    """정보나루에서 전국 도서관 목록을 받아 DB를 갱신한다. 저장한 도서관 수를 돌려준다.
+    목록을 끝까지 받지 못하면 LibraryAPIError를 내고 DB는 바꾸지 않는다 (목록 일부가 사라지지 않게).
+    cache_only=True이면 호출 없이 저장된 응답(data/cache의 최근 SYNC_DAYS일, data/example_cache)만으로 다시 만든다."""
+    libs: dict[str, dict] = {}
+    for lib in (_cached_library_list() if cache_only else library_api.library_list(force=True)):
+        code = str(lib.get("libCode") or "").strip()
+        if code:
+            libs[code] = dict(lib)
+    if not libs:
+        raise library_api.LibraryAPIError("도서관 목록이 비어 있음")
+
+    with db.connect() as conn:
+        previous = {r["lib_code"]: r["region"] for r in
+                    conn.execute("SELECT lib_code, region FROM libraries WHERE region IS NOT NULL")}
+        _assign_regions(libs, previous)
+        unknown = [lib.get("libName") for lib in libs.values() if lib["region"] is None]
+        with conn.cursor() as cur:
+            cur.executemany(
+                """INSERT INTO libraries (lib_code, lib_name, address, tel, homepage,
+                                          latitude, longitude, region, raw, synced_at)
+                   VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, now())
+                   ON CONFLICT (lib_code) DO UPDATE SET
+                     lib_name = EXCLUDED.lib_name, address = EXCLUDED.address, tel = EXCLUDED.tel,
+                     homepage = EXCLUDED.homepage, latitude = EXCLUDED.latitude,
+                     longitude = EXCLUDED.longitude, region = EXCLUDED.region,
+                     raw = EXCLUDED.raw, synced_at = now()""",
+                [(code, lib.get("libName") or code, lib.get("address"), lib.get("tel"),
+                  lib.get("homepage"), _coord(lib.get("latitude")), _coord(lib.get("longitude")),
+                  lib["region"], Jsonb({k: v for k, v in lib.items() if k != "region"}))
+                 for code, lib in libs.items()],
+            )
+        # 정보공개 목록에 더는 없는 도서관은 지운다 (목록을 끝까지 받았을 때만 여기까지 옴)
+        conn.execute("DELETE FROM libraries WHERE NOT (lib_code = ANY(%s))", (list(libs),))
+    if unknown:
+        print(f"[도서관 목록] 지역을 정하지 못한 도서관 {len(unknown)}곳: {unknown[:5]}", file=sys.stderr)
+    return len(libs)
+
+
+def ensure_fresh() -> None:
+    """목록이 비었거나 오래됐으면 갱신한다. 갱신에 실패해도 이전 목록이 있으면 그대로 쓴다."""
+    synced = last_synced()
+    if synced and datetime.now(timezone.utc) - synced < timedelta(days=SYNC_DAYS):
+        return
+    # 키가 없거나 캐시 모드면 호출하지 않고 저장된 응답(예시 캐시 포함)으로 만든다 (심사자 재현)
+    offline = not library_api.DATA4LIBRARY_API_KEY or library_api.MODE == "cache"
+    how = "저장된 응답으로" if offline else "약 17번 호출"
+    print(f"[도서관 목록] {'처음 만드는 중' if synced is None else '30일이 지나 갱신하는 중'} ({how})",
+          file=sys.stderr)
+    try:
+        print(f"[도서관 목록] {sync(cache_only=offline)}곳 저장", file=sys.stderr)
+    except library_api.LibraryAPIError as e:
+        if synced is None:
+            raise
+        print(f"[도서관 목록] 갱신 실패, {synced:%Y-%m-%d} 목록을 그대로 씀: {e}", file=sys.stderr)
+
+
+def copy_from(schema: str = "public") -> int:
+    """다른 스키마(기본: 실제 데이터)의 도서관 목록을 지금 스키마로 복사한다. 복사한 수를 돌려준다.
+    임시 스키마(NEXTBOOK_DB_SCHEMA)에서 실제 데이터로 확인할 때, 빈 목록 때문에 갱신(실제 호출)이 돌지 않게 쓴다."""
+    with db.connect() as conn:
+        conn.execute("DELETE FROM libraries")
+        return conn.execute(f'INSERT INTO libraries SELECT * FROM "{schema}".libraries').rowcount
+
+
+def all_libraries() -> list[dict]:
+    """정보공개 도서관 전체 (위도·경도, 지역 코드 포함)."""
+    ensure_fresh()
+    with db.connect() as conn:
+        rows = conn.execute("SELECT * FROM libraries ORDER BY lib_code").fetchall()
+    return [_as_api(r) for r in rows]
+
+
+def library_regions() -> dict[str, int]:
+    """도서관 코드 → 광역 지역 코드."""
+    ensure_fresh()
+    with db.connect() as conn:
+        rows = conn.execute("SELECT lib_code, region FROM libraries WHERE region IS NOT NULL").fetchall()
+    return {r["lib_code"]: r["region"] for r in rows}
+
+
+def find_libraries_by_name(name: str, limit: int = 20) -> list[dict]:
+    """도서관 이름(부분 일치, 띄어쓰기 무시)으로 전체 지역에서 검색한다."""
+    needle = "".join(name.split())
+    if not needle:
+        return []
+    ensure_fresh()
+    with db.connect() as conn:
+        rows = conn.execute(
+            """SELECT lib_code, lib_name, address, region FROM libraries
+               WHERE replace(lib_name, ' ', '') ILIKE %s
+               ORDER BY length(lib_name), lib_name LIMIT %s""",
+            (f"%{needle}%", limit),
+        ).fetchall()
+    return [{"lib_code": r["lib_code"], "lib_name": r["lib_name"], "address": r["address"],
+             "region": library_api.REGION_CODES.get(r["region"])} for r in rows]
+
+
+if __name__ == "__main__":  # uv run python -m nextbook.library_store [--cache]
+    db.migrate()
+    print(f"도서관 {sync(cache_only='--cache' in sys.argv)}곳 저장")

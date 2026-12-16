@@ -136,7 +136,22 @@ def check_detectors() -> None:
                            side_effect=library_api.LibraryAPIError("키 미활성")):
         events = detectors.detect_all("sample", today)
         assert sorted(e["type"] for e in events) == ["due_soon", "due_soon"]
-    print("실시간 감지기 OK (신착, 찜한 책 대출 가능, D-3/D-1, API 실패 시 나머지 계속)")
+
+    # 신착: 최근 3일(12/13~)만 보고, 신착을 주지 않는 도서관이 있어도 다른 도서관은 계속
+    profile = ps.load_profile("sample")
+    ps.save_profile({**profile, "libraries": [{"lib_code": "bad", "lib_name": "미제공"},
+                                              {"lib_code": "111", "lib_name": "테스트"}]})
+    seen = {}
+    def fake_arrivals(lib_code, month=None, since=None, max_pages=3):
+        seen[lib_code] = since
+        if lib_code == "bad":
+            raise library_api.LibraryAPIError("libCodeErr")
+        return arrivals
+    with mock.patch.object(library_api, "new_arrivals", side_effect=fake_arrivals):
+        events = detectors.detect_new_arrivals(ps.load_profile("sample"), "2026-12", today)
+    assert len(events) == 1 and seen == {"bad": "2026-12-13", "111": "2026-12-13"}, seen
+    ps.save_profile(profile)
+    print("실시간 감지기 OK (신착 최근 3일, 찜한 책 대출 가능, D-3/D-1, API 실패 시 나머지 계속)")
 
 
 if __name__ == "__main__":
