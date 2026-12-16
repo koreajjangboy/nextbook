@@ -1,7 +1,8 @@
 """실행 중에 쌓이는 이력 저장소.
 
 - 판단 기록 (decisions): 이미 알린 책 침묵, 반복 한도, 알림함, 실행 기록
-- 승인 요청 (approvals): 외부 행동 승인 대기, 거절한 건 재알림 금지
+- 승인 요청 (approvals): 외부 행동 승인 대기. 거절은 두 가지 범위
+  (이 행동만 → 같은 행동 재제안 금지 / 이 책 관심 없음 → 같은 책 재알림 금지)
 - 처리한 이벤트 (processed_events): 같은 이벤트 중복 처리 방지
 - 대출 가능 상태 (availability_snapshots): '대출 불가 → 가능' 변화 감지
 """
@@ -12,6 +13,7 @@ from nextbook.db import connect
 
 DECISIONS = ("act", "hold", "silent", "digest")
 NOTIFIED = ("act", "digest")  # 사용자에게 실제로 알린 결정
+REJECT_SCOPES = ("action", "book")  # 거절 범위: 이 행동만 / 이 책 관심 없음
 
 
 # ---------------------------------------------------------------- 판단 기록
@@ -118,15 +120,24 @@ def request_approval(user_id: str, action: str, *, isbn13: str | None = None,
     return row["id"]
 
 
-def decide_approval(approval_id: int, approved: bool, note: str | None = None) -> dict:
-    """승인 또는 거절을 기록한다. 이미 결정된 요청이면 ValueError."""
+def decide_approval(approval_id: int, approved: bool, note: str | None = None,
+                    reject_scope: str = "action") -> dict:
+    """승인 또는 거절을 기록한다. 이미 결정된 요청이면 ValueError.
+
+    거절이면 범위를 payload.reject_scope에 남긴다:
+    - "action": 이 행동만 거절 → 이 책에 같은 행동을 다시 제안하지 않음 (알림은 계속)
+    - "book": 이 책은 관심 없음 → 이 책의 추천 이벤트를 사전 필터에서 침묵 (rejected_before)
+    """
+    if not approved and reject_scope not in REJECT_SCOPES:
+        raise ValueError(f"reject_scope는 {REJECT_SCOPES} 중 하나: {reject_scope!r}")
+    extra = {} if approved else {"reject_scope": reject_scope}
     with connect() as conn:
         row = conn.execute(
             """
-            UPDATE approvals SET status = %s, note = %s, decided_at = now()
+            UPDATE approvals SET status = %s, note = %s, decided_at = now(), payload = payload || %s
             WHERE id = %s AND status = 'pending' RETURNING *
             """,
-            ("approved" if approved else "rejected", note, approval_id),
+            ("approved" if approved else "rejected", note, Jsonb(extra), approval_id),
         ).fetchone()
     if row is None:
         raise ValueError(f"대기 중인 승인 요청이 아님: {approval_id}")
@@ -155,8 +166,38 @@ def pending_approvals(user_id: str) -> list[dict]:
         ).fetchall()
 
 
+def book_dismissed(user_id: str, isbn13: str) -> bool:
+    """사용자가 이 책을 '관심 없음'으로 거절했는지 (사전 필터 rejected_before).
+    reject_scope가 없는 거절은 범위를 나누기 전(책 단위로 처리하던 때) 기록이라 책 단위로 본다."""
+    with connect() as conn:
+        row = conn.execute(
+            """
+            SELECT EXISTS (
+                SELECT 1 FROM approvals
+                WHERE user_id = %s AND isbn13 = %s AND status = 'rejected'
+                  AND coalesce(payload->>'reject_scope', 'book') = 'book'
+            ) AS dismissed
+            """,
+            (user_id, isbn13),
+        ).fetchone()
+    return row["dismissed"]
+
+
+def rejected_actions(user_id: str, isbn13: str) -> list[str]:
+    """이 책에 대해 거절한 행동 목록 (범위와 상관없이, 다시 제안하지 않을 행동)."""
+    with connect() as conn:
+        rows = conn.execute(
+            """
+            SELECT DISTINCT action FROM approvals
+            WHERE user_id = %s AND isbn13 = %s AND status = 'rejected' ORDER BY action
+            """,
+            (user_id, isbn13),
+        ).fetchall()
+    return [r["action"] for r in rows]
+
+
 def was_rejected(user_id: str, isbn13: str, action: str | None = None) -> bool:
-    """이 책(과 행동)에 대한 요청을 사용자가 거절한 적이 있는지."""
+    """이 책(과 행동)에 대한 요청을 사용자가 거절한 적이 있는지 (범위와 상관없이)."""
     with connect() as conn:
         row = conn.execute(
             """

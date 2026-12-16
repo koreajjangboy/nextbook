@@ -79,9 +79,9 @@ def check(event: Event, profile: dict) -> Verdict | None:
     if excluded:
         return Verdict("silent", "excluded", f"'{title}'은 {excluded}에 해당")
 
-    # 4. 사용자가 이 책에 대한 요청을 거절한 적이 있음
-    if history_store.was_rejected(event.user_id, isbn):
-        return Verdict("silent", "rejected_before", f"'{title}'에 대한 요청을 전에 거절함")
+    # 4. 사용자가 이 책을 '관심 없음'으로 거절함 (행동만 거절한 경우는 계속 알림)
+    if history_store.book_dismissed(event.user_id, isbn):
+        return Verdict("silent", "rejected_before", f"'{title}'은 전에 관심 없음으로 거절함")
 
     # 5. 알림 반복 한도
     limit = REPEAT_LIMIT.get(event.type)

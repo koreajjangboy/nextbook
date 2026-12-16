@@ -194,8 +194,12 @@ def make_handler(agent=None) -> Callable[[Event], Outcome]:
             print(f"  [{event.type}] {LABELS[outcome.decision]}: {outcome.judgment.reason}")
         if outcome.action:
             label = actions.ACTIONS[outcome.judgment.proposed_action]
-            state = "승인 대기" if outcome.action["status"] == "pending" else "자동 실행"
-            print(f"      외부 행동 제안: {label} → {state} (#{outcome.action['approval_id']})")
+            status = outcome.action["status"]
+            if status == "skipped":
+                print(f"      외부 행동 제안: {label} → 요청 안 만듦 ({outcome.action['reason']})")
+            else:
+                state = "승인 대기" if status == "pending" else "자동 실행"
+                print(f"      외부 행동 제안: {label} → {state} (#{outcome.action['approval_id']})")
         return outcome
 
     return handler

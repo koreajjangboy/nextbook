@@ -360,15 +360,15 @@ sequenceDiagram
     R->>H: mark_event_processed()
   end
 
-  Note over U,X: 나중에 사용자가 승인 대기 목록을 확인 (지금은 CLI, 3단계에서 화면)
-  U->>X: approve(id) 또는 reject(id)
+  Note over U,X: 나중에 사용자가 승인 대기 목록을 확인 (알림함 화면 또는 CLI)
+  U->>X: approve(id) 또는 reject(id, scope)
   alt 승인
     X->>H: decide_approval(approved)
     X->>X: execute() 미리보기를 파일로 저장, 발송은 하지 않음
     X->>H: record_action_result()
   else 거절
-    X->>H: decide_approval(rejected)
-    Note over F,H: 거절한 책은 이후 사전 필터에서 침묵
+    X->>H: decide_approval(rejected, reject_scope)
+    Note over F,H: 이 행동만(action): 같은 책에 같은 행동을 다시 제안하지 않음<br/>이 책 관심 없음(book): 이후 사전 필터에서 침묵
   end
 ```
 
@@ -377,6 +377,6 @@ sequenceDiagram
 - **사전 필터에서 끝나는 경로 (4~7번):** 규칙이 분명한 이벤트는 LLM을 부르지 않고 침묵으로 기록합니다.
 - **에이전트의 사실 확인 (loop):** 에이전트가 OpenAI에 메시지와 도구 목록을 보내면, 모델이 필요한 도구를 고르고 에이전트가 실행합니다. 이를 반복한 뒤 정해진 형식(`Judgment`)으로 답합니다. 실행 전체가 LangSmith에 `judge:{type}` 이름과 `run_id`로 기록됩니다.
 - **카드:** 도서관 상태는 LLM이 아니라 코드가 정보나루 API로 직접 조회합니다. 주 이용 도서관을 우선순위대로 조회하다가 빌릴 수 있는 곳을 찾으면 멈추고, 없으면 근처 도서관을 찾습니다.
-- **승인:** 외부 행동은 승인 요청(`pending`)으로만 저장됩니다. 승인하면 미리보기를 `logs/actions/`에 파일로 저장할 뿐 발송하지 않습니다. 거절한 책은 이후 사전 필터에서 침묵합니다.
+- **승인:** 외부 행동은 승인 요청(`pending`)으로만 저장됩니다. 승인하면 미리보기를 `logs/actions/`에 파일로 저장할 뿐 발송하지 않습니다. 거절은 범위가 두 가지입니다. '이 행동만 거절'이면 같은 책에 같은 행동을 다시 제안하지 않고(승인 요청을 만들지 않음) 책 알림은 계속하며, '이 책 관심 없음'이면 그 책은 이후 사전 필터에서 침묵합니다. 범위는 `approvals.payload.reject_scope`에 남깁니다.
 - **처리 완료 표시:** 처리가 예외 없이 끝나야 `mark_event_processed()`를 기록합니다. 중간에 실패한 이벤트는 다음 실행 때 다시 처리됩니다.
 - 그림에서 뺀 것: 정보나루 API 캐시, 형식이 잘못된 이벤트를 따로 모으는 처리.

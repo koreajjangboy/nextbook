@@ -5,12 +5,18 @@
 - '근처에서 빌리기': 주 이용 도서관에 있지만 모두 대출 중이면, 기준점 반경 안에서 대출 가능한 도서관을 가까운 순으로.
   카드를 만들 때 조회한 결과(판단 기록에 저장됨)를 먼저 보여 주고, '근처 다시 찾기'를 누르면 nearby.py로 새로 조회한다.
 - 알리지 않은 책(보류·침묵): 접힌 목록으로
+- (Step 3-3) 승인 대기: 에이전트가 제안한 외부 행동(approvals, pending)을 미리보기와
+  [승인] [이 행동만 거절] [이 책 관심 없음] 버튼으로.
+  승인하면 actions.approve()로 미리보기 그대로 실행하고 결과물 경로를 보여 준다.
+  거절은 actions.reject()로 기록한다. 이 행동만 거절하면 이 책에 같은 행동을 다시 제안하지 않고(알림은 계속),
+  이 책 관심 없음이면 같은 책은 다음부터 사전 필터에서 침묵한다 (rejected_before).
+  승인 흐름은 actions.py 방식 그대로다 (Deep Agents interrupt_on을 쓰지 않음).
 판단 기록은 history_store.recent_decisions()로 읽는다. 화면을 그리는 것만으로는 정보나루를 호출하지 않는다.
 """
 
 import streamlit as st
 
-from nextbook import cards, history_store, library_api, nearby, profile_store
+from nextbook import actions, cards, history_store, library_api, nearby, profile_store
 from nextbook.events import KST
 
 DEFAULT_USER = "demo"
@@ -24,7 +30,7 @@ EVENT_LABELS = {
 }
 RULE_LABELS = {  # 사전 필터 규칙 (prefilter.py)
     "already_returned": "이미 반납함", "not_in_wishlist": "찜 해제", "already_borrowed": "이미 대출 중",
-    "already_read": "이미 읽은 책", "excluded": "제외 조건", "rejected_before": "전에 거절함",
+    "already_read": "이미 읽은 책", "excluded": "제외 조건", "rejected_before": "관심 없음으로 거절함",
     "repeat_limit": "반복 알림 한도", "quiet_mode": "알림 강도 '조용'",
 }
 ALERT_LABELS = {"quiet": "조용", "normal": "보통", "active": "적극"}
@@ -130,6 +136,71 @@ def _digest_section(user_id: str) -> None:
         st.markdown(f"📦 {line}")
 
 
+def _approval_section(user_id: str, pending: list[dict]) -> None:
+    """승인 대기 중인 외부 행동. 대기 중인 요청도 방금 처리한 결과도 없으면 그리지 않는다."""
+    done = [m for m in st.session_state.get("i_approval_msgs", []) if m["user_id"] == user_id]
+    if not pending and not done:
+        return
+    st.header("승인 대기")
+    st.caption("에이전트가 제안한 행동입니다. 승인하기 전에는 아무것도 실행하지 않고, "
+               "승인하면 아래 미리보기와 똑같은 내용으로 결과물을 만듭니다 (바깥으로 보내지 않음).")
+    for m in done:
+        (st.success if m["kind"] == "approved" else st.info if m["kind"] == "rejected" else st.warning)(m["text"])
+    if not pending:
+        st.caption("대기 중인 승인 요청이 없습니다.")
+    for row in pending:
+        _approval_item(row)
+
+
+def _approval_item(row: dict) -> None:
+    payload = row.get("payload") or {}
+    preview = payload.get("preview") or {}
+    label = payload.get("label") or actions.ACTIONS.get(row["action"], row["action"])
+    aid = row["id"]
+    with st.container(border=True, key=f"i_approval_{aid}"):
+        st.markdown(f"**{label}** — {preview.get('title') or row['action']}")
+        st.caption(f"요청 #{aid} · {row['requested_at'].astimezone(KST):%m/%d %H:%M} · "
+                   f"ISBN {row.get('isbn13') or '없음'}")
+        if payload.get("rationale"):
+            st.markdown(f"**제안 이유:** {payload['rationale']}")
+        with st.expander("미리보기 (승인하면 이 내용 그대로 실행)", expanded=True):
+            st.markdown(preview.get("content") or "미리보기가 없습니다.")
+        st.text_input("거절 메모 (선택)", key=f"i_note_{aid}")
+        st.caption(f"'이 행동만 거절'은 이 책에 {label}을(를) 다시 제안하지 않고 책 알림은 계속합니다. "
+                   "'이 책 관심 없음'은 이 책을 다음부터 알리지 않습니다.")
+        c1, c2, c3 = st.columns(3)
+        c1.button("승인", key=f"i_approve_{aid}", type="primary", on_click=_decide,
+                  args=(row["user_id"], aid, "approve", label))
+        c2.button("이 행동만 거절", key=f"i_reject_{aid}", on_click=_decide,
+                  args=(row["user_id"], aid, "action", label))
+        c3.button("이 책 관심 없음", key=f"i_dismiss_{aid}", on_click=_decide,
+                  args=(row["user_id"], aid, "book", label))
+
+
+def _decide(user_id: str, approval_id: int, choice: str, label: str) -> None:
+    """버튼 콜백: actions.py의 승인·거절 함수를 그대로 부른다.
+    choice: "approve" 승인 / "action" 이 행동만 거절 / "book" 이 책 관심 없음."""
+    s = st.session_state
+    msgs = s.setdefault("i_approval_msgs", [])
+    try:
+        if choice == "approve":
+            result = actions.approve(approval_id)
+            msgs.append({"user_id": user_id, "kind": "approved",
+                         "text": f"#{approval_id} {label} 승인하고 실행함 → 결과물: `{result['output']}`"})
+        else:
+            note = (s.get(f"i_note_{approval_id}") or "").strip() or None
+            actions.reject(approval_id, note, scope=choice)
+            text = (f"#{approval_id} {label}만 거절함. 이 책에 같은 행동을 다시 제안하지 않습니다 (책 알림은 계속)."
+                    if choice == "action" else
+                    f"#{approval_id} 이 책 관심 없음으로 거절함. 같은 책은 다음부터 알리지 않습니다.")
+            msgs.append({"user_id": user_id, "kind": "rejected", "text": text})
+    except ValueError as e:  # 이미 승인·거절된 요청 (다른 창에서 처리 등)
+        msgs.append({"user_id": user_id, "kind": "error", "text": f"#{approval_id} 처리하지 못함: {e}"})
+    except Exception as e:
+        msgs.append({"user_id": user_id, "kind": "error",
+                     "text": f"#{approval_id} 처리하지 못함: {type(e).__name__}: {e}"})
+
+
 def _nearby_section(row: dict, card: dict, profile: dict) -> None:
     s = st.session_state
     st.markdown("**근처에서 빌리기** — 주 이용 도서관에서는 지금 대출 중입니다.")
@@ -217,10 +288,13 @@ def render() -> None:
             st.error(f"'{user_id}' 프로필이 없습니다.")
             return
         rows = history_store.recent_decisions(user_id, limit=LIMIT)
+        pending = history_store.pending_approvals(user_id)
         _digest_section(user_id)
     except Exception as e:  # DB 미설정·연결 실패
         st.error(f"판단 기록을 불러오지 못했습니다: {e}")
         return
+
+    _approval_section(user_id, pending)
 
     shown, quiet = split_decisions(rows)
     st.header("알림")

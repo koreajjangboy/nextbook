@@ -6,7 +6,9 @@
    - 선호 설정의 '승인이 필요한 행동'(approval_required)에 없는 행동만 승인 없이 바로 실행한다.
      기본 설정은 두 행동 모두 승인 필요다.
 2. approve(): 승인하면 미리보기와 똑같은 내용으로 실행하고 결과를 기록한다.
-3. reject(): 거절하면 기록만 남긴다. 같은 책은 다음부터 사전 필터에서 침묵한다 (rejected_before).
+3. reject(): 거절하면 기록만 남긴다. 범위가 두 가지다.
+   - scope="action" (이 행동만 거절): 이 책에 같은 행동을 다시 제안하지 않는다. 책 알림은 계속한다.
+   - scope="book" (이 책 관심 없음): 같은 책은 다음부터 사전 필터에서 침묵한다 (rejected_before).
 
 행동 (둘 다 바깥으로 보내지 않고 결과물을 만드는 데까지만 한다):
 - reservation_guide 예약 안내: 어느 도서관에서 어떻게 빌리거나 예약할지 정리한 안내문
@@ -17,7 +19,8 @@
   uv run python -m nextbook.actions list [user_id]     # 대기 중인 승인 요청
   uv run python -m nextbook.actions show <id>          # 실행될 내용 미리보기
   uv run python -m nextbook.actions approve <id>       # 승인하고 실행
-  uv run python -m nextbook.actions reject <id> [메모]  # 거절
+  uv run python -m nextbook.actions reject <id> [메모]  # 이 행동만 거절
+  uv run python -m nextbook.actions reject <id> [메모] --book  # 이 책 관심 없음
 """
 
 from pathlib import Path
@@ -100,9 +103,13 @@ def prepare(action: str, card: dict) -> dict:
 
 def propose(event: Event, action: str, card: dict, profile: dict, decision_id: int,
             rationale: str) -> dict:
-    """행동 제안을 승인 요청으로 남긴다. 승인이 필요 없게 설정된 행동이면 바로 실행한다."""
+    """행동 제안을 승인 요청으로 남긴다. 승인이 필요 없게 설정된 행동이면 바로 실행한다.
+    사용자가 이 책에 대해 같은 행동을 거절한 적이 있으면 요청을 만들지 않는다 (status=skipped)."""
     if action not in ACTIONS:
         raise ValueError(f"모르는 행동: {action}")
+    if event.isbn13 and history_store.was_rejected(event.user_id, event.isbn13, action):
+        return {"approval_id": None, "status": "skipped",
+                "reason": f"이 책의 {ACTIONS[action]}을(를) 전에 거절함"}
     preview = prepare(action, card)
     required = action in profile.get("approval_required", list(ACTIONS))
     approval_id = history_store.request_approval(
@@ -138,9 +145,10 @@ def approve(approval_id: int, note: str | None = None) -> dict:
     return execute(approval_id)
 
 
-def reject(approval_id: int, note: str | None = None) -> dict:
-    """거절을 기록한다. 같은 책은 다음부터 사전 필터에서 침묵한다."""
-    return history_store.decide_approval(approval_id, approved=False, note=note)
+def reject(approval_id: int, note: str | None = None, scope: str = "action") -> dict:
+    """거절을 기록한다.
+    scope="action": 이 책에 같은 행동을 다시 제안하지 않음 / scope="book": 같은 책을 다시 알리지 않음."""
+    return history_store.decide_approval(approval_id, approved=False, note=note, reject_scope=scope)
 
 
 def main() -> None:
@@ -156,6 +164,7 @@ def main() -> None:
     r = sub.add_parser("reject")
     r.add_argument("id", type=int)
     r.add_argument("note", nargs="?")
+    r.add_argument("--book", action="store_true", help="이 책 관심 없음 (같은 책을 다시 알리지 않음)")
     args = parser.parse_args()
 
     if args.cmd == "list":
@@ -174,8 +183,12 @@ def main() -> None:
         result = approve(args.id)
         print(f"승인하고 실행함: {result['output']}")
     elif args.cmd == "reject":
-        reject(args.id, args.note)
-        print("거절함. 같은 책은 다음부터 알리지 않습니다.")
+        if args.book:
+            reject(args.id, args.note, scope="book")
+            print("이 책 관심 없음으로 거절함. 같은 책은 다음부터 알리지 않습니다.")
+        else:
+            reject(args.id, args.note)
+            print("이 행동만 거절함. 이 책에 같은 행동을 다시 제안하지 않습니다 (책 알림은 계속).")
 
 
 if __name__ == "__main__":

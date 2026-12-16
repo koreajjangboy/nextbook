@@ -166,7 +166,7 @@
   - 12/15 완료: [actions.py](src/nextbook/actions.py). 에이전트는 `proposed_action`으로 제안만 하고, 실행은 사용자 승인 뒤 시스템이 함
   - 행동 2종: 예약 안내(`reservation_guide`, 대출 가능이면 방문 대출·대출 중이면 예약 신청 안내), 메일 초안(`email_draft`, 발송하지 않음)
   - 제안하면 실행될 내용(미리보기)을 만들어 승인 요청(`approvals`, pending)으로 저장. 승인하면 미리보기 그대로 `logs/actions/`에 결과물을 만들고 결과를 기록
-  - 거절하면 같은 책은 다음부터 사전 필터에서 침묵 (`rejected_before`). 보류·침묵 결정에는 제안을 만들지 않음
+  - 거절하면 같은 책은 다음부터 사전 필터에서 침묵 (`rejected_before`). 보류·침묵 결정에는 제안을 만들지 않음 (12/16 Step 3-3에서 거절을 '이 행동만'·'이 책 관심 없음' 둘로 나눔)
   - 선호 설정 '승인이 필요한 행동'에서 뺀 행동만 자동 실행 (기본은 둘 다 승인 필요). 자동 실행도 승인 기록에 남김
   - 화면 전 임시 관리: `uv run python -m nextbook.actions list|show|approve|reject`
   - `scripts/check_actions.py` 통과. 실제 gpt-6-luna로 4건 확인: 반납 기한 D-3 → 개입 + 메일 초안 승인 대기, 찜한 책 대출 가능 → 개입(제안 없음), AI 신착 → 묶음, 소설 → 침묵
@@ -207,6 +207,19 @@
     - 바꾸려면: 예약 안내·메일 초안을 에이전트 도구로 만들고 `interrupt_on`에 등록 → 도구를 부르기 직전에 실행이 멈춤 → 승인·거절하면 `Command(resume=...)`로 이어서 실행
     - 필요한 것: `checkpointer`(멈춘 실행을 저장, 판단마다 `thread_id`), 거절 시 사전 필터용 거절 기록은 계속 `approvals`에 남기기
     - 얻는 것: 설명서에서 Deep Agents 기능으로 human-in-the-loop를 보여 줄 수 있음 / 잃는 것: '도구는 모두 읽기 전용' 원칙이 바뀌고, 승인을 기다리는 동안 실행이 열려 있음
+    - 결정 (12/16): 지금의 actions.py 방식을 유지하기로 결정 (`interrupt_on`으로 바꾸지 않음). 도구는 계속 읽기 전용, 승인 화면은 `approvals` 표를 읽고 `actions.approve()`·`actions.reject()`를 부름
+  - WorkPlace 작업 결과 (12/16)
+    - 만든 것: 알림함 [ui/inbox.py](src/nextbook/ui/inbox.py)에 '승인 대기' 영역(이번 주 묶음 다음, 알림 앞), 검사 `scripts/check_approval_page.py`
+    - 화면: 대기 중인 요청(`history_store.pending_approvals`)마다 행동 이름·미리보기 제목, 요청 번호·시각·ISBN, 제안 이유, 펼친 '미리보기'(승인하면 실행될 내용 그대로), 거절 메모 칸(선택), [승인] [이 행동만 거절] [이 책 관심 없음]과 두 거절의 차이 설명. 대기 요청도 방금 처리한 결과도 없으면 영역을 그리지 않음
+    - [승인] → `actions.approve()`로 실행하고 결과물 경로(`logs/actions/<id>_<행동>.md`)를 초록 메시지로 표시. 이미 승인·거절된 요청을 누르면(다른 창·명령줄에서 먼저 처리) 오류 없이 '처리하지 못함' 경고
+    - 거절을 둘로 나눔 (12/16 결정): 범위는 `approvals.payload.reject_scope`에 저장 (표 구조는 그대로)
+      - [이 행동만 거절] `actions.reject(id, scope="action")`: 이 책에 같은 행동을 다시 제안하면 승인 요청을 만들지 않음(`propose()`가 `status: skipped`). 책 알림과 다른 행동 제안은 계속
+      - [이 책 관심 없음] `actions.reject(id, scope="book")`: 같은 책의 추천 이벤트는 사전 필터 `rejected_before`로 침묵 (`history_store.book_dismissed()`). 반납 기한·다 읽음은 해당 없음
+      - 범위를 나누기 전 거절 기록(`reject_scope` 없음)은 책 단위로 봄. CLI는 `reject <id> [메모]`가 이 행동만, `--book`을 붙이면 이 책 관심 없음
+      - `get_history` 도구 결과의 `rejected`를 `dismissed`(이 책 관심 없음)·`rejected_actions`(거절한 행동 목록)로 바꿈. 판단 프롬프트는 바꾸지 않음
+    - 확인한 것: `scripts/check_approval_page.py` 통과 (AppTest, 임시 DB 스키마·임시 결과물 폴더, 정보나루는 가짜 함수, LLM은 `GenericFakeChatModel`, 외부 호출 0번). 행동을 제안한 판단 4건 → 승인 대기 4건이 미리보기·제안 이유·버튼 3개와 함께 보이고 승인 전 결과물 없음 → [승인] 시 미리보기와 같은 내용의 파일이 생기고 경로가 화면에 보이며 DB가 approved·result 기록 → [이 행동만 거절]·[이 책 관심 없음] 시 DB가 rejected·메모·`reject_scope`(action/book), 결과물 없음 → 먼저 처리된 요청을 화면에서 누르면 경고만, 상태 그대로 → 메일 초안만 거절한 책은 `rejected_before`에 걸리지 않고, 같은 행동 제안은 요청을 만들지 않으며 예약 안내는 다시 제안됨 → 관심 없음으로 거절한 책의 다음 신착 이벤트는 `rejected_before`로 침묵하고 LLM 판단으로 넘어가지 않음(처리 흐름 `replay.process` 경유), 승인한 책은 걸리지 않음 → 새 세션 알림함의 '알리지 않은 책'에 '관심 없음으로 거절함'으로 보이고 행동만 거절한 책은 없음, 승인 요청 없는 사용자는 '승인 대기'가 안 보임. `check_actions.py`·`check_db.py`·`check_prefilter.py`·`check_tools.py`도 두 범위에 맞게 고치고 통과, `check_inbox_page.py` 다시 통과
+    - 확인하지 못한 것: 실제 브라우저에서 버튼 눌러 보기, 실제 DB·실제 LLM 판단으로 생긴 승인 요청으로 보기 (`seed_inbox_demo.py`의 예시 기록에는 행동 제안이 없어 '승인 대기'가 나오지 않음), 실제 LLM이 바뀐 `get_history` 결과(`dismissed`·`rejected_actions`)를 어떻게 쓰는지
+    - 정할 것: 거절한 행동을 에이전트가 다시 제안해도 시스템이 막기만 하고 판단 기록에는 남지 않음(제안한 행동은 기록되지만 '요청 안 만듦'은 출력만). 처리한 결과 메시지는 그 화면 세션에만 남고 새로 열면 사라짐
 - [ ] **Step 3-4** 완료 확인: 설정을 바꾸고 저장하면 다음 판단에 바로 반영됨
 - 디자인: 책 테마 (시안 확정 12/15, 내용은 [CONCEPT.md](CONCEPT.md) 3장 ③)
   - [ ] 테마 틀(표지 열기 애니메이션 + 테마별 CSS)과 A 중세 필사본 먼저

@@ -73,7 +73,7 @@ def main() -> None:
     print("정보나루 도구 5종 OK (표지 URL 제외 확인)")
 
     empty = json.loads(call(tools.get_history, isbn13=ISBN))
-    assert empty["notification_count"] == 0 and empty["rejected"] is False
+    assert empty["notification_count"] == 0 and empty["dismissed"] is False and empty["rejected_actions"] == []
     assert empty["in_read_books"] is True and empty["in_wishlist"] is False
 
     d = hs.record_decision("sample", "new_arrival", "act", "목표와 일치", isbn13=ISBN, event_id="e1")
@@ -82,7 +82,8 @@ def main() -> None:
     hs.decide_approval(a, approved=False, note="바쁨")
 
     book = json.loads(call(tools.get_history, isbn13=ISBN))
-    assert book["notification_count"] == 1 and book["rejected"] is True
+    assert book["notification_count"] == 1 and book["rejected_actions"] == ["reservation_guide"]
+    assert book["dismissed"] is False, "이 행동만 거절했으니 책은 관심 없음이 아님"
     assert [x["decision"] for x in book["decisions"]] == ["silent", "act"]
     assert book["approvals"][0]["status"] == "rejected"
 

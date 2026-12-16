@@ -52,9 +52,26 @@ def main() -> None:
     # 승인 요청 → 거절
     a = hs.request_approval("sample", "reservation_guide", isbn13=isbn, decision_id=d1)
     assert len(hs.pending_approvals("sample")) == 1
-    assert hs.decide_approval(a, approved=False, note="이번 주는 바쁨")["status"] == "rejected"
+    row = hs.decide_approval(a, approved=False, note="이번 주는 바쁨")
+    assert row["status"] == "rejected" and row["payload"]["reject_scope"] == "action", row  # 기본은 이 행동만
     assert hs.was_rejected("sample", isbn) and hs.was_rejected("sample", isbn, "reservation_guide")
     assert not hs.was_rejected("sample", isbn, "email_draft")
+    assert hs.rejected_actions("sample", isbn) == ["reservation_guide"]
+    assert not hs.book_dismissed("sample", isbn), "이 행동만 거절하면 책은 계속 알림"
+    b = hs.request_approval("sample", "email_draft", isbn13=isbn, decision_id=d1)
+    assert hs.decide_approval(b, approved=False, reject_scope="book")["payload"]["reject_scope"] == "book"
+    assert hs.book_dismissed("sample", isbn)
+    assert hs.rejected_actions("sample", isbn) == ["email_draft", "reservation_guide"]
+    c = hs.request_approval("sample", "email_draft", isbn13="9780000000098", decision_id=d1)
+    with db.connect() as conn:  # 범위를 나누기 전 거절 기록(reject_scope 없음)은 책 단위로 봄
+        conn.execute("UPDATE approvals SET status = 'rejected' WHERE id = %s", (c,))
+    assert hs.book_dismissed("sample", "9780000000098")
+    try:
+        hs.request_approval("sample", "email_draft", isbn13=isbn, decision_id=d1)
+        hs.decide_approval(hs.pending_approvals("sample")[0]["id"], approved=False, reject_scope="all")
+        raise AssertionError("모르는 거절 범위가 저장됨")
+    except ValueError:
+        pass
     try:
         hs.decide_approval(a, approved=True)
         raise AssertionError("이미 결정된 요청이 다시 바뀜")
