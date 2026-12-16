@@ -112,8 +112,7 @@ def run(target) -> AppTest:
     return at
 
 
-def save(at: AppTest, **values) -> dict:
-    """설정 화면에서 값을 바꾸고 [저장]을 누른다 (화면의 저장 = build_profile → profile_store.save_profile)."""
+def _save_page(at: AppTest, values: dict) -> None:
     for key, value in values.items():
         widget = at.radio(key=key) if key == "s_alert" else at.text_input(key=key)
         widget.set_value(value)
@@ -121,6 +120,19 @@ def save(at: AppTest, **values) -> dict:
     run(at.button(key="s_save").click())
     assert not at.error, [e.value for e in at.error]
     assert any("저장했습니다" in x.value for x in at.success), [x.value for x in at.success]
+
+
+def save(at: AppTest, **values) -> dict:
+    """설정 화면에서 값을 바꾸고 [저장]을 누른다 (화면의 저장 = build_profile → profile_store.save_profile).
+    알림 강도(s_alert)는 환경설정 페이지에 있으므로 그 페이지에 가서 저장하고 선호 설정으로 돌아온다."""
+    env = {k: v for k, v in values.items() if k == "s_alert"}
+    prefs = {k: v for k, v in values.items() if k not in env}
+    if prefs:
+        _save_page(at, prefs)
+    if env:
+        run(at.switch_page("preferences_page.py"))
+        _save_page(at, env)
+        run(at.switch_page("settings_page.py"))
     return ps.load_profile(USER)
 
 
@@ -148,7 +160,8 @@ def main() -> None:
          mock.patch.object(requests, "get", no_http), \
          mock.patch.object(requests, "post", no_http):
         at = AppTest.from_file(APP, default_timeout=60)
-        run(at)  # 처음 열면 demo 프로필을 불러옴 (임시 스키마에 data/profiles/demo.json이 저장됨)
+        run(at)  # 첫 화면은 알림함
+        run(at.switch_page("settings_page.py"))  # 선호 설정을 열면 demo 프로필을 불러옴 (임시 스키마에 data/profiles/demo.json이 저장됨)
         assert at.session_state["s_base"]["user_id"] == USER
         print(f"이벤트: {EVENT_ID} ({event.payload['book']['bookname']}, KDC {event.payload['book']['class_no']})")
 

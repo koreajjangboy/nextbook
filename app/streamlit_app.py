@@ -1,4 +1,4 @@
-"""Streamlit 앱 진입점. 페이지: 선호 설정(Step 3-1), 알림함(Step 3-2).
+"""Streamlit 앱 진입점. 페이지(메뉴 순서): 알림함(Step 3-2, 첫 화면), 선호 설정(Step 3-1), 주 이용 도서관, 환경설정(내 책 고르기·알림).
 겉모습은 책 테마(nextbook.ui.theme): 모든 페이지에 테마 CSS를 넣고, 세션 처음에는 표지가 열린다.
 
 실행: uv run streamlit run app/streamlit_app.py
@@ -17,10 +17,11 @@ DEFAULT_USER = "demo"  # 세션 처음에 테마를 읽을 사용자 (settings.D
 st.set_page_config(page_title="다음책")
 theme.apply(DEFAULT_USER)  # 세션 처음에는 기본 사용자 프로필에 저장된 책(테마)으로
 
-from nextbook.ui import settings  # noqa: E402  표지를 먼저 그리려고 늦게 불러옴
-
+# 화면 모듈은 각 페이지 파일이 불러온다 (표지를 먼저 그린 뒤)
 page = st.navigation([
-    st.Page(settings.render, title="선호 설정", url_path="settings", default=True),
-    st.Page("inbox_page.py", title="알림함", url_path="inbox"),
+    st.Page("inbox_page.py", title="알림함", url_path="inbox", default=True),
+    st.Page("settings_page.py", title="선호 설정", url_path="settings"),
+    st.Page("libraries_page.py", title="주 이용 도서관", url_path="libraries"),
+    st.Page("preferences_page.py", title="환경설정", url_path="preferences"),
 ])
 page.run()

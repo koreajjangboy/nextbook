@@ -163,7 +163,7 @@ def check_app() -> None:
         covers = [b for b in bodies if is_cover(b)]
         assert len(styles) == 1 and "--nb-paper" in styles[0] and ".nb-cover-stage" in styles[0], len(styles)
         assert len(covers) == 1 and theme.AGENT_NAME in covers[0], len(covers)
-        assert at.title[0].value == "선호 설정", "표지 뒤에 같은 화면 구조"
+        assert at.title[0].value == "알림함", "표지 뒤 첫 화면은 알림함"
         print("앱 첫 실행 OK (테마 CSS 1개 + 표지)")
 
         now["t"] += theme.COVER_SECONDS / 2  # 표지가 열리는 중에 다시 그려져도 같은 표지 유지
@@ -178,13 +178,13 @@ def check_app() -> None:
         assert sum(b.lstrip().startswith("<style>") for b in bodies) == 1
         print("표지 시간 OK (여는 중 다시 그려도 유지, 지나면 빠지고 CSS는 남음)")
 
-        at.switch_page("inbox_page.py").run()
+        at.switch_page("settings_page.py").run()
         assert not at.exception, at.exception
         bodies = html_bodies(at)
-        assert at.title[0].value == "알림함"
+        assert at.title[0].value == "선호 설정"
         assert sum(b.lstrip().startswith("<style>") for b in bodies) == 1
         assert not any(is_cover(b) for b in bodies)
-        print("알림함 페이지 OK (같은 테마 CSS, 표지 다시 안 나옴)")
+        print("선호 설정 페이지 OK (같은 테마 CSS, 표지 다시 안 나옴)")
 
 
 def shown(at: AppTest) -> str:
@@ -202,7 +202,7 @@ def saved(user_id: str) -> str | None:
 
 
 def check_choose() -> None:
-    """선호 설정 '내 책 고르기'. 이벤트 테마 기간이 아닌 날로 고정 (이벤트는 check_theme_select.py)."""
+    """환경설정 '내 책 고르기'. 이벤트 테마 기간이 아닌 날로 고정 (이벤트는 check_theme_select.py)."""
     def ok(at: AppTest) -> AppTest:
         assert not at.exception, at.exception
         return at
@@ -210,6 +210,8 @@ def check_choose() -> None:
     with mock.patch.object(theme, "kst_today", lambda now=None: date(2027, 1, 10)):
         at = AppTest.from_file(APP, default_timeout=60)
         ok(at.run())
+        ok(at.switch_page("preferences_page.py").run())
+        assert at.title[0].value == "환경설정"
         radio = at.radio(key="s_theme")
         # 1/10은 이벤트 기간 밖이라 이벤트 테마(선물 포장)는 목록에 없음 (기간 검사는 check_theme_select.py)
         assert radio.options == [t.name for t in theme.THEMES.values() if t.period is None], radio.options
@@ -238,7 +240,9 @@ def check_choose() -> None:
             ok(fresh.run())
             covers = [b for b in html_bodies(fresh) if is_cover(b)]
             assert len(covers) == 1 and "nb-theme-seonjang" in covers[0], "새 세션은 표지부터 저장한 책"
-            assert shown(fresh) == "seonjang" and fresh.radio(key="s_theme").value == "seonjang"
+            assert shown(fresh) == "seonjang"
+            ok(fresh.switch_page("preferences_page.py").run())
+            assert fresh.radio(key="s_theme").value == "seonjang"
         print("새 세션 OK (표지·CSS·라디오 모두 저장한 책)")
 
         other = {**profile_store.load_profile("sample"), "ui_theme": "passport"}

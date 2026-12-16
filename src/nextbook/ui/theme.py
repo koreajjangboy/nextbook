@@ -67,8 +67,8 @@ THEMES: dict[str, Theme] = {
                       blurb="무늬 인쇄 속지에 도장. 수첩처럼 왼쪽으로 펼침"),
     # 이벤트 테마: 기간에만 고를 수 있음. 이벤트를 늘리면 period를 붙여 여기에 더한다
     "giftwrap": Theme("giftwrap", "선물 포장 책 (크리스마스)", "giftwrap.css",
-                      cover_subtitle="올해 끝자락에 도착한 독서 비서", cover_mark="12월 1일부터 25일까지",
-                      blurb="붉은 포장지에 리본. 리본을 풀고 포장지를 걷어 올림",
+                      cover_subtitle="올해의 마지막 책 선물", cover_mark="To. 읽는 당신 From. 다음책",
+                      blurb="크라프트지 포장에 줄무늬 끈과 꼬리표. 리본을 풀면 포장지가 양쪽으로 열림",
                       period=((12, 1), (12, 25))),
 }
 KST = timezone(timedelta(hours=9), "KST")

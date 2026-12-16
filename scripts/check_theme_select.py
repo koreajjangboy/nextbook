@@ -107,7 +107,10 @@ def run(at: AppTest, day: date) -> AppTest:
 
 
 def open_app(day: date) -> AppTest:
-    return run(AppTest.from_file(APP, default_timeout=60), day)
+    """새 세션으로 앱을 열고 '내 책 고르기'가 있는 환경설정 페이지로 간다."""
+    at = run(AppTest.from_file(APP, default_timeout=60), day)
+    at.switch_page("preferences_page.py")
+    return run(at, day)
 
 
 def radio_ids(at: AppTest) -> list[str]:

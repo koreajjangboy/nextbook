@@ -1,4 +1,4 @@
-"""Step 3-1 선호 설정 페이지를 streamlit.testing.v1.AppTest로 검사한다.
+"""Step 3-1 선호 설정·주 이용 도서관·환경설정(알림) 페이지를 streamlit.testing.v1.AppTest로 검사한다.
 
 '불러오기 → 값 변경 → 저장 → 다시 불러오기'가 맞는지, 도서관 등록(최대 3곳·우선순위·중복 거부)과
 입력 오류 처리를 확인한다. 임시 DB 스키마에 가짜 도서관 목록을 넣어 쓰고 끝나면 지운다.
@@ -56,11 +56,13 @@ def seed_libraries() -> None:
                 (code, name, address, region))
 
 
-def new_app() -> AppTest:
+def new_app(page: str = "settings_page.py") -> AppTest:
+    """새 세션으로 앱을 열고(첫 화면은 알림함) page로 간다."""
     at = AppTest.from_file(APP, default_timeout=60)
     at.run()
     assert not at.exception, at.exception
-    return at
+    assert at.title[0].value == "알림함", "첫 화면은 알림함"
+    return run(at.switch_page(page))
 
 
 def run(target) -> AppTest:
@@ -100,17 +102,19 @@ def check_load(at: AppTest) -> dict:
     assert at.text_input(key="s_ex_kw").value == "수험서"
     assert at.date_input(key="s_goal_start").value == date(2027, 1, 1)
     assert at.number_input(key="s_goal_count").value == 12
-    assert at.radio(key="s_alert").value == "normal"
-    assert at.checkbox(key="s_appr_reservation_guide").value and at.checkbox(key="s_appr_email_draft").value
     assert at.checkbox(key="s_use_point").value
+    assert not [r for r in at.radio if r.key in ("s_alert", "s_theme")], "알림·내 책 고르기는 환경설정 페이지"
+    assert "주 이용 도서관" not in [h.value for h in at.header], "주 이용 도서관은 따로 된 페이지"
     assert abs(at.number_input(key="s_lat").value - 37.48525) < 1e-9
     assert at.text_input(key="s_label").value == "구로디지털단지역"
     assert at.slider(key="s_radius").value == 3
-    print("처음 열면 demo 프로필 불러오기 OK (도서관 3곳, 주제, 제외, 목표, 알림, 기준점)")
+    print("처음 열면 demo 프로필 불러오기 OK (도서관 3곳, 주제, 제외, 목표, 기준점)")
     return demo
 
 
 def check_libraries(at: AppTest) -> None:
+    run(at.switch_page("libraries_page.py"))
+    assert at.title[0].value == "주 이용 도서관"
     # 3곳이 차 있으면 등록 버튼이 꺼져 있음
     at.text_input(key="s_search_q").set_value("가상")
     run(at.button(key="s_search").click())
@@ -143,6 +147,14 @@ def check_libraries(at: AppTest) -> None:
     run(at.button(key="s_search").click())
     assert any("검색 결과가 없습니다" in x.value for x in at.info)
     print("도서관 검색·등록 OK (최대 3곳, 중복 거부, 삭제, 우선순위 변경)")
+    run(at.button(key="s_save").click())
+    assert not at.error, [e.value for e in at.error]
+    saved = profile_store.load_profile(USER)
+    assert [x["lib_code"] for x in saved["libraries"]] == ["111525", "111009", "900002"]
+    assert saved["nearby_radius_km"] == 3, "도서관 저장은 다른 항목을 건드리지 않음"
+    run(at.switch_page("settings_page.py"))
+    assert lib_codes(at) == ["111525", "111009", "900002"], "다른 페이지로 가도 저장한 도서관 그대로"
+    print("주 이용 도서관 저장 OK (그 페이지 항목만 저장)")
 
 
 def change_values(at: AppTest) -> None:
@@ -155,8 +167,6 @@ def change_values(at: AppTest) -> None:
     at.date_input(key="s_goal_end").set_value(date(2027, 6, 30))
     at.number_input(key="s_goal_count").set_value(20)
     at.text_input(key="s_goal_topic").set_value("머신 러닝 기초")
-    at.radio(key="s_alert").set_value("active")
-    at.checkbox(key="s_appr_email_draft").uncheck()
     at.number_input(key="s_lat").set_value(37.5)
     at.number_input(key="s_lon").set_value(127.0)
     at.text_input(key="s_label").set_value("회사")
@@ -168,6 +178,22 @@ def check_save_and_reload(at: AppTest, demo: dict) -> None:
     run(at.button(key="s_save").click())
     assert not at.error, [e.value for e in at.error]
     assert any("저장했습니다" in x.value for x in at.success)
+    saved = profile_store.load_profile(USER)
+    assert saved["alert_level"] == demo["alert_level"] and saved["nearby_radius_km"] == 5, "선호 설정 저장은 알림을 건드리지 않음"
+
+    # 환경설정 페이지(알림함 아래 메뉴): 알림 강도·승인이 필요한 행동
+    run(at.switch_page("preferences_page.py"))
+    assert at.title[0].value == "환경설정"
+    assert [h.value for h in at.header] == ["내 책 고르기", "알림"]
+    assert at.radio(key="s_alert").value == "normal"
+    assert at.checkbox(key="s_appr_reservation_guide").value and at.checkbox(key="s_appr_email_draft").value
+    at.radio(key="s_alert").set_value("active")
+    at.checkbox(key="s_appr_email_draft").uncheck()
+    run(at)
+    run(at.button(key="s_save").click())
+    assert not at.error, [e.value for e in at.error]
+    assert any("저장했습니다" in x.value for x in at.success)
+    print("환경설정 페이지 OK (알림 강도·승인 행동 저장, 선호 설정에서 바꾼 값 유지)")
 
     saved = profile_store.load_profile(USER)
     expected = {
@@ -201,18 +227,33 @@ def check_save_and_reload(at: AppTest, demo: dict) -> None:
     assert fresh.text_input(key="s_ex_dtl").value == "81"
     assert fresh.date_input(key="s_goal_end").value == date(2027, 6, 30)
     assert fresh.number_input(key="s_goal_count").value == 20
-    assert fresh.radio(key="s_alert").value == "active"
-    assert not fresh.checkbox(key="s_appr_email_draft").value
     assert fresh.number_input(key="s_lon").value == 127.0
     assert fresh.slider(key="s_radius").value == 5
-    print("다시 불러오기 OK (새 세션에서 저장한 값이 그대로 보임)")
+    env = new_app()
+    run(env.switch_page("preferences_page.py"))
+    assert env.radio(key="s_alert").value == "active"
+    assert not env.checkbox(key="s_appr_email_draft").value
+    print("다시 불러오기 OK (새 세션에서 저장한 값이 그대로 보임, 두 페이지 모두)")
+
+    # 환경설정에서 저장하지 않고 바꾼 값은 다른 페이지에 다녀오면 저장값으로
+    env.radio(key="s_alert").set_value("quiet")
+    run(env)
+    run(env.switch_page("settings_page.py"))
+    run(env.switch_page("preferences_page.py"))
+    assert env.radio(key="s_alert").value == "active"
+    print("페이지 오가기 OK (저장하지 않은 변경은 버리고 마지막 저장값으로)")
 
     # 저장하지 않은 변경은 '불러오기'를 누르면 저장된 값으로 돌아감
     fresh.slider(key="s_radius").set_value(9)
-    run(fresh.button(key="s_del_900002").click())
-    assert fresh.slider(key="s_radius").value == 9 and len(lib_codes(fresh)) == 2
+    run(fresh)
+    assert fresh.slider(key="s_radius").value == 9
     run(fresh.button(key="s_load").click())
-    assert fresh.slider(key="s_radius").value == 5 and len(lib_codes(fresh)) == 3
+    assert fresh.slider(key="s_radius").value == 5
+    run(fresh.switch_page("libraries_page.py"))
+    run(fresh.button(key="s_del_900002").click())
+    assert len(lib_codes(fresh)) == 2
+    run(fresh.button(key="s_load").click())
+    assert len(lib_codes(fresh)) == 3
     print("불러오기 버튼 OK (저장하지 않은 변경은 버리고 DB 값으로)")
 
 
@@ -243,8 +284,7 @@ def check_errors_and_point_off() -> None:
 
 
 def check_unknown_user() -> None:
-    at = AppTest.from_file(APP, default_timeout=60)
-    at.run()
+    at = new_app()
     at.sidebar.text_input(key="s_user_id").set_value("no_such_user")
     run(at.sidebar.button(key="s_load").click())
     assert any("no_such_user" in e.value for e in at.error)

@@ -181,6 +181,7 @@
 ## 3단계 — 화면 (12/18 금)
 
 - 진행 상황 (12/16): Step 3-1~3-4와 테마 4벌(A 중세 필사본, C 한국 옛 책, D 독서 여권, 크리스마스 선물 포장)을 구현했고 가짜 응답 검사가 모두 통과함. 브랜치 `step-3-screens-ui`
+- 화면 메뉴 정리 (12/16): 메뉴를 알림함(첫 화면) · 선호 설정 · 주 이용 도서관 · 환경설정 순서로 둠. '내 책 고르기'와 알림(알림 강도, 승인이 필요한 행동)은 환경설정(`app/preferences_page.py` → `settings.render_env`)으로, 주 이용 도서관은 따로 된 페이지(`app/libraries_page.py` → `settings.render_libraries`)로 옮김. 각 페이지의 '저장'은 그 페이지 항목만 저장하고 나머지는 마지막으로 불러온·저장한 값 그대로(`build_profile(s, part)`). 모든 페이지를 파일 페이지로 바꿔 검사에서 오갈 수 있게 함. '편집 중인 프로필' 안내 문구는 뺌. 검사 6개(`check_settings_page`·`check_theme`·`check_theme_select`·`check_settings_effect`·`check_inbox_page`·`check_approval_page`) 통과, 실행 중인 앱에서 메뉴 순서와 각 페이지 내용 확인
   - 승인 흐름은 지금의 actions.py 방식을 유지하기로 결정 (Step 3-3)
   - 체크박스를 `[x]`로 바꾸기 전에 남은 확인
     - [ ] `uv run streamlit run app/streamlit_app.py`로 실제 브라우저에서 선호 설정 저장, 지도 클릭, 승인·거절 버튼 눌러 보기
@@ -269,7 +270,7 @@
     - WorkPlace 작업 결과 (12/16)
       - 만든 것: `ui/themes/giftwrap.css`(선물 포장), [ui/theme.py](src/nextbook/ui/theme.py)에 `EVENT_THEMES`·`kst_today()`·`event_theme_for(day)`(기간 판단 함수 하나, 12/1~12/25)·`select_theme(고른 테마, 켜기, 날짜)`, 선호 설정 '내 책 고르기' 아래 체크박스 '이벤트 기간에는 이벤트 책으로 보기'(기본 켜짐, 바꾸면 저장 전에도 바로 입혀 봄), 프로필 `event_theme`(true/false, 없으면 true. `profile_store` 검사·`data/profiles/README.md`·demo/sample에 추가), 알림함도 그 사용자의 `event_theme`을 따름, 검사 `scripts/check_theme_select.py`
       - 구조: 이벤트 테마는 `THEMES`(사용자가 고르는 책, 프로필 `ui_theme` 값)와 따로 두어 `ui_theme`에 저장될 수 없음. 끄거나 기간이 끝나면 `ui_theme`의 책으로 보임. 표지 HTML·화면 구조는 다른 테마와 같고 CSS 파일만 다름
-      - 선물 포장 모양: 표지는 다홍 포장지(금색 점무늬, 가는 줄, 구김)에 크림색 리본 십자 + 나비 매듭, 이름은 끈 구멍 뚫린 갈색 꼬리표에 씀. 열 때는 매듭이 튀어 빠지고 리본을 오른쪽으로 당겨 뺀 뒤 포장지를 아래에서 위로 걷어 올림(축이 위쪽, `rotateX`). '동작 줄이기'면 움직임 없음. 속지는 미색 카드 종이 + 위쪽 다홍 리본 띠 + 오른쪽 위 꼬리표, 단락 제목 앞 작은 꼬리표 모양, 추천 카드는 왼쪽 줄무늬 끈, 승인 요청은 리본을 두른 상자. 둥근 모서리·보라색·이모지·글래스모피즘 없음
+      - 선물 포장 모양 (12/16 시안대로 다시 만듦): 표지는 붉은 나무·별 무늬를 찍은 크라프트지 포장, 위에 꼬마전구 줄(셋 중 하나는 깜빡임), 왼쪽 위에 이름을 적은 흰 라벨, 붉은·흰 줄무늬 끈 십자와 매듭·호랑가시·금색 방울, 끈 끝에 'To. 읽는 당신 / From. 다음책' 꼬리표, 눈이 두 겹으로 내림. 열 때는 매듭·꼬리표가 튀어 빠지고 끈·라벨이 사라진 뒤 포장지가 가운데에서 양쪽으로 열림. '동작 줄이기'면 움직임 없음. 속지는 미색 카드 종이, 페이지 제목은 꼬마전구·호랑가시를 단 전나무색 머리띠 + 체크무늬 리본 띠, 단락 제목 앞 작은 선물 상자, 추천 카드는 끈 구멍 뚫린 꼬리표, 주 버튼은 끝을 V자로 자른 리본, 구분선은 화환, 화면 위로 눈이 내림. 그림은 모두 CSS 안의 SVG. 둥근 모서리·보라색·이모지·글래스모피즘 없음
       - 확인한 것: `scripts/check_theme_select.py` 통과 — `select_theme`: 켜짐이면 11/30·12/26 고른 책, 12/1·12/25 선물 포장, 끄면 네 날짜 모두 고른 책. `kst_today`: UTC 11/30 15:00 = KST 12/1, UTC 12/25 15:00 = KST 12/26. 이벤트 테마는 `ui_theme`으로 저장 불가, `event_theme`은 true/false만. AppTest(날짜 고정, 임시 DB 스키마, 외부 호출 0번): 네 날짜에 실제로 들어간 CSS·표지 테마가 기대값, 체크 해제 → 바로 고른 책, 다시 켜면 선물 포장, 저장 → 프로필 `event_theme=false` → 새 세션은 네 날짜 모두 고른 책, `event_theme`이 없는 프로필은 켜짐, 알림함도 프로필을 따름. `check_theme.py`의 정적 검사(CSS 규칙·표지 구조)를 이벤트 테마까지 돌도록 바꾸고 passport를 뺀 상태로 돌려 통과. `check_settings_page.py`·`check_inbox_page.py`·`check_settings_effect.py` 다시 통과
       - 확인하지 못한 것: 실제 브라우저(모바일 폭 390px 포함)에서 포장 풀기 애니메이션과 속지 모양 — 이번 작업 환경에서 `streamlit run`·브라우저를 띄울 수 없었음. 리본·매듭·꼬리표 위치는 계산으로만 맞춤. 실제 휴대폰, 사람이 본 디자인 품질
       - 이후 `ui/themes/passport.css`가 생긴 상태에서 `check_theme.py` 전체(passport·giftwrap 포함)와 `check_theme_select.py` 다시 통과

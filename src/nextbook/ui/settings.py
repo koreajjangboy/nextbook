@@ -1,4 +1,9 @@
-"""Step 3-1: 선호 설정 페이지.
+"""Step 3-1: 선호 설정 페이지와 환경설정 페이지.
+
+- 선호 설정(render): 관심 주제, 제외 조건, 독서 목표, 근처 도서관 기준점.
+- 주 이용 도서관(render_libraries): 도서관 검색·등록·우선순위.
+- 환경설정(render_env, 알림함 아래 메뉴): '내 책 고르기'(화면 테마)와 알림(알림 강도, 승인이 필요한 행동).
+- 세 페이지는 같은 프로필을 편집하고, 각 페이지의 '저장'은 그 페이지 항목만 바꿔 저장한다 (나머지는 마지막으로 불러온·저장한 값).
 
 - 프로필은 profile_store.load_profile()로 불러오고 save_profile()로 저장한다 (형식은 data/profiles/README.md).
 - 주 이용 도서관은 DB의 전체 도서관 목록에서 이름으로 검색해 최대 MAX_LIBRARIES곳 등록, 순서가 우선순위.
@@ -6,7 +11,8 @@
 - '내 책 고르기'(화면 테마)는 고르는 즉시 이 세션 화면에 입혀 보고, '저장'을 누르면 프로필 ui_theme에 남는다.
   불러오기·다른 페이지에 다녀오기로 저장값으로 돌아가면 화면 테마도 저장값으로 돌아간다.
 - 화면에서 다루지 않는 항목(reader, 읽은 책·찜한 책·대출 중인 책 등)은 불러온 값을 그대로 저장한다.
-- 위젯 값은 session_state의 's_' 키에 둔다. 불러오기 → fill_state(), 저장 → build_profile().
+- 위젯 값은 session_state의 's_' 키에 둔다. 불러오기 → fill_state(), 저장 → build_profile(s, part).
+  다른 페이지에서 오면 위젯 값이 지워지거나 그 페이지에서 바꾼 값이 남아 있으므로, 마지막으로 불러온·저장한 값으로 다시 채운다.
 """
 
 from datetime import date
@@ -31,6 +37,7 @@ ADD_CODE_NAMES = {
     "0": "교양", "1": "실용", "2": "여성", "3": "(예비)", "4": "청소년",
     "5": "학습참고서1(중고)", "6": "학습참고서2(초등)", "7": "아동", "8": "(예비)", "9": "전문",
 }
+PREFS, LIBS, ENV = "prefs", "libs", "env"  # build_profile의 part: 각 페이지 항목 (None이면 전부)
 ALERT_NAMES = {
     "quiet": "조용 — 급한 것만 바로, 나머지는 이번 주 묶음 (인기 순위 변화는 알리지 않음)",
     "normal": "보통 — 급한 것만 바로, 추천은 이번 주 묶음",
@@ -105,8 +112,26 @@ def fill_state(profile: dict) -> None:
     s["s_search_results"] = None
 
 
-def build_profile(s) -> tuple[dict, list[str]]:
-    """위젯 상태로 저장할 프로필을 만든다. (프로필, 입력 오류 목록)을 돌려준다."""
+def build_profile(s, part: str | None = None) -> tuple[dict, list[str]]:
+    """위젯 상태로 저장할 프로필을 만든다. (프로필, 입력 오류 목록)을 돌려준다.
+    part가 PREFS·LIBS·ENV면 그 페이지 항목만 바꾸고 나머지는 불러온 값(s_base) 그대로."""
+    errors = []
+    base = s["s_base"]
+    profile = dict(base)  # 화면에서 다루지 않는 항목과 키 순서를 그대로 둔다
+    if part in (None, PREFS):
+        errors += _apply_prefs(s, profile)
+    if part in (None, LIBS):
+        profile["libraries"] = renumber(s["s_libs"])
+    if part in (None, ENV):
+        profile["alert_level"] = s["s_alert"]
+        profile["approval_required"] = [a for a in ACTIONS if s[f"s_appr_{a}"]]
+        profile["ui_theme"] = theme.get_theme(s.get("s_theme")).id
+    profile.pop("event_theme", None)  # 예전 '이벤트 테마 자동 켜기' 항목 (이벤트 테마도 고르는 책이 됨)
+    return profile, errors
+
+
+def _apply_prefs(s, profile: dict) -> list[str]:
+    """선호 설정 페이지 항목을 profile에 넣는다. 입력 오류 목록을 돌려준다."""
     errors = []
     dtl, ex_dtl = parse_list(s["s_dtl_kdc"]), parse_list(s["s_ex_dtl"])
     for name, codes in (("관심 세부 주제", dtl), ("제외 세부 주제", ex_dtl)):
@@ -117,8 +142,6 @@ def build_profile(s) -> tuple[dict, list[str]]:
         errors.append("독서 목표의 시작일이 종료일보다 늦습니다.")
 
     base = s["s_base"]
-    profile = dict(base)  # 화면에서 다루지 않는 항목과 키 순서를 그대로 둔다
-    profile["libraries"] = renumber(s["s_libs"])
     profile["home_point"] = ({"lat": float(s["s_lat"]), "lon": float(s["s_lon"]),
                               "label": s["s_label"].strip() or "지도에서 고른 곳"}
                              if s["s_use_point"] else None)
@@ -132,11 +155,7 @@ def build_profile(s) -> tuple[dict, list[str]]:
                        "end": end.isoformat() if end else None,
                        "target_count": int(s["s_goal_count"]),
                        "topic": s["s_goal_topic"].strip()}
-    profile["alert_level"] = s["s_alert"]
-    profile["approval_required"] = [a for a in ACTIONS if s[f"s_appr_{a}"]]
-    profile["ui_theme"] = theme.get_theme(s.get("s_theme")).id
-    profile.pop("event_theme", None)  # 예전 '이벤트 테마 자동 켜기' 항목 (이벤트 테마도 고르는 책이 됨)
-    return profile, errors
+    return errors
 
 
 # ---- 버튼 콜백 (스크립트가 다시 돌기 전에 실행됨) ----
@@ -238,7 +257,6 @@ def _theme_section() -> None:
 
 def _libraries_section() -> None:
     s = st.session_state
-    st.header("주 이용 도서관")
     st.caption(f"최대 {MAX_LIBRARIES}곳. 위에 있을수록 먼저 확인합니다 (우선순위).")
     libs = s["s_libs"]
     if len(libs) > MAX_LIBRARIES:
@@ -305,27 +323,50 @@ def _map_section() -> None:
     st.slider("근처 도서관 반경 (km)", min_value=low, max_value=high, step=1, key="s_radius")
 
 
-def render() -> None:
+def _open_profile(title: str, page: str, marker: str) -> bool:
+    """페이지 머리: 제목, 사이드바의 사용자 불러오기, 알림. 편집할 프로필이 있으면 True.
+    다른 페이지에서 왔거나(page) 이 페이지 위젯 값이 지워졌으면(marker) 마지막으로 불러온·저장한 값으로 채운다."""
     s = st.session_state
-    st.title("선호 설정")
+    st.title(title)
     with st.sidebar:
         st.text_input("사용자 ID", value=DEFAULT_USER, key="s_user_id")
         load_clicked = st.button("불러오기", key="s_load")
     filled = False
     if load_clicked or "s_base" not in s:
         filled = _load(s["s_user_id"].strip())
-    elif "s_alert" not in s:  # 다른 페이지에 다녀오면 위젯 값이 지워지므로 마지막으로 불러온·저장한 값으로 채움
+    elif s.get("s_page") != page or marker not in s:
         fill_state(s["s_base"])
         filled = True
+    s["s_page"] = page
     if filled:  # 화면 테마도 불러온·저장한 책으로 (다르면 새 CSS로 다시 실행)
         theme.use(s["s_theme"])
     _show("s_notice")
-    if "s_base" not in s:
-        return
-    st.caption(f"편집 중인 프로필: `{s['s_base']['user_id']}` — 바꾼 내용은 '저장'을 눌러야 반영됩니다.")
+    return "s_base" in s
 
-    _theme_section()
-    _libraries_section()
+
+def _save_button(part: str) -> None:
+    s = st.session_state
+    st.divider()
+    if st.button("저장", type="primary", key="s_save"):
+        profile, errors = build_profile(s, part)
+        if not errors:
+            try:
+                profile_store.save_profile(profile)
+            except profile_store.ProfileError as e:
+                errors.append(f"프로필 형식 오류: {e}")
+            except Exception as e:
+                errors.append(f"저장 실패: {e}")
+        for error in errors:
+            st.error(error)
+        if not errors:
+            s["s_base"] = profile
+            st.success(f"'{profile['user_id']}' 프로필을 저장했습니다. 다음 판단부터 이 설정을 씁니다.")
+
+
+def render() -> None:
+    """선호 설정 페이지."""
+    if not _open_profile("선호 설정", PREFS, "s_kdc"):
+        return
 
     st.header("관심 주제")
     st.multiselect("대주제 (KDC)", options=list(KDC_NAMES), key="s_kdc",
@@ -348,26 +389,28 @@ def render() -> None:
     count_col.number_input("목표 권수", key="s_goal_count", min_value=0, max_value=1000, step=1)
     topic_col.text_input("목표 주제", key="s_goal_topic")
 
+    _map_section()
+    _save_button(PREFS)
+
+
+def render_libraries() -> None:
+    """주 이용 도서관 페이지."""
+    if not _open_profile("주 이용 도서관", LIBS, "s_search_q"):
+        return
+    _libraries_section()
+    _save_button(LIBS)
+
+
+def render_env() -> None:
+    """환경설정 페이지: 내 책 고르기와 알림."""
+    if not _open_profile("환경설정", ENV, "s_alert"):
+        return
+    _theme_section()
+
     st.header("알림")
     st.radio("알림 강도", options=list(ALERT_NAMES), key="s_alert", format_func=ALERT_NAMES.get)
     st.markdown("**승인이 필요한 행동** — 체크를 풀면 승인 없이 바로 실행합니다 (실행 기록은 남음).")
     for action, label in ACTIONS.items():
         st.checkbox(label, key=f"s_appr_{action}")
 
-    _map_section()
-
-    st.divider()
-    if st.button("저장", type="primary", key="s_save"):
-        profile, errors = build_profile(s)
-        if not errors:
-            try:
-                profile_store.save_profile(profile)
-            except profile_store.ProfileError as e:
-                errors.append(f"프로필 형식 오류: {e}")
-            except Exception as e:
-                errors.append(f"저장 실패: {e}")
-        for error in errors:
-            st.error(error)
-        if not errors:
-            s["s_base"] = profile
-            st.success(f"'{profile['user_id']}' 프로필을 저장했습니다. 다음 판단부터 이 설정을 씁니다.")
+    _save_button(ENV)
