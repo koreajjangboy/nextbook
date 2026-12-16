@@ -2,7 +2,9 @@
    색·글꼴·질감은 테마 CSS의 변수(--nb-*)로만 쓴다. 테마는 변수와 꾸밈만 바꾼다.
    - 모바일 폭 책 페이지: 넓은 화면에서도 가운데 한 쪽(최대 30rem)으로 보이고 바깥은 책상
    - 표지 열기 애니메이션: CSS만 사용, '동작 줄이기'면 회전 없이 짧게
-   - 커서·클릭 효과는 여기 넣지 않음 (나중 작업) */
+   - 버튼은 누르는 동안 눌림 효과
+   - 마우스 커서는 테마 그림(--nb-cursor). PC(마우스)에서만, 글자 입력 칸은 기본 커서
+   - 입력 칸의 'Press Enter to apply' 안내는 숨김 (모든 페이지) */
 
 /* ---- 책상과 책 페이지 ---- */
 .stApp,
@@ -175,6 +177,57 @@
   border-color: var(--nb-ink);
   color: var(--nb-paper);
 }
+/* 저장 버튼이 '완료'일 때: 모양은 '저장'과 같고 색만 옅은 잉크로 채움 (테마 무관하게 구분) */
+.st-key-s_done [data-testid="stBaseButton-primary"],
+.st-key-s_done [data-testid="stBaseButton-primary"]:hover,
+.st-key-s_done [data-testid="stBaseButton-primary"]:focus-visible {
+  background: var(--nb-ink-soft);
+  border-color: var(--nb-ink-soft);
+  color: var(--nb-paper);
+  box-shadow: inset 0 -3px 0 rgba(0, 0, 0, 0.25), inset 0 3px 0 rgba(0, 0, 0, 0.08);
+}
+.st-key-s_done [data-testid="stBaseButton-primary"]:hover { background: var(--nb-ink); border-color: var(--nb-ink); }
+.st-key-s_done [data-testid="stBaseButton-primary"] p { color: var(--nb-paper); }
+/* 꺼진 버튼(↑↓·등록 등)도 글자와 테두리가 보이게, 흐리게만 */
+[data-testid^="stBaseButton-"]:disabled,
+[data-testid^="stBaseButton-"]:disabled p {
+  color: var(--nb-ink-soft) !important;
+  border-color: var(--nb-rule) !important;
+  background: transparent !important;
+  opacity: 0.6;
+}
+/* 누름 효과: 누르는 동안 살짝 내려앉고 안쪽 그림자 (모든 페이지의 모든 버튼) */
+[data-testid^="stBaseButton-"] { transition: transform 0.06s ease-out, box-shadow 0.06s ease-out; }
+[data-testid^="stBaseButton-"]:not(:disabled):active {
+  transform: translateY(2px);
+  box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.3) !important;
+  background: var(--nb-paper-deep);
+}
+[data-testid="stBaseButton-primary"]:not(:disabled):active {
+  background: var(--nb-ink);
+  border-color: var(--nb-ink);
+  box-shadow: inset 0 3px 6px rgba(0, 0, 0, 0.45) !important;
+}
+/* 테마 커서: 끝점(2, 30)이 가리키는 곳. 누를 수 있는 것에도 같은 그림 (Streamlit의 손가락 커서 대신) */
+@media (hover: hover) and (pointer: fine) {
+  .stApp,
+  .stApp button,
+  .stApp a,
+  .stApp label,
+  .stApp summary,
+  .stApp [role="button"],
+  .stApp [role="option"],
+  .stApp [role="radio"],
+  .stApp [role="checkbox"],
+  .stApp [role="slider"],
+  .stApp [role="group"],
+  .stApp [data-testid="stSidebarNavLink"] { cursor: var(--nb-cursor) 2 30, auto; }
+  .stApp input,
+  .stApp textarea { cursor: text; }
+}
+
+/* 입력 칸 안의 'Press Enter to apply' 같은 안내는 보이지 않게 */
+[data-testid="InputInstructions"] { display: none !important; }
 
 /* 체크박스·라디오·슬라이더: config.toml의 강조색(하나뿐) 대신 테마 강조색.
    Streamlit 1.68(react-aria) 구조 기준, 바뀌는 클래스 이름 대신 data 속성으로 고름 */
@@ -339,4 +392,7 @@
 @media (prefers-reduced-motion: reduce) {
   .nb-cover { animation: none; }
   .nb-cover-stage { animation: nb-stage-away 0.3s linear 0.8s forwards; }
+  /* 버튼은 내려앉지 않고 안쪽 그림자·색만 바뀜 */
+  [data-testid^="stBaseButton-"] { transition: none; }
+  [data-testid^="stBaseButton-"]:not(:disabled):active { transform: none; }
 }

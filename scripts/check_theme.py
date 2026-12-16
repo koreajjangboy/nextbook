@@ -102,10 +102,15 @@ def check_css() -> None:
         assert not radius, f"{tid}: 둥근 모서리 {radius}"
         assert not EMOJI.search(full), f"{tid}: CSS에 이모지"
         # st.html의 HTML 정리(DOMPurify)는 글 안에 '<글자'·'</'·'<!'가 있으면 스타일 요소를 통째로 지운다
+        assert "<<" not in full and "\\00003C" not in full, f"{tid}: '<<' 같은 뜻 없는 기호 줄은 넣지 않음"
         tag_like = re.findall(r"<[/\w!].{0,12}", full)
         assert not tag_like, f"{tid}: CSS 안에 태그처럼 보이는 글자 {tag_like[:3]} (\\00003C로 이스케이프)"
         assert "@import" not in full and not re.search(r"url\(\s*['\"]?https?:", full), f"{tid}: 외부에서 불러옴"
-        assert not re.search(r"(^|[;{\s])cursor\s*:", full), f"{tid}: 커서 바꾸기는 나중 작업"
+        assert re.search(r"--nb-cursor:\s*url\(\"data:image/svg\+xml,[^\"]*width='32' height='32'", css), \
+            f"{tid}: 테마 커서는 32px SVG data URI"
+        cursors = re.findall(r"(?<![-\w])cursor\s*:\s*([^;}]+)", full)
+        assert set(c.strip() for c in cursors) <= {"var(--nb-cursor) 2 30, auto", "text"}, \
+            f"{tid}: 커서는 base.css의 테마 커서와 입력 칸 기본 커서만 {cursors}"
         assert "max-width: 30rem" in full and "@media (max-width: 34rem)" in full, "모바일 폭 책 페이지"
         assert t.name and t.blurb and not EMOJI.search(t.name + t.blurb + t.cover_mark + t.cover_subtitle)
         hinge = re.search(r"--nb-hinge:\s*(\w+)", css).group(1)
@@ -115,12 +120,22 @@ def check_css() -> None:
     assert re.search(r"--nb-hinge:\s*right", (theme.THEME_DIR / "seonjang.css").read_text(encoding="utf-8")), \
         "한국 옛 책은 오른쪽을 축으로 열림"
     print(f"테마 CSS OK ({', '.join(theme.THEMES)}: 변수 {len(theme.REQUIRED_VARS)}개, "
-          "보라색·글래스모피즘·둥근 모서리·이모지·외부 불러오기·커서 없음, 모바일 폭)")
+          "보라색·글래스모피즘·둥근 모서리·이모지·외부 불러오기 없음, 테마 커서, 모바일 폭)")
 
     for f in [*(ROOT / "src" / "nextbook" / "ui").glob("*.py"), *(ROOT / "app").glob("*.py")]:
         hit = EMOJI.search(f.read_text(encoding="utf-8"))
         assert not hit, f"{f.name}: 이모지 {hit.group(0)!r}"
     print("화면 코드 이모지 없음 OK (ui/*.py, app/*.py)")
+    base = theme.BASE_CSS.read_text(encoding="utf-8")
+    assert re.search(r'\[data-testid\^="stBaseButton-"\]:not\(:disabled\):active\s*{[^}]*transform: translateY', base), \
+        "모든 버튼 누름 효과"
+    assert re.search(r'\[data-testid="InputInstructions"\]\s*{\s*display: none', base), "Press Enter 안내 숨김"
+    hover = re.search(r"@media \(hover: hover\) and \(pointer: fine\)\s*{(.*?)\n}", base, re.S)
+    assert hover and "var(--nb-cursor)" in hover.group(1) and ".stApp input" in hover.group(1), \
+        "테마 커서는 마우스 기기에서만, 입력 칸은 기본 커서"
+    assert re.search(r'\.st-key-s_done \[data-testid="stBaseButton-primary"\][^{]*{[^}]*background: var\(--nb-ink-soft\)', base), \
+        "'완료'는 저장과 같은 모양에 다른 색"
+    print("버튼 누름 효과·입력 안내 숨김·테마 커서·'완료' 색 OK (공통 CSS라 모든 페이지)")
 
 
 def check_cover() -> None:
@@ -229,7 +244,7 @@ def check_choose() -> None:
         ok(at.radio(key="s_theme").set_value("seonjang").run())
         ok(at.button(key="s_save").click().run())
         assert saved(USER) == "seonjang" and shown(at) == "seonjang", "저장하면 프로필 ui_theme"
-        assert any("저장했습니다" in m.value for m in at.success)
+        assert not at.success, "저장 성공 문구는 보이지 않음"
         ok(at.switch_page("inbox_page.py").run())
         assert at.title[0].value == "알림함" and shown(at) == "seonjang"
         print("저장 OK (프로필 ui_theme=seonjang, 알림함도 같은 책)")

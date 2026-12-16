@@ -119,7 +119,7 @@ def _save_page(at: AppTest, values: dict) -> None:
     run(at)
     run(at.button(key="s_save").click())
     assert not at.error, [e.value for e in at.error]
-    assert any("저장했습니다" in x.value for x in at.success), [x.value for x in at.success]
+    assert not at.success, "저장 성공 문구는 보이지 않음"
 
 
 def save(at: AppTest, **values) -> dict:

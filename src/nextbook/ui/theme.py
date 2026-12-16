@@ -13,7 +13,8 @@
 - 이벤트 테마(지금은 크리스마스 선물 포장)도 '내 책 고르기'의 한 항목이다. 다만 고를 수 있는 기간(period, KST)이
   있어 그 기간에만 목록에 나오고, 기간 밖에서는 저장돼 있어도 기본 테마로 보인다 (자동으로 입히지 않음).
   기간 판단은 is_available() 하나, 보여 줄 테마는 resolve().
-- 커서·클릭 효과는 나중 작업 (CONCEPT.md 3장 ③ '나중에 할 것').
+- 커서: 테마마다 --nb-cursor 그림(깃펜·붓·만년필·사탕 지팡이), PC(마우스)에서만. 글자 입력 칸은 기본 커서.
+- 누름 효과는 base.css의 버튼 :active. 테마별 클릭 효과(잉크 번짐 등)는 나중 작업 (CONCEPT.md 3장 ③).
 """
 
 import html
@@ -35,6 +36,7 @@ REQUIRED_VARS = (
     "--nb-desk", "--nb-paper", "--nb-paper-deep", "--nb-ink", "--nb-ink-soft", "--nb-rule",
     "--nb-accent", "--nb-accent-ink", "--nb-font-body", "--nb-font-title", "--nb-paper-texture",
     "--nb-cover", "--nb-cover-ink", "--nb-cover-texture", "--nb-hinge", "--nb-open-angle",
+    "--nb-cursor",  # 테마 마우스 커서 그림 (32px SVG, 끝점이 왼쪽 아래 (2, 30))
 )
 
 

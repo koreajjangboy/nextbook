@@ -1,6 +1,6 @@
 """Step 3-1 선호 설정·주 이용 도서관·환경설정(알림) 페이지를 streamlit.testing.v1.AppTest로 검사한다.
 
-'불러오기 → 값 변경 → 저장 → 다시 불러오기'가 맞는지, 도서관 등록(최대 3곳·우선순위·중복 거부)과
+'불러오기 → 값 변경 → 저장 → 다시 불러오기'가 맞는지, 도서관 등록(최대 20곳·우선순위·중복 거부)과
 입력 오류 처리를 확인한다. 임시 DB 스키마에 가짜 도서관 목록을 넣어 쓰고 끝나면 지운다.
 정보나루·OpenAI·LangSmith는 호출하지 않는다 (requests.get을 막아 두고 호출이 0번인지 확인).
 실행: uv run python scripts/check_settings_page.py
@@ -100,44 +100,52 @@ def check_load(at: AppTest) -> dict:
     assert at.text_input(key="s_keywords").value == "인공지능, 데이터"
     assert at.multiselect(key="s_ex_add").value == ["5", "6"]
     assert at.text_input(key="s_ex_kw").value == "수험서"
-    assert at.date_input(key="s_goal_start").value == date(2027, 1, 1)
-    assert at.number_input(key="s_goal_count").value == 12
+    assert "독서 목표" not in [h.value for h in at.header], "독서 목표는 화면에서 뺌"
+    assert not [x for x in at.date_input if x.key and x.key.startswith("s_goal")]
     assert at.checkbox(key="s_use_point").value
     assert not [r for r in at.radio if r.key in ("s_alert", "s_theme")], "알림·내 책 고르기는 환경설정 페이지"
     assert "주 이용 도서관" not in [h.value for h in at.header], "주 이용 도서관은 따로 된 페이지"
     assert abs(at.number_input(key="s_lat").value - 37.48525) < 1e-9
     assert at.text_input(key="s_label").value == "구로디지털단지역"
     assert at.slider(key="s_radius").value == 3
-    print("처음 열면 demo 프로필 불러오기 OK (도서관 3곳, 주제, 제외, 목표, 기준점)")
+    print("처음 열면 demo 프로필 불러오기 OK (도서관 3곳, 주제, 제외, 기준점, 독서 목표 없음)")
     return demo
 
 
 def check_libraries(at: AppTest) -> None:
     run(at.switch_page("libraries_page.py"))
     assert at.title[0].value == "주 이용 도서관"
-    # 3곳이 차 있으면 등록 버튼이 꺼져 있음
+    # 최대 20곳: 3곳이 차 있어도 더 등록할 수 있음
+    assert settings.MAX_LIBRARIES == 20
     at.text_input(key="s_search_q").set_value("가상")
     run(at.button(key="s_search").click())
     assert len(at.session_state["s_search_results"]) == 2
-    assert at.button(key="s_add").disabled
+    assert not at.button(key="s_add").disabled, "20곳 전에는 등록 가능"
     # 삭제 → 2곳, 우선순위가 다시 매겨짐
     run(at.button(key="s_del_111314").click())
     assert lib_codes(at) == ["111009", "111525"]
     assert [x["priority"] for x in at.session_state["s_libs"]] == [1, 2]
-    # 이미 등록된 도서관은 거부
+    # 이미 등록된 도서관은 검색 결과에서 고를 수 없음
     at.text_input(key="s_search_q").set_value("신대방 누리")  # 띄어쓰기 무시
     run(at.button(key="s_search").click())
-    assert not at.button(key="s_add").disabled
-    run(at.button(key="s_add").click())
-    assert lib_codes(at) == ["111009", "111525"] and at.warning, "중복 등록 거부"
+    assert len(at.session_state["s_search_results"]) == 1
+    assert not [b for b in at.button if b.key == "s_add"], "고를 도서관이 없으면 등록 버튼 없음"
+    assert not [x for x in at.selectbox if x.key == "s_search_pick"]
+    assert any("모두 이미 등록" in x.value for x in at.info)
+    assert lib_codes(at) == ["111009", "111525"]
     # 검색 결과에서 골라 등록 → 3순위
     at.text_input(key="s_search_q").set_value("가상")
     run(at.button(key="s_search").click())
     pick = [r["lib_code"] for r in at.session_state["s_search_results"]].index("900002")
-    at.selectbox(key="s_search_pick").select_index(pick)  # 가상 둘째 도서관 (AppTest는 표시 문자열로 고름)
+    at.selectbox(key="s_search_pick").set_value(pick)  # 가상 둘째 도서관
     run(at.button(key="s_add").click())
     assert lib_codes(at) == ["111009", "111525", "900002"], lib_codes(at)
-    assert at.button(key="s_add").disabled, "3곳이 되면 더 등록할 수 없음"
+    assert not at.button(key="s_add").disabled, "3곳이어도 20곳 전이면 등록 가능"
+    # 방금 등록한 도서관은 목록에서 빠지고 남은 것이 골라져 있음
+    options = at.selectbox(key="s_search_pick").options
+    assert len(options) == 1 and "가상 첫째" in options[0], options
+    assert at.selectbox(key="s_search_pick").label == "검색 결과 1곳"
+    assert at.session_state["s_search_pick"] == [r["lib_code"] for r in at.session_state["s_search_results"]].index("900001")
     # 우선순위 바꾸기: 신대방누리를 1순위로
     run(at.button(key="s_up_111525").click())
     assert lib_codes(at) == ["111525", "111009", "900002"]
@@ -146,14 +154,23 @@ def check_libraries(at: AppTest) -> None:
     at.text_input(key="s_search_q").set_value("없는이름도서관")
     run(at.button(key="s_search").click())
     assert any("검색 결과가 없습니다" in x.value for x in at.info)
-    print("도서관 검색·등록 OK (최대 3곳, 중복 거부, 삭제, 우선순위 변경)")
+    # 검색 버튼 없이 엔터만 쳐도 검색 (검색어 입력 → 다시 실행)
+    run(at.text_input(key="s_search_q").set_value("구로"))
+    assert [r["lib_code"] for r in at.session_state["s_search_results"]] == ["111009"], "엔터로 검색"
+    print("도서관 검색·등록 OK (최대 20곳, 등록된 도서관은 검색 결과에서 뺌, 삭제, 우선순위 변경)")
     run(at.button(key="s_save").click())
     assert not at.error, [e.value for e in at.error]
+    assert at.button(key="s_save").label == "완료"
+    run(at.button(key="s_down_111525").click())
+    assert at.button(key="s_save").label == "저장", "순서를 바꾸면 다시 저장"
+    run(at.button(key="s_up_111525").click())
+    assert at.button(key="s_save").label == "완료"
     saved = profile_store.load_profile(USER)
     assert [x["lib_code"] for x in saved["libraries"]] == ["111525", "111009", "900002"]
     assert saved["nearby_radius_km"] == 3, "도서관 저장은 다른 항목을 건드리지 않음"
     run(at.switch_page("settings_page.py"))
     assert lib_codes(at) == ["111525", "111009", "900002"], "다른 페이지로 가도 저장한 도서관 그대로"
+    assert at.button(key="s_save").label == "저장", "다른 페이지 버튼은 '저장'"
     print("주 이용 도서관 저장 OK (그 페이지 항목만 저장)")
 
 
@@ -164,9 +181,6 @@ def change_values(at: AppTest) -> None:
     at.multiselect(key="s_ex_add").set_value(["5"])
     at.text_input(key="s_ex_dtl").set_value("81")
     at.text_input(key="s_ex_kw").set_value("")
-    at.date_input(key="s_goal_end").set_value(date(2027, 6, 30))
-    at.number_input(key="s_goal_count").set_value(20)
-    at.text_input(key="s_goal_topic").set_value("머신 러닝 기초")
     at.number_input(key="s_lat").set_value(37.5)
     at.number_input(key="s_lon").set_value(127.0)
     at.text_input(key="s_label").set_value("회사")
@@ -177,7 +191,14 @@ def change_values(at: AppTest) -> None:
 def check_save_and_reload(at: AppTest, demo: dict) -> None:
     run(at.button(key="s_save").click())
     assert not at.error, [e.value for e in at.error]
-    assert any("저장했습니다" in x.value for x in at.success)
+    assert not at.success, "저장 성공 문구는 보이지 않음"
+    assert at.button(key="s_save").label == "완료", "선호 설정도 저장하면 완료"
+    at.slider(key="s_radius").set_value(6)
+    run(at)
+    assert at.button(key="s_save").label == "저장"
+    at.slider(key="s_radius").set_value(5)
+    run(at)
+    assert at.button(key="s_save").label == "완료"
     saved = profile_store.load_profile(USER)
     assert saved["alert_level"] == demo["alert_level"] and saved["nearby_radius_km"] == 5, "선호 설정 저장은 알림을 건드리지 않음"
 
@@ -190,10 +211,22 @@ def check_save_and_reload(at: AppTest, demo: dict) -> None:
     at.radio(key="s_alert").set_value("active")
     at.checkbox(key="s_appr_email_draft").uncheck()
     run(at)
+    assert at.button(key="s_save").label == "저장" and not at.button(key="s_save").disabled
     run(at.button(key="s_save").click())
     assert not at.error, [e.value for e in at.error]
-    assert any("저장했습니다" in x.value for x in at.success)
-    print("환경설정 페이지 OK (알림 강도·승인 행동 저장, 선호 설정에서 바꾼 값 유지)")
+    assert not at.success, "저장 성공 문구는 보이지 않음"
+    # 저장하면 버튼 글자가 '완료'(눌러도 할 일 없음), 다시 바꾸면 '저장', 원래 값으로 돌려놓으면 다시 '완료'
+    done = at.button(key="s_save")
+    assert done.label == "완료" and not done.disabled and done.proto.type == "primary", "완료도 저장과 같은 모양"
+    assert at.session_state["s_saved"] == settings.ENV and settings.is_saved(at.session_state, settings.ENV), \
+        "완료일 때 버튼을 s_done 상자에 넣어 base.css가 색을 바꿈"
+    at.checkbox(key="s_appr_email_draft").check()
+    run(at)
+    assert at.button(key="s_save").label == "저장" and at.button(key="s_save").proto.type == "primary", "바꾸면 다시 저장"
+    at.checkbox(key="s_appr_email_draft").uncheck()
+    run(at)
+    assert at.button(key="s_save").label == "완료", "저장한 값과 같아지면 완료"
+    print("환경설정 페이지 OK (알림 강도·승인 행동 저장, 저장 → '완료', 바꾸면 '저장')")
 
     saved = profile_store.load_profile(USER)
     expected = {
@@ -207,7 +240,7 @@ def check_save_and_reload(at: AppTest, demo: dict) -> None:
         "nearby_radius_km": 5,
         "interests": {"kdc": ["0", "3"], "dtl_kdc": ["00", "31"], "keywords": ["인공지능", "머신 러닝"]},
         "exclude": {"add_code": ["5"], "dtl_kdc": ["81"], "keywords": []},
-        "goal": {"start": "2027-01-01", "end": "2027-06-30", "target_count": 20, "topic": "머신 러닝 기초"},
+        "goal": demo["goal"],  # 독서 목표는 화면에 없으므로 저장된 값 그대로
         "alert_level": "active",
         "approval_required": ["reservation_guide"],
     }
@@ -225,8 +258,6 @@ def check_save_and_reload(at: AppTest, demo: dict) -> None:
     assert fresh.multiselect(key="s_kdc").value == ["0", "3"]
     assert fresh.text_input(key="s_keywords").value == "인공지능, 머신 러닝"
     assert fresh.text_input(key="s_ex_dtl").value == "81"
-    assert fresh.date_input(key="s_goal_end").value == date(2027, 6, 30)
-    assert fresh.number_input(key="s_goal_count").value == 20
     assert fresh.number_input(key="s_lon").value == 127.0
     assert fresh.slider(key="s_radius").value == 5
     env = new_app()
@@ -264,14 +295,9 @@ def check_errors_and_point_off() -> None:
     run(at.button(key="s_save").click())
     assert any("3a" in e.value for e in at.error), [e.value for e in at.error]
     assert profile_store.load_profile(USER) == before, "입력 오류면 저장하지 않음"
-    at.text_input(key="s_dtl_kdc").set_value("00")
-    at.date_input(key="s_goal_start").set_value(date(2027, 7, 1))  # 종료일(6/30)보다 늦음
-    run(at.button(key="s_save").click())
-    assert any("시작일" in e.value for e in at.error)
-    assert profile_store.load_profile(USER) == before
-    print("입력 오류 OK (세부 주제 형식, 목표 기간 → 저장하지 않음)")
+    print("입력 오류 OK (세부 주제 형식 → 저장하지 않음)")
 
-    at.date_input(key="s_goal_start").set_value(date(2027, 1, 1))
+    at.text_input(key="s_dtl_kdc").set_value("00")
     at.checkbox(key="s_use_point").uncheck()
     run(at)
     assert at.number_input(key="s_lat").disabled

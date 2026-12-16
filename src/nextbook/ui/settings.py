@@ -1,6 +1,6 @@
 """Step 3-1: 선호 설정 페이지와 환경설정 페이지.
 
-- 선호 설정(render): 관심 주제, 제외 조건, 독서 목표, 근처 도서관 기준점.
+- 선호 설정(render): 관심 주제, 제외 조건, 근처 도서관 기준점. (독서 목표는 12/16 화면에서 뺌, 저장된 goal은 그대로 둠)
 - 주 이용 도서관(render_libraries): 도서관 검색·등록·우선순위.
 - 환경설정(render_env, 알림함 아래 메뉴): '내 책 고르기'(화면 테마)와 알림(알림 강도, 승인이 필요한 행동).
 - 세 페이지는 같은 프로필을 편집하고, 각 페이지의 '저장'은 그 페이지 항목만 바꿔 저장한다 (나머지는 마지막으로 불러온·저장한 값).
@@ -15,8 +15,6 @@
   다른 페이지에서 오면 위젯 값이 지워지거나 그 페이지에서 바꾼 값이 남아 있으므로, 마지막으로 불러온·저장한 값으로 다시 채운다.
 """
 
-from datetime import date
-
 import folium
 import streamlit as st
 from streamlit_folium import st_folium
@@ -26,7 +24,7 @@ from nextbook.actions import ACTIONS
 from nextbook.ui import theme
 
 DEFAULT_USER = "demo"
-MAX_LIBRARIES = 3  # 화면에서 등록할 수 있는 주 이용 도서관 수 (3단계 결정). 저장소는 개수를 제한하지 않음
+MAX_LIBRARIES = 20  # 화면에서 등록할 수 있는 주 이용 도서관 수 (12/16 3곳 → 20곳). 저장소는 개수를 제한하지 않음
 DEFAULT_CENTER = (37.5665, 126.9780)  # 기준점이 없을 때 지도 중심 (서울시청)
 KDC_NAMES = {
     "0": "총류", "1": "철학", "2": "종교", "3": "사회과학", "4": "자연과학",
@@ -76,17 +74,10 @@ def click_to_point(result: dict | None, last: tuple | None) -> tuple[float, floa
     return None if last is not None and tuple(last) == point else point
 
 
-def _to_date(value) -> date | None:
-    try:
-        return date.fromisoformat(value)
-    except (TypeError, ValueError):
-        return None
-
-
 def fill_state(profile: dict) -> None:
     """프로필 값을 위젯 상태로 옮긴다 (위젯을 그리기 전에 불러야 함)."""
     s = st.session_state
-    interests, exclude, goal = (profile.get(k) or {} for k in ("interests", "exclude", "goal"))
+    interests, exclude = (profile.get(k) or {} for k in ("interests", "exclude"))
     point = profile.get("home_point")
     s["s_base"] = profile
     s["s_libs"] = renumber(sorted(profile.get("libraries", []), key=lambda lib: lib.get("priority") or 99))
@@ -96,10 +87,6 @@ def fill_state(profile: dict) -> None:
     s["s_ex_add"] = [str(c) for c in exclude.get("add_code", []) if str(c) in ADD_CODE_NAMES]
     s["s_ex_dtl"] = join_list(exclude.get("dtl_kdc"))
     s["s_ex_kw"] = join_list(exclude.get("keywords"))
-    s["s_goal_start"] = _to_date(goal.get("start"))
-    s["s_goal_end"] = _to_date(goal.get("end"))
-    s["s_goal_count"] = int(goal.get("target_count") or 0)
-    s["s_goal_topic"] = goal.get("topic") or ""
     s["s_alert"] = profile.get("alert_level") if profile.get("alert_level") in ALERT_NAMES else "normal"
     for action in ACTIONS:
         s[f"s_appr_{action}"] = action in profile.get("approval_required", [])
@@ -110,6 +97,7 @@ def fill_state(profile: dict) -> None:
     s["s_radius"] = int(round(profile.get("nearby_radius_km", profile_store.DEFAULT_RADIUS_KM)))
     s["s_theme"] = theme.resolve(profile.get("ui_theme"))  # 기간이 끝난 이벤트 테마면 기본 테마
     s["s_search_results"] = None
+    s["s_saved"] = None  # 불러오거나 페이지를 옮기면 버튼은 다시 '저장'
 
 
 def build_profile(s, part: str | None = None) -> tuple[dict, list[str]]:
@@ -137,9 +125,6 @@ def _apply_prefs(s, profile: dict) -> list[str]:
     for name, codes in (("관심 세부 주제", dtl), ("제외 세부 주제", ex_dtl)):
         if bad := bad_dtl_kdc(codes):
             errors.append(f"{name}는 KDC 앞 두 자리 숫자로 적어 주세요: {', '.join(bad)}")
-    start, end = s["s_goal_start"], s["s_goal_end"]
-    if start and end and start > end:
-        errors.append("독서 목표의 시작일이 종료일보다 늦습니다.")
 
     base = s["s_base"]
     profile["home_point"] = ({"lat": float(s["s_lat"]), "lon": float(s["s_lon"]),
@@ -150,11 +135,6 @@ def _apply_prefs(s, profile: dict) -> list[str]:
                             "dtl_kdc": dtl, "keywords": parse_list(s["s_keywords"])}
     profile["exclude"] = {**(base.get("exclude") or {}), "add_code": sorted(s["s_ex_add"]),
                           "dtl_kdc": ex_dtl, "keywords": parse_list(s["s_ex_kw"])}
-    profile["goal"] = {**(base.get("goal") or {}),
-                       "start": start.isoformat() if start else None,
-                       "end": end.isoformat() if end else None,
-                       "target_count": int(s["s_goal_count"]),
-                       "topic": s["s_goal_topic"].strip()}
     return errors
 
 
@@ -170,8 +150,7 @@ def _load(user_id: str) -> bool:
     if profile is None:
         s["s_notice"] = ("error", f"'{user_id}' 프로필이 없습니다 (DB와 data/profiles/{user_id}.json 모두).")
         return False
-    fill_state(profile)
-    s["s_notice"] = ("info", f"'{user_id}' 프로필을 불러왔습니다.")
+    fill_state(profile)  # 성공하면 따로 알리지 않음 (불러온 값이 화면에 보이므로)
     return True
 
 
@@ -192,7 +171,7 @@ def _search() -> None:
         s["s_search_results"] = None
         s["s_lib_notice"] = ("error", f"도서관 검색 실패: {e}")
         return
-    s["s_search_pick"] = 0
+    s["s_search_pick"] = None  # 화면에서 등록되지 않은 첫 도서관으로 맞춤
 
 
 def _add() -> None:
@@ -205,8 +184,7 @@ def _add() -> None:
         s["s_lib_notice"] = ("warning", f"주 이용 도서관은 최대 {MAX_LIBRARIES}곳까지 등록할 수 있습니다.")
     else:
         new = {"lib_code": lib["lib_code"], "lib_name": lib["lib_name"], "address": lib.get("address")}
-        s["s_libs"] = renumber([*libs, new])
-        s["s_lib_notice"] = ("success", f"{lib['lib_name']}을(를) {len(libs) + 1}순위로 등록했습니다.")
+        s["s_libs"] = renumber([*libs, new])  # 목록에 바로 보이므로 따로 알리지 않음
 
 
 def _move(index: int, step: int) -> None:
@@ -275,7 +253,9 @@ def _libraries_section() -> None:
         del_col.button("삭제", key=f"s_del_{code}", on_click=_remove, args=(i,))
 
     query_col, button_col = st.columns([4, 1], vertical_alignment="bottom")
-    query_col.text_input("도서관 이름으로 검색", key="s_search_q", placeholder="예: 구로, 서울도서관")
+    # 검색어를 넣고 엔터를 쳐도 검색 (값이 바뀌면 on_change가 불림)
+    query_col.text_input("도서관 이름으로 검색", key="s_search_q", placeholder="예: 구로, 서울도서관",
+                         on_change=_search)
     button_col.button("검색", key="s_search", on_click=_search)
     _show("s_lib_notice")
     results = s.get("s_search_results")
@@ -284,7 +264,15 @@ def _libraries_section() -> None:
     if not results:
         st.info("검색 결과가 없습니다.")
         return
-    st.selectbox(f"검색 결과 {len(results)}곳", options=list(range(len(results))), key="s_search_pick",
+    # 이미 등록된 도서관은 고를 수 없게 목록에서 뺀다 (등록·삭제할 때마다 다시 계산)
+    registered = {x["lib_code"] for x in libs}
+    options = [i for i, r in enumerate(results) if r["lib_code"] not in registered]
+    if not options:
+        st.info(f"검색된 도서관 {len(results)}곳은 모두 이미 등록되어 있습니다.")
+        return
+    if s.get("s_search_pick") not in options:  # 고른 도서관이 방금 등록됐거나 새로 검색한 경우
+        s["s_search_pick"] = options[0]
+    st.selectbox(f"검색 결과 {len(options)}곳", options=options, key="s_search_pick",
                  format_func=lambda i: (f"{results[i]['lib_name']} — {results[i].get('address') or '주소 없음'}"
                                         f" ({results[i].get('region') or '지역 미상'})"))
     full = len(libs) >= MAX_LIBRARIES
@@ -344,23 +332,44 @@ def _open_profile(title: str, page: str, marker: str) -> bool:
     return "s_base" in s
 
 
+def _save(part: str) -> None:
+    """저장 버튼 콜백. 화면을 다시 그리기 전에 저장해서, 같은 실행에서 버튼 글자를 '완료'로 바꿀 수 있게 한다."""
+    s = st.session_state
+    profile, errors = build_profile(s, part)
+    if not errors:
+        try:
+            profile_store.save_profile(profile)
+        except profile_store.ProfileError as e:
+            errors.append(f"프로필 형식 오류: {e}")
+        except Exception as e:
+            errors.append(f"저장 실패: {e}")
+    if errors:
+        s["s_save_errors"] = errors
+        s["s_saved"] = None
+    else:  # 성공하면 문구 없이 버튼 글자만 '완료'로
+        s["s_base"] = profile
+        s["s_saved"] = part
+
+
+def is_saved(s, part: str) -> bool:
+    """이 페이지에서 저장한 뒤 화면 값이 바뀌지 않았으면 True ('완료'). 하나라도 바꾸면 False ('저장')."""
+    if s.get("s_saved") != part:
+        return False
+    profile, errors = build_profile(s, part)
+    return not errors and profile == s["s_base"]
+
+
 def _save_button(part: str) -> None:
     s = st.session_state
-    st.divider()
-    if st.button("저장", type="primary", key="s_save"):
-        profile, errors = build_profile(s, part)
-        if not errors:
-            try:
-                profile_store.save_profile(profile)
-            except profile_store.ProfileError as e:
-                errors.append(f"프로필 형식 오류: {e}")
-            except Exception as e:
-                errors.append(f"저장 실패: {e}")
-        for error in errors:
-            st.error(error)
-        if not errors:
-            s["s_base"] = profile
-            st.success(f"'{profile['user_id']}' 프로필을 저장했습니다. 다음 판단부터 이 설정을 씁니다.")
+    # 구분선 없이 바로 아래에 (구분선은 위아래 여백이 커서 마지막 항목과 너무 떨어짐)
+    done = is_saved(s, part)
+    # 모양은 같은 주 버튼. 저장 전: 강조색 '저장' / 저장 후: 옅은 잉크색 '완료' (색은 base.css의 .st-key-s_done)
+    # '완료'를 눌러도 같은 값을 다시 저장할 뿐
+    with st.container(key="s_done" if done else "s_pending"):
+        st.button("완료" if done else "저장", type="primary", key="s_save", on_click=_save, args=(part,),
+                  help="저장한 값 그대로입니다." if done else "바꾼 내용은 '저장'을 눌러야 반영됩니다.")
+    for error in s.pop("s_save_errors", []):
+        st.error(error)
 
 
 def render() -> None:
@@ -381,13 +390,6 @@ def render() -> None:
     st.text_input("제외할 세부 주제 (KDC 앞 두 자리, 쉼표로 구분)", key="s_ex_dtl")
     st.text_input("제외 키워드 (쉼표로 구분)", key="s_ex_kw")
 
-    st.header("독서 목표")
-    start_col, end_col = st.columns(2)
-    start_col.date_input("시작일", key="s_goal_start")
-    end_col.date_input("종료일", key="s_goal_end")
-    count_col, topic_col = st.columns([1, 3])
-    count_col.number_input("목표 권수", key="s_goal_count", min_value=0, max_value=1000, step=1)
-    topic_col.text_input("목표 주제", key="s_goal_topic")
 
     _map_section()
     _save_button(PREFS)
