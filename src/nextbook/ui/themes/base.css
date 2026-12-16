@@ -228,19 +228,27 @@
 [data-testid="stElementContainer"]:has(.nb-cover-stage),
 [data-testid="stHtml"]:has(.nb-cover-stage) { display: contents; }
 
+/* 책 크기: 화면(창) 안에 3:4.2 비율로 들어가는 가장 큰 크기 (가로·세로 각각 여백 4%).
+   표지 안의 모든 길이는 --nb-u(책 너비의 1/21) 단위로 써서, 책이 커지면 글자·테두리·장식이 같이 커진다.
+   (책 너비 21 단위 = 예전 고정 크기 21rem이므로 디자인 비율은 그대로) */
 .nb-cover-stage {
+  --nb-book-w: min(96vw, calc(96vh * 3 / 4.2));
+  --nb-u: calc(var(--nb-book-w) / 21);
   position: fixed;
   inset: 0;
   z-index: 1000100;
   display: grid;
   place-items: center;
   background: var(--nb-desk);
-  perspective: 1800px;
+  perspective: calc(var(--nb-book-w) * 5);
   animation: nb-stage-away 0.6s ease-in 2.2s forwards;
+}
+@supports (height: 1dvh) {
+  .nb-cover-stage { --nb-book-w: min(96dvw, calc(96dvh * 3 / 4.2)); }
 }
 .nb-book {
   position: relative;
-  width: min(78vw, 21rem);
+  width: var(--nb-book-w);
   aspect-ratio: 3 / 4.2;
   transform-style: preserve-3d;
 }
@@ -255,22 +263,22 @@
   flex-direction: column;
   justify-content: center;
   align-items: center;
-  gap: 0.6rem;
+  gap: calc(0.6 * var(--nb-u));
   background-color: var(--nb-paper);
   background-image: var(--nb-paper-texture);
   color: var(--nb-ink);
-  box-shadow: 0 1rem 2rem rgba(0, 0, 0, 0.35);
+  box-shadow: 0 calc(1 * var(--nb-u)) calc(2 * var(--nb-u)) rgba(0, 0, 0, 0.35);
 }
 .nb-first-title {
   margin: 0;
   font-family: var(--nb-font-title);
-  font-size: 2rem;
+  font-size: calc(2 * var(--nb-u));
   color: var(--nb-ink);
 }
 .nb-first-line {
   margin: 0;
   font-family: var(--nb-font-body);
-  font-size: 0.95rem;
+  font-size: calc(0.95 * var(--nb-u));
   color: var(--nb-ink-soft);
 }
 .nb-cover {
@@ -279,40 +287,40 @@
   background-color: var(--nb-cover);
   background-image: var(--nb-cover-texture);
   color: var(--nb-cover-ink);
-  box-shadow: 0 1rem 2.2rem rgba(0, 0, 0, 0.5);
+  box-shadow: 0 calc(1 * var(--nb-u)) calc(2.2 * var(--nb-u)) rgba(0, 0, 0, 0.5);
   animation: nb-cover-open 1.25s cubic-bezier(0.55, 0.05, 0.3, 1) 0.9s forwards;
 }
 .nb-cover-frame {
   position: absolute;
-  inset: 1.1rem;
+  inset: calc(1.1 * var(--nb-u));
   display: flex;
   flex-direction: column;
   justify-content: center;
   align-items: center;
   text-align: center;
-  gap: 0.9rem;
+  gap: calc(0.9 * var(--nb-u));
 }
 .nb-cover-frame p { margin: 0; }
 /* 본문 글자색 규칙([data-testid] p)보다 우선: 표지 글자는 표지 잉크색 */
 .nb-cover-stage .nb-cover p { color: var(--nb-cover-ink); }
 .nb-cover-title {
   font-family: var(--nb-font-title);
-  font-size: 2.6rem;
+  font-size: calc(2.6 * var(--nb-u));
   line-height: 1.1;
   color: var(--nb-cover-ink);
 }
 .nb-cover-sub {
   font-family: var(--nb-font-body);
-  font-size: 0.95rem;
+  font-size: calc(0.95 * var(--nb-u));
   color: var(--nb-cover-ink);
 }
 .nb-cover-mark {
   position: absolute;
-  bottom: 1.1rem;
+  bottom: calc(1.1 * var(--nb-u));
   left: 0;
   right: 0;
   font-family: var(--nb-font-body);
-  font-size: 0.75rem;
+  font-size: calc(0.75 * var(--nb-u));
   color: var(--nb-cover-ink);
   opacity: 0.75;
 }

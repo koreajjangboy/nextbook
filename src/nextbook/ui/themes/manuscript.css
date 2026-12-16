@@ -137,12 +137,12 @@
 .nb-theme-manuscript .nb-cover::before {
   content: "";
   position: absolute;
-  inset: 0.45rem;
+  inset: calc(0.45 * var(--nb-u));
   background:
-    radial-gradient(circle at 0.55rem 0.55rem, var(--nb-cover-ink) 0 0.28rem, rgba(0, 0, 0, 0.45) 0.3rem, transparent 0.36rem),
-    radial-gradient(circle at calc(100% - 0.55rem) 0.55rem, var(--nb-cover-ink) 0 0.28rem, rgba(0, 0, 0, 0.45) 0.3rem, transparent 0.36rem),
-    radial-gradient(circle at 0.55rem calc(100% - 0.55rem), var(--nb-cover-ink) 0 0.28rem, rgba(0, 0, 0, 0.45) 0.3rem, transparent 0.36rem),
-    radial-gradient(circle at calc(100% - 0.55rem) calc(100% - 0.55rem), var(--nb-cover-ink) 0 0.28rem, rgba(0, 0, 0, 0.45) 0.3rem, transparent 0.36rem);
+    radial-gradient(circle at calc(0.55 * var(--nb-u)) calc(0.55 * var(--nb-u)), var(--nb-cover-ink) 0 calc(0.28 * var(--nb-u)), rgba(0, 0, 0, 0.45) calc(0.3 * var(--nb-u)), transparent calc(0.36 * var(--nb-u))),
+    radial-gradient(circle at calc(100% - calc(0.55 * var(--nb-u))) calc(0.55 * var(--nb-u)), var(--nb-cover-ink) 0 calc(0.28 * var(--nb-u)), rgba(0, 0, 0, 0.45) calc(0.3 * var(--nb-u)), transparent calc(0.36 * var(--nb-u))),
+    radial-gradient(circle at calc(0.55 * var(--nb-u)) calc(100% - calc(0.55 * var(--nb-u))), var(--nb-cover-ink) 0 calc(0.28 * var(--nb-u)), rgba(0, 0, 0, 0.45) calc(0.3 * var(--nb-u)), transparent calc(0.36 * var(--nb-u))),
+    radial-gradient(circle at calc(100% - calc(0.55 * var(--nb-u))) calc(100% - calc(0.55 * var(--nb-u))), var(--nb-cover-ink) 0 calc(0.28 * var(--nb-u)), rgba(0, 0, 0, 0.45) calc(0.3 * var(--nb-u)), transparent calc(0.36 * var(--nb-u)));
 }
 /* 금박 글씨: 눌러 찍은 자국 (본문 잉크 번짐 대신) */
 .nb-theme-manuscript .nb-cover p { text-shadow: 0 1px 0 rgba(0, 0, 0, 0.55); }

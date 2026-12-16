@@ -2,16 +2,25 @@
 겉모습은 책 테마(nextbook.ui.theme): 모든 페이지에 테마 CSS를 넣고, 세션 처음에는 표지가 열린다.
 
 실행: uv run streamlit run app/streamlit_app.py
+
+순서가 중요하다: 테마 CSS와 표지를 화면 모듈(settings·inbox, 불러오는 데 약 0.8초)보다 먼저 그린다.
+첫 요소가 0.5초 안에 오지 않으면 Streamlit이 회색 로딩 뼈대(stAppSkeleton)를 그렸다가 지워서,
+표지가 나오기 전에 화면이 한 번 깜빡였다.
 """
 
 import streamlit as st
 
-from nextbook.ui import settings, theme
+from nextbook.ui import theme
+
+DEFAULT_USER = "demo"  # 세션 처음에 테마를 읽을 사용자 (settings.DEFAULT_USER와 같음)
 
 st.set_page_config(page_title="다음책")
+theme.apply(DEFAULT_USER)  # 세션 처음에는 기본 사용자 프로필에 저장된 책(테마)으로
+
+from nextbook.ui import settings  # noqa: E402  표지를 먼저 그리려고 늦게 불러옴
+
 page = st.navigation([
     st.Page(settings.render, title="선호 설정", url_path="settings", default=True),
     st.Page("inbox_page.py", title="알림함", url_path="inbox"),
 ])
-theme.apply(settings.DEFAULT_USER)  # 세션 처음에는 기본 사용자 프로필에 저장된 책(테마)으로
 page.run()

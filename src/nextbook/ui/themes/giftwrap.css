@@ -147,21 +147,21 @@
   inset: 0;
   background:
     linear-gradient(90deg, var(--nb-ribbon-edge) 0 1px, var(--nb-ribbon) 1px calc(100% - 1px), var(--nb-ribbon-edge) calc(100% - 1px))
-      72% 0 / 2.1rem 100% no-repeat,
+      72% 0 / calc(2.1 * var(--nb-u)) 100% no-repeat,
     linear-gradient(var(--nb-ribbon-edge) 0 1px, var(--nb-ribbon) 1px calc(100% - 1px), var(--nb-ribbon-edge) calc(100% - 1px))
-      0 30% / 100% 2.1rem no-repeat;
+      0 30% / 100% calc(2.1 * var(--nb-u)) no-repeat;
   filter: drop-shadow(0 1px 1.5px rgba(0, 0, 0, 0.35));
   animation: nb-gift-ribbon 0.55s ease-in 0.75s forwards;
 }
 /* 나비 매듭: 두 고리(삼각) + 가운데 매듭, 늘어진 두 끝 */
 .nb-theme-giftwrap .nb-cover::after {
-  width: 5.2rem;
-  height: 3.6rem;
-  /* 리본 띠(2.1rem, 위치 72% / 30%)의 교차점 가운데에 매듭(가로 50%, 세로 38%)이 오도록 */
-  left: calc(72% - 3.06rem);
-  top: calc(30% - 0.95rem);
+  width: calc(5.2 * var(--nb-u));
+  height: calc(3.6 * var(--nb-u));
+  /* 리본 띠(calc(2.1 * var(--nb-u)), 위치 72% / 30%)의 교차점 가운데에 매듭(가로 50%, 세로 38%)이 오도록 */
+  left: calc(72% - calc(3.06 * var(--nb-u)));
+  top: calc(30% - calc(0.95 * var(--nb-u)));
   background:
-    linear-gradient(var(--nb-ribbon-edge), var(--nb-ribbon-edge)) 50% 38% / 1rem 1.1rem no-repeat,
+    linear-gradient(var(--nb-ribbon-edge), var(--nb-ribbon-edge)) 50% 38% / calc(1 * var(--nb-u)) calc(1.1 * var(--nb-u)) no-repeat,
     linear-gradient(var(--nb-ribbon), var(--nb-ribbon));
   clip-path: polygon(0 0, 40% 30%, 60% 30%, 100% 0, 100% 62%, 60% 46%, 78% 100%, 64% 100%, 50% 50%,
                      36% 100%, 22% 100%, 40% 46%, 0 62%);
@@ -174,25 +174,25 @@
   inset: auto auto 11% 8%;
   width: 54%;
   height: auto;
-  padding: 1.6rem 0.9rem 1.1rem;
-  gap: 0.5rem;
+  padding: calc(1.6 * var(--nb-u)) calc(0.9 * var(--nb-u)) calc(1.1 * var(--nb-u));
+  gap: calc(0.5 * var(--nb-u));
   z-index: 1;
   background:
-    radial-gradient(circle at 50% 0.7rem, var(--nb-desk) 0 0.2rem, var(--nb-ribbon-edge) 0.21rem 0.3rem, transparent 0.31rem),
+    radial-gradient(circle at 50% calc(0.7 * var(--nb-u)), var(--nb-desk) 0 calc(0.2 * var(--nb-u)), var(--nb-ribbon-edge) calc(0.21 * var(--nb-u)) calc(0.3 * var(--nb-u)), transparent calc(0.31 * var(--nb-u))),
     var(--nb-paper-texture),
     linear-gradient(#c9a06b, #b88d58);
   clip-path: polygon(22% 0, 78% 0, 100% 14%, 100% 100%, 0 100%, 0 14%);
   transform: rotate(-4deg);
   filter: drop-shadow(0 2px 2px rgba(0, 0, 0, 0.35));
 }
-.nb-theme-giftwrap .nb-cover-title { font-size: 2.1rem; font-weight: 800; }
-.nb-theme-giftwrap .nb-cover-sub { font-size: 0.8rem; line-height: 1.35; }
+.nb-theme-giftwrap .nb-cover-title { font-size: calc(2.1 * var(--nb-u)); font-weight: 800; }
+.nb-theme-giftwrap .nb-cover-sub { font-size: calc(0.8 * var(--nb-u)); line-height: 1.35; }
 .nb-theme-giftwrap .nb-cover-rule { width: 55%; border-top: 1px dashed var(--nb-cover-ink); }
 /* 기간 표시: 꼬리표 아래쪽에 작게 */
 .nb-theme-giftwrap .nb-cover p.nb-cover-mark {
   position: static;
-  margin-top: 0.3rem;
-  font-size: 0.7rem;
+  margin-top: calc(0.3 * var(--nb-u));
+  font-size: calc(0.7 * var(--nb-u));
   color: var(--nb-ink-soft);
   opacity: 1;
 }
@@ -204,8 +204,8 @@
 }
 @keyframes nb-gift-bow {
   0%   { transform: none; opacity: 1; }
-  35%  { transform: translateY(-0.3rem) scale(1.06) rotate(-4deg); opacity: 1; }
-  100% { transform: translate(5rem, -2rem) scale(0.7) rotate(24deg); opacity: 0; }
+  35%  { transform: translateY(calc(-0.3 * var(--nb-u))) scale(1.06) rotate(-4deg); opacity: 1; }
+  100% { transform: translate(calc(5 * var(--nb-u)), calc(-2 * var(--nb-u))) scale(0.7) rotate(24deg); opacity: 0; }
 }
 @keyframes nb-gift-ribbon {
   0%   { transform: none; opacity: 1; }

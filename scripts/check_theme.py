@@ -78,7 +78,10 @@ def check_css() -> None:
     assert not hex_in_base, f"base.css는 색을 변수로만: {hex_in_base}"
     non_shadow = [c for c, rgb in colors(base_plain) if rgb != (0, 0, 0)]
     assert not non_shadow, f"base.css의 rgba는 그림자용 검정만: {non_shadow}"
-    used = set(re.findall(r"var\((--nb-[a-z-]+)\)", base))
+    # base.css가 스스로 정하는 크기 변수(표지 책 크기 --nb-book-w, 표지 길이 단위 --nb-u)는 테마가 정할 필요 없음
+    own = set(re.findall(r"(--nb-[a-z-]+)\s*:", base))
+    used = set(re.findall(r"var\((--nb-[a-z-]+)\)", base)) - own
+    assert own.isdisjoint(theme.REQUIRED_VARS), f"base.css가 테마 변수를 직접 정함: {own & set(theme.REQUIRED_VARS)}"
     assert used <= set(theme.REQUIRED_VARS), f"base.css가 쓰는데 REQUIRED_VARS에 없음: {used - set(theme.REQUIRED_VARS)}"
 
     assert theme.DEFAULT_THEME in theme.THEMES
