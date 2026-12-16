@@ -1,0 +1,331 @@
+"""Step 3-1: 선호 설정 페이지.
+
+- 프로필은 profile_store.load_profile()로 불러오고 save_profile()로 저장한다 (형식은 data/profiles/README.md).
+- 주 이용 도서관은 DB의 전체 도서관 목록에서 이름으로 검색해 최대 MAX_LIBRARIES곳 등록, 순서가 우선순위.
+- 근처 도서관 기준점은 지도를 클릭해 정하고(위도·경도 칸에 채워짐), 반경은 1~10km.
+- 화면에서 다루지 않는 항목(reader, 읽은 책·찜한 책·대출 중인 책 등)은 불러온 값을 그대로 저장한다.
+- 위젯 값은 session_state의 's_' 키에 둔다. 불러오기 → fill_state(), 저장 → build_profile().
+"""
+
+from datetime import date
+
+import folium
+import streamlit as st
+from streamlit_folium import st_folium
+
+from nextbook import library_store, profile_store
+from nextbook.actions import ACTIONS
+
+DEFAULT_USER = "demo"
+MAX_LIBRARIES = 3  # 화면에서 등록할 수 있는 주 이용 도서관 수 (3단계 결정). 저장소는 개수를 제한하지 않음
+DEFAULT_CENTER = (37.5665, 126.9780)  # 기준점이 없을 때 지도 중심 (서울시청)
+KDC_NAMES = {
+    "0": "총류", "1": "철학", "2": "종교", "3": "사회과학", "4": "자연과학",
+    "5": "기술과학", "6": "예술", "7": "언어", "8": "문학", "9": "역사",
+}
+# ISBN 부가기호 첫 자리(독자 대상). 정보나루 매뉴얼 '20. 코드'
+ADD_CODE_NAMES = {
+    "0": "교양", "1": "실용", "2": "여성", "3": "(예비)", "4": "청소년",
+    "5": "학습참고서1(중고)", "6": "학습참고서2(초등)", "7": "아동", "8": "(예비)", "9": "전문",
+}
+ALERT_NAMES = {
+    "quiet": "조용 — 급한 것만 바로, 나머지는 이번 주 묶음 (인기 순위 변화는 알리지 않음)",
+    "normal": "보통 — 급한 것만 바로, 추천은 이번 주 묶음",
+    "active": "적극 — 추천도 바로 알림",
+}
+
+
+# ---- 화면과 상관없는 변환 (검사에서 직접 부름) ----
+
+def parse_list(text: str | None) -> list[str]:
+    """쉼표로 나눈 목록. 앞뒤 공백을 지우고 빈 값과 중복은 뺀다 (순서 유지)."""
+    items = [x.strip() for x in (text or "").split(",")]
+    return list(dict.fromkeys(x for x in items if x))
+
+
+def join_list(items) -> str:
+    return ", ".join(str(x) for x in items or [])
+
+
+def bad_dtl_kdc(codes: list[str]) -> list[str]:
+    """세부 주제는 KDC 앞 두 자리 숫자여야 한다. 맞지 않는 값을 돌려준다."""
+    return [c for c in codes if not (len(c) == 2 and c.isdigit())]
+
+
+def renumber(libs: list[dict]) -> list[dict]:
+    """목록 순서대로 priority를 1부터 다시 매긴다."""
+    return [{**lib, "priority": i + 1} for i, lib in enumerate(libs)]
+
+
+def click_to_point(result: dict | None, last: tuple | None) -> tuple[float, float] | None:
+    """st_folium 결과에서 새로 클릭한 위치(위도, 경도)를 꺼낸다. 클릭이 없거나 이미 반영한 위치면 None."""
+    clicked = (result or {}).get("last_clicked")
+    if not clicked:
+        return None
+    point = (round(float(clicked["lat"]), 5), round(float(clicked["lng"]), 5))
+    return None if last is not None and tuple(last) == point else point
+
+
+def _to_date(value) -> date | None:
+    try:
+        return date.fromisoformat(value)
+    except (TypeError, ValueError):
+        return None
+
+
+def fill_state(profile: dict) -> None:
+    """프로필 값을 위젯 상태로 옮긴다 (위젯을 그리기 전에 불러야 함)."""
+    s = st.session_state
+    interests, exclude, goal = (profile.get(k) or {} for k in ("interests", "exclude", "goal"))
+    point = profile.get("home_point")
+    s["s_base"] = profile
+    s["s_libs"] = renumber(sorted(profile.get("libraries", []), key=lambda lib: lib.get("priority") or 99))
+    s["s_kdc"] = [str(c) for c in interests.get("kdc", []) if str(c) in KDC_NAMES]
+    s["s_dtl_kdc"] = join_list(interests.get("dtl_kdc"))
+    s["s_keywords"] = join_list(interests.get("keywords"))
+    s["s_ex_add"] = [str(c) for c in exclude.get("add_code", []) if str(c) in ADD_CODE_NAMES]
+    s["s_ex_dtl"] = join_list(exclude.get("dtl_kdc"))
+    s["s_ex_kw"] = join_list(exclude.get("keywords"))
+    s["s_goal_start"] = _to_date(goal.get("start"))
+    s["s_goal_end"] = _to_date(goal.get("end"))
+    s["s_goal_count"] = int(goal.get("target_count") or 0)
+    s["s_goal_topic"] = goal.get("topic") or ""
+    s["s_alert"] = profile.get("alert_level") if profile.get("alert_level") in ALERT_NAMES else "normal"
+    for action in ACTIONS:
+        s[f"s_appr_{action}"] = action in profile.get("approval_required", [])
+    s["s_use_point"] = point is not None
+    s["s_lat"] = float(point["lat"]) if point else DEFAULT_CENTER[0]
+    s["s_lon"] = float(point["lon"]) if point else DEFAULT_CENTER[1]
+    s["s_label"] = (point or {}).get("label") or ""
+    s["s_radius"] = int(round(profile.get("nearby_radius_km", profile_store.DEFAULT_RADIUS_KM)))
+    s["s_search_results"] = None
+
+
+def build_profile(s) -> tuple[dict, list[str]]:
+    """위젯 상태로 저장할 프로필을 만든다. (프로필, 입력 오류 목록)을 돌려준다."""
+    errors = []
+    dtl, ex_dtl = parse_list(s["s_dtl_kdc"]), parse_list(s["s_ex_dtl"])
+    for name, codes in (("관심 세부 주제", dtl), ("제외 세부 주제", ex_dtl)):
+        if bad := bad_dtl_kdc(codes):
+            errors.append(f"{name}는 KDC 앞 두 자리 숫자로 적어 주세요: {', '.join(bad)}")
+    start, end = s["s_goal_start"], s["s_goal_end"]
+    if start and end and start > end:
+        errors.append("독서 목표의 시작일이 종료일보다 늦습니다.")
+
+    base = s["s_base"]
+    profile = dict(base)  # 화면에서 다루지 않는 항목과 키 순서를 그대로 둔다
+    profile["libraries"] = renumber(s["s_libs"])
+    profile["home_point"] = ({"lat": float(s["s_lat"]), "lon": float(s["s_lon"]),
+                              "label": s["s_label"].strip() or "지도에서 고른 곳"}
+                             if s["s_use_point"] else None)
+    profile["nearby_radius_km"] = int(s["s_radius"])
+    profile["interests"] = {**(base.get("interests") or {}), "kdc": sorted(s["s_kdc"]),
+                            "dtl_kdc": dtl, "keywords": parse_list(s["s_keywords"])}
+    profile["exclude"] = {**(base.get("exclude") or {}), "add_code": sorted(s["s_ex_add"]),
+                          "dtl_kdc": ex_dtl, "keywords": parse_list(s["s_ex_kw"])}
+    profile["goal"] = {**(base.get("goal") or {}),
+                       "start": start.isoformat() if start else None,
+                       "end": end.isoformat() if end else None,
+                       "target_count": int(s["s_goal_count"]),
+                       "topic": s["s_goal_topic"].strip()}
+    profile["alert_level"] = s["s_alert"]
+    profile["approval_required"] = [a for a in ACTIONS if s[f"s_appr_{a}"]]
+    return profile, errors
+
+
+# ---- 버튼 콜백 (스크립트가 다시 돌기 전에 실행됨) ----
+
+def _load(user_id: str) -> None:
+    s = st.session_state
+    try:
+        profile = profile_store.load_profile(user_id)
+    except Exception as e:  # DB 미설정·연결 실패를 화면에 보여 줌
+        s["s_notice"] = ("error", f"프로필을 불러오지 못했습니다: {e}")
+        return
+    if profile is None:
+        s["s_notice"] = ("error", f"'{user_id}' 프로필이 없습니다 (DB와 data/profiles/{user_id}.json 모두).")
+        return
+    fill_state(profile)
+    s["s_notice"] = ("info", f"'{user_id}' 프로필을 불러왔습니다.")
+
+
+def _search() -> None:
+    s = st.session_state
+    query = s["s_search_q"].strip()
+    if not query:
+        s["s_search_results"] = None
+        return
+    try:
+        s["s_search_results"] = library_store.find_libraries_by_name(query)
+    except Exception as e:
+        s["s_search_results"] = None
+        s["s_lib_notice"] = ("error", f"도서관 검색 실패: {e}")
+        return
+    s["s_search_pick"] = 0
+
+
+def _add() -> None:
+    s = st.session_state
+    lib = s["s_search_results"][s["s_search_pick"]]
+    libs = s["s_libs"]
+    if any(x["lib_code"] == lib["lib_code"] for x in libs):
+        s["s_lib_notice"] = ("warning", f"{lib['lib_name']}은(는) 이미 등록되어 있습니다.")
+    elif len(libs) >= MAX_LIBRARIES:
+        s["s_lib_notice"] = ("warning", f"주 이용 도서관은 최대 {MAX_LIBRARIES}곳까지 등록할 수 있습니다.")
+    else:
+        new = {"lib_code": lib["lib_code"], "lib_name": lib["lib_name"], "address": lib.get("address")}
+        s["s_libs"] = renumber([*libs, new])
+        s["s_lib_notice"] = ("success", f"{lib['lib_name']}을(를) {len(libs) + 1}순위로 등록했습니다.")
+
+
+def _move(index: int, step: int) -> None:
+    libs = list(st.session_state["s_libs"])
+    j = index + step
+    if 0 <= j < len(libs):
+        libs[index], libs[j] = libs[j], libs[index]
+    st.session_state["s_libs"] = renumber(libs)
+
+
+def _remove(index: int) -> None:
+    libs = list(st.session_state["s_libs"])
+    libs.pop(index)
+    st.session_state["s_libs"] = renumber(libs)
+
+
+def _show(notice_key: str) -> None:
+    notice = st.session_state.pop(notice_key, None)
+    if notice:
+        getattr(st, notice[0])(notice[1])
+
+
+# ---- 화면 ----
+
+def _libraries_section() -> None:
+    s = st.session_state
+    st.header("주 이용 도서관")
+    st.caption(f"최대 {MAX_LIBRARIES}곳. 위에 있을수록 먼저 확인합니다 (우선순위).")
+    libs = s["s_libs"]
+    if len(libs) > MAX_LIBRARIES:
+        st.warning(f"등록된 도서관이 {len(libs)}곳입니다. 화면에서는 {MAX_LIBRARIES}곳까지만 새로 등록할 수 있습니다.")
+    if not libs:
+        st.info("등록된 도서관이 없습니다. 아래에서 이름으로 검색해 등록하세요.")
+    for i, lib in enumerate(libs):
+        code = lib["lib_code"]
+        name_col, up_col, down_col, del_col = st.columns([6, 1, 1, 1], vertical_alignment="center")
+        name_col.markdown(f"**{i + 1}순위 · {lib['lib_name']}** ({code})  \n{lib.get('address') or ''}")
+        up_col.button("↑", key=f"s_up_{code}", on_click=_move, args=(i, -1), disabled=i == 0,
+                      help="우선순위 올리기")
+        down_col.button("↓", key=f"s_down_{code}", on_click=_move, args=(i, 1),
+                        disabled=i == len(libs) - 1, help="우선순위 내리기")
+        del_col.button("삭제", key=f"s_del_{code}", on_click=_remove, args=(i,))
+
+    query_col, button_col = st.columns([4, 1], vertical_alignment="bottom")
+    query_col.text_input("도서관 이름으로 검색", key="s_search_q", placeholder="예: 구로, 서울도서관")
+    button_col.button("검색", key="s_search", on_click=_search)
+    _show("s_lib_notice")
+    results = s.get("s_search_results")
+    if results is None:
+        return
+    if not results:
+        st.info("검색 결과가 없습니다.")
+        return
+    st.selectbox(f"검색 결과 {len(results)}곳", options=list(range(len(results))), key="s_search_pick",
+                 format_func=lambda i: (f"{results[i]['lib_name']} — {results[i].get('address') or '주소 없음'}"
+                                        f" ({results[i].get('region') or '지역 미상'})"))
+    full = len(libs) >= MAX_LIBRARIES
+    st.button("등록", key="s_add", on_click=_add, disabled=full)
+    if full:
+        st.caption(f"이미 {MAX_LIBRARIES}곳이 등록되어 있습니다. 하나를 삭제한 뒤 등록하세요.")
+
+
+def _map_section() -> None:
+    s = st.session_state
+    st.header("근처 도서관 기준점")
+    st.caption("주 이용 도서관에서 빌릴 수 없을 때 이 위치에서 반경 안의 도서관을 찾습니다. 지도를 클릭하면 기준점이 바뀝니다.")
+    center = (s["s_lat"], s["s_lon"]) if s["s_use_point"] else DEFAULT_CENTER
+    fmap = folium.Map(location=center, zoom_start=13)
+    if s["s_use_point"]:
+        folium.Marker(center, tooltip=s["s_label"] or "기준점").add_to(fmap)
+        folium.Circle(center, radius=s["s_radius"] * 1000, fill=True, fill_opacity=0.08).add_to(fmap)
+    result = st_folium(fmap, key="s_map", height=380, use_container_width=True,
+                       returned_objects=["last_clicked"])
+    point = click_to_point(result, s.get("s_last_click"))
+    if point:  # 아래 위젯을 그리기 전에 값을 바꾸고, 지도 표시를 새 위치로 다시 그림
+        s["s_last_click"] = point
+        s["s_lat"], s["s_lon"] = point
+        s["s_use_point"] = True
+        st.rerun()
+
+    st.checkbox("기준점 사용", key="s_use_point")
+    lat_col, lon_col = st.columns(2)
+    off = not s["s_use_point"]
+    lat_col.number_input("위도", key="s_lat", min_value=-90.0, max_value=90.0, step=0.0001,
+                         format="%.5f", disabled=off)
+    lon_col.number_input("경도", key="s_lon", min_value=-180.0, max_value=180.0, step=0.0001,
+                         format="%.5f", disabled=off)
+    st.text_input("기준점 이름", key="s_label", placeholder="예: 집, 회사, 구로디지털단지역", disabled=off)
+    low, high = profile_store.NEARBY_RADIUS_KM
+    st.slider("근처 도서관 반경 (km)", min_value=low, max_value=high, step=1, key="s_radius")
+
+
+def render() -> None:
+    s = st.session_state
+    st.title("선호 설정")
+    with st.sidebar:
+        st.text_input("사용자 ID", value=DEFAULT_USER, key="s_user_id")
+        load_clicked = st.button("불러오기", key="s_load")
+    if load_clicked or "s_base" not in s:
+        _load(s["s_user_id"].strip())
+    elif "s_alert" not in s:  # 다른 페이지에 다녀오면 위젯 값이 지워지므로 마지막으로 불러온·저장한 값으로 채움
+        fill_state(s["s_base"])
+    _show("s_notice")
+    if "s_base" not in s:
+        return
+    st.caption(f"편집 중인 프로필: `{s['s_base']['user_id']}` — 바꾼 내용은 '저장'을 눌러야 반영됩니다.")
+
+    _libraries_section()
+
+    st.header("관심 주제")
+    st.multiselect("대주제 (KDC)", options=list(KDC_NAMES), key="s_kdc",
+                   format_func=lambda c: f"{c} {KDC_NAMES[c]}")
+    st.text_input("세부 주제 (KDC 앞 두 자리, 쉼표로 구분)", key="s_dtl_kdc",
+                  help="예: 00 총류(컴퓨터), 31 통계학, 32 경제학")
+    st.text_input("관심 키워드 (쉼표로 구분)", key="s_keywords")
+
+    st.header("제외 조건")
+    st.multiselect("제외할 독자 대상 (ISBN 부가기호)", options=list(ADD_CODE_NAMES), key="s_ex_add",
+                   format_func=lambda c: f"{c} {ADD_CODE_NAMES[c]}")
+    st.text_input("제외할 세부 주제 (KDC 앞 두 자리, 쉼표로 구분)", key="s_ex_dtl")
+    st.text_input("제외 키워드 (쉼표로 구분)", key="s_ex_kw")
+
+    st.header("독서 목표")
+    start_col, end_col = st.columns(2)
+    start_col.date_input("시작일", key="s_goal_start")
+    end_col.date_input("종료일", key="s_goal_end")
+    count_col, topic_col = st.columns([1, 3])
+    count_col.number_input("목표 권수", key="s_goal_count", min_value=0, max_value=1000, step=1)
+    topic_col.text_input("목표 주제", key="s_goal_topic")
+
+    st.header("알림")
+    st.radio("알림 강도", options=list(ALERT_NAMES), key="s_alert", format_func=ALERT_NAMES.get)
+    st.markdown("**승인이 필요한 행동** — 체크를 풀면 승인 없이 바로 실행합니다 (실행 기록은 남음).")
+    for action, label in ACTIONS.items():
+        st.checkbox(label, key=f"s_appr_{action}")
+
+    _map_section()
+
+    st.divider()
+    if st.button("저장", type="primary", key="s_save"):
+        profile, errors = build_profile(s)
+        if not errors:
+            try:
+                profile_store.save_profile(profile)
+            except profile_store.ProfileError as e:
+                errors.append(f"프로필 형식 오류: {e}")
+            except Exception as e:
+                errors.append(f"저장 실패: {e}")
+        for error in errors:
+            st.error(error)
+        if not errors:
+            s["s_base"] = profile
+            st.success(f"'{profile['user_id']}' 프로필을 저장했습니다. 다음 판단부터 이 설정을 씁니다.")
