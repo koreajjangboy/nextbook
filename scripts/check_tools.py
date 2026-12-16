@@ -7,6 +7,7 @@
 import json
 import os
 import sys
+import tempfile
 import uuid
 from pathlib import Path
 from unittest import mock
@@ -18,6 +19,8 @@ os.environ["NEXTBOOK_DB_SCHEMA"] = SCHEMA
 
 import requests  # noqa: E402
 
+TEST_CACHE = Path(tempfile.mkdtemp(prefix="nextbook_cache_"))  # 가짜 응답은 진짜 캐시(data/cache)에 쓰지 않음
+
 from nextbook import db, history_store as hs, library_api, profile_store as ps, tools  # noqa: E402
 
 ISBN = "9780000000060"
@@ -27,6 +30,8 @@ class Resp:
     def __init__(self, body): self.body = body
     def raise_for_status(self): pass
     def json(self): return {"response": self.body}
+    @property
+    def text(self): return json.dumps(self.json(), ensure_ascii=False)
 
 
 def fake_get(url, params, timeout):
@@ -40,7 +45,7 @@ def fake_get(url, params, timeout):
         return Resp({"docs": [{"doc": {"bookname": "신착 책", "isbn13": ISBN, "bookImageURL": "x"}}]})
     if endpoint in ("libSrch", "libSrchByBook"):
         return Resp({"numFound": 1, "libs": [{"lib": {"libCode": "111", "libName": "테스트도서관",
-                                                       "latitude": "37.5", "longitude": "127.03"}}]})
+                                                       "address": "서울특별시 강남구", "latitude": "37.5", "longitude": "127.03"}}]})
     raise AssertionError(f"예상하지 못한 호출: {endpoint}")
 
 
@@ -55,7 +60,9 @@ def main() -> None:
                      "home_point": {"lat": 37.5, "lon": 127.03, "label": "테스트"}})
 
     with mock.patch.object(library_api, "DATA4LIBRARY_API_KEY", "TEST"), \
-         mock.patch.object(requests, "get", fake_get):
+         mock.patch.object(requests, "get", fake_get), \
+         mock.patch.object(library_api, "CACHE_DIR", TEST_CACHE), \
+         mock.patch.object(library_api, "EXAMPLE_CACHE_DIR", TEST_CACHE / "_example"):
         assert json.loads(call(tools.get_user_profile))["user_id"] == "sample"
         assert json.loads(call(tools.check_book_availability, lib_code="111", isbn13=ISBN))["loan_available"] is False
         detail = json.loads(call(tools.get_book_detail, isbn13=ISBN))

@@ -1,0 +1,1 @@
+{"endpoint":"bookExist","params":{"libCode":"111435","isbn13":"9791164848652"},"fetched_at":"2026-12-16T15:30:23","response":{"request":{"isbn13":"9791164848652","libCode":"111435","format":"json"},"result":{"hasBook":"Y","loanAvailable":"N"}}}

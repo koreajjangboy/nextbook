@@ -7,6 +7,7 @@
 import json
 import os
 import sys
+import tempfile
 import uuid
 from pathlib import Path
 from unittest import mock
@@ -17,6 +18,8 @@ SCHEMA = f"check_{uuid.uuid4().hex[:8]}"
 os.environ["NEXTBOOK_DB_SCHEMA"] = SCHEMA
 
 import requests  # noqa: E402
+
+TEST_CACHE = Path(tempfile.mkdtemp(prefix="nextbook_cache_"))  # 가짜 응답은 진짜 캐시(data/cache)에 쓰지 않음
 
 from nextbook import db, library_api, nearby, profile_store as ps, tools  # noqa: E402
 
@@ -38,20 +41,23 @@ class Resp:
     def __init__(self, body): self.body = body
     def raise_for_status(self): pass
     def json(self): return {"response": self.body}
+    @property
+    def text(self): return json.dumps(self.json(), ensure_ascii=False)
 
 
 def fake_get(url, params, timeout):
     endpoint = url.rsplit("/", 1)[-1]
     calls.append(endpoint)
-    def lib(c, n, la, lo):
-        return {"lib": {"libCode": c, "libName": n, "address": "주소",
+    def lib(c, n, la, lo, region=11):
+        address = {11: "서울특별시 강남구", 31: "경기도 성남시"}[region]  # 지역은 주소로 정해짐
+        return {"lib": {"libCode": c, "libName": n, "address": address,
                         "latitude": "" if la is None else str(la), "longitude": "" if lo is None else str(lo)}}
     if endpoint == "libSrch":
         rows = [x for x in LIBS if "region" not in params or x[4] == params["region"]]
-        return Resp({"numFound": len(rows), "libs": [lib(*x[:4]) for x in rows]})
+        return Resp({"numFound": len(rows), "libs": [lib(*x[:5]) for x in rows]})
     if endpoint == "libSrchByBook":
         rows = [x for x in LIBS if x[4] == params["region"] and x[5]]
-        return Resp({"numFound": len(rows), "libs": [lib(*x[:4]) for x in rows]})
+        return Resp({"numFound": len(rows), "libs": [lib(*x[:5]) for x in rows]})
     if endpoint == "bookExist":
         x = next(x for x in LIBS if x[0] == params["libCode"])
         return Resp({"result": {"hasBook": "Y" if x[5] else "N", "loanAvailable": "Y" if x[6] else "N"}})
@@ -80,7 +86,9 @@ def check_nearby() -> None:
     assert abs(nearby.distance_km(37.4979, 127.0276, 37.5665, 126.9780) - 8.8) < 0.3  # 강남역~시청 약 8.8km
 
     with mock.patch.object(library_api, "DATA4LIBRARY_API_KEY", "TEST"), \
-         mock.patch.object(requests, "get", fake_get):
+         mock.patch.object(requests, "get", fake_get), \
+         mock.patch.object(library_api, "CACHE_DIR", TEST_CACHE), \
+         mock.patch.object(library_api, "EXAMPLE_CACHE_DIR", TEST_CACHE / "_example"):
         r = nearby.find_nearby_available(ISBN, *CENTER, radius_km=2)
         assert [x["lib_code"] for x in r["holding"]] == ["A", "B"], r["holding"]
         assert r["holding"][0]["loan_available"] is True and r["available_count"] == 1
@@ -91,8 +99,7 @@ def check_nearby() -> None:
 
         calls.clear()
         nearby.find_nearby_available(ISBN, *CENTER, radius_km=5)
-        assert "libSrch" not in calls, "도서관 목록은 재사용해야 함"
-        assert calls.count("libSrchByBook") == 2 and calls.count("bookExist") == 3, calls
+        assert calls == [], f"같은 날 같은 검색은 DB와 캐시로만 답해야 함: {calls}"
 
         r = nearby.find_nearby_available(ISBN, 35.1, 129.0, radius_km=3)  # 근처에 도서관 없음
         assert r["holding"] == [] and r["libraries_in_radius"] == 0
@@ -104,7 +111,7 @@ def check_nearby() -> None:
                          "nearby_radius_km": 2})
         out = json.loads(tools.find_nearby_available.invoke({"isbn13": ISBN}))
         assert [x["lib_code"] for x in out["holding"]] == ["A", "B"]
-    print("근처 도서관 찾기 OK (반경, 다른 지역 포함, 대출 가능 우선 정렬, 호출 재사용, 도구)")
+    print("근처 도서관 찾기 OK (반경, 다른 지역 포함, 대출 가능 우선 정렬, 같은 날 재검색은 호출 0번, 도구)")
 
 
 if __name__ == "__main__":

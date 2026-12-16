@@ -1,7 +1,7 @@
 """기준점 근처 도서관에서 책을 빌릴 수 있는지 찾는다.
 
 순서 (정보나루 호출을 최소로):
-1. 전체 도서관 목록(위도·경도)에서 기준점 반경 안의 도서관을 고른다      — 하루 1번 조회, 재사용
+1. 전체 도서관 목록(위도·경도)에서 기준점 반경 안의 도서관을 고른다      — DB에서 (월 1회 갱신)
 2. 그 도서관들이 속한 광역 지역마다 '도서 소장 도서관 조회'로 소장 도서관을 받는다 — 지역 수만큼
 3. 반경 안 + 소장 도서관만 '대출 가능 여부'를 조회한다                      — 소장 도서관 수만큼
 대출 가능 여부는 정보나루 기준 조회일 전날 상태다.
@@ -9,7 +9,7 @@
 
 import math
 
-from nextbook import library_api
+from nextbook import library_api, library_store
 
 EARTH_RADIUS_KM = 6371.0
 
@@ -32,7 +32,7 @@ def _coord(value) -> float | None:
 def libraries_within(lat: float, lon: float, radius_km: float) -> list[dict]:
     """기준점 반경 안의 정보공개 도서관을 가까운 순으로 돌려준다."""
     found = []
-    for lib in library_api.all_libraries():
+    for lib in library_store.all_libraries():
         lib_lat, lib_lon = _coord(lib.get("latitude")), _coord(lib.get("longitude"))
         if lib_lat is None or lib_lon is None:
             continue  # 좌표가 없는 도서관은 거리를 알 수 없어 제외
@@ -63,7 +63,7 @@ def find_nearby_available(isbn13: str, lat: float, lon: float, radius_km: float)
     if not nearby:
         return result
 
-    regions_by_code = library_api.library_regions()
+    regions_by_code = library_store.library_regions()
     regions = {regions_by_code[lib["lib_code"]] for lib in nearby if lib["lib_code"] in regions_by_code}
     holder_codes: set[str] = set()
     for region in sorted(regions):

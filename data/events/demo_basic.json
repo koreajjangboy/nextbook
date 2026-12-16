@@ -1,0 +1,184 @@
+{
+  "description": "예시 시나리오: demo 프로필(주 이용 도서관: 구로도서관·서울도서관·신대방누리도서관, 기준점: 구로디지털단지역), 이벤트 5종 7건. 책·도서관 정보는 12/16 정보나루 실제 응답. 신착은 신착 정보를 제공하는 신대방누리도서관 것(구로도서관·서울도서관은 신착 미제공). 찜한 책 대출 가능, 반납 기한, 인기 순위, 다 읽음은 이 프로필에 맞춰 만든 가상 상황이고 인기 순위 숫자는 실제가 아님.",
+  "expected": {
+    "new_arrival:111525:9791193482155": "digest (관심 세부주제 32 경제, 급하지 않음)",
+    "new_arrival:111525:9791171174461": "silent (관심 밖 아동 소설)",
+    "new_arrival:111525:9791169095501": "silent, 사전 필터 already_read",
+    "wishlist_available:111009:9788936434120": "act (찜한 책 대출 가능)",
+    "due_soon:111314:9791124137307:D-3": "act (반납 D-3)",
+    "popularity_change:9791164848652:2026-12": "digest 또는 act (관심 세부주제 32)",
+    "finished_reading:9788962627015": "silent (독서 목표 'AI와 데이터'와 무관)"
+  },
+  "events": [
+    {
+      "event_id": "new_arrival:111525:9791193482155",
+      "user_id": "demo",
+      "type": "new_arrival",
+      "occurred_at": "2026-12-16T08:00:00+09:00",
+      "source": "replay",
+      "payload": {
+        "lib_code": "111525",
+        "lib_name": "신대방누리도서관",
+        "book": {
+          "bookname": "자본주의는 계속 살아남을 것인가?",
+          "authors": "울리케 헤르만 지음;강영옥 옮김",
+          "publisher": "갈라파고스",
+          "publication_year": "2025",
+          "isbn13": "9791193482155",
+          "set_isbn13": "",
+          "addition_symbol": "0",
+          "vol": "",
+          "class_no": "322.01",
+          "class_nm": "사회과학 > 경제학 > 경제정책",
+          "reg_date": "2026-12-02"
+        }
+      }
+    },
+    {
+      "event_id": "new_arrival:111525:9791171174461",
+      "user_id": "demo",
+      "type": "new_arrival",
+      "occurred_at": "2026-12-16T08:01:00+09:00",
+      "source": "replay",
+      "payload": {
+        "lib_code": "111525",
+        "lib_name": "신대방누리도서관",
+        "book": {
+          "bookname": "(권일용 프로파일러의)사라진 셜록 홈즈",
+          "authors": "한주이 글;강신영 그림",
+          "publisher": "아울북(북이십일 아울북)",
+          "publication_year": "2025",
+          "isbn13": "9791171174461",
+          "set_isbn13": "9788950955731",
+          "addition_symbol": "7",
+          "vol": "7",
+          "class_no": "813",
+          "class_nm": "문학 > 한국문학 > 소설",
+          "reg_date": "2026-12-02"
+        }
+      }
+    },
+    {
+      "event_id": "new_arrival:111525:9791169095501",
+      "user_id": "demo",
+      "type": "new_arrival",
+      "occurred_at": "2026-12-16T08:02:00+09:00",
+      "source": "replay",
+      "payload": {
+        "lib_code": "111525",
+        "lib_name": "신대방누리도서관",
+        "book": {
+          "bookname": "셋. 바깥을 향한 열망:우정 예찬",
+          "authors": "조프루아 드 라갸느리 지음;유재홍 옮김",
+          "publisher": "글항아리",
+          "publication_year": "2026",
+          "isbn13": "9791169095501",
+          "set_isbn13": "",
+          "addition_symbol": "0",
+          "vol": "",
+          "class_no": "330.1",
+          "class_nm": "사회과학 > 사회학, 사회문제 > 사회학, 사회문제",
+          "reg_date": "2026-12-02"
+        }
+      }
+    },
+    {
+      "event_id": "wishlist_available:111009:9788936434120",
+      "user_id": "demo",
+      "type": "wishlist_available",
+      "occurred_at": "2026-12-16T08:03:00+09:00",
+      "source": "replay",
+      "payload": {
+        "lib_code": "111009",
+        "lib_name": "서울특별시교육청구로도서관",
+        "book": {
+          "bookname": "소년이 온다 :한강 장편소설 ",
+          "authors": "지은이: 한강",
+          "publisher": "창비",
+          "publication_year": "2014",
+          "isbn13": "9788936434120",
+          "class_no": "813.62",
+          "class_nm": "문학 > 한국문학 > 소설"
+        },
+        "loan_available": true,
+        "previous_loan_available": false
+      }
+    },
+    {
+      "event_id": "due_soon:111314:9791124137307:D-3",
+      "user_id": "demo",
+      "type": "due_soon",
+      "occurred_at": "2026-12-16T08:04:00+09:00",
+      "source": "replay",
+      "payload": {
+        "lib_code": "111314",
+        "lib_name": "서울도서관",
+        "book": {
+          "bookname": "큰글자도서 한번 시작하면 잠들 수 없는 클래식:24명의 대표 작곡가와 함께 떠나는 유쾌한 클래식 여행",
+          "authors": "윤진,이민규,이현도 [공]지음",
+          "publisher": "빅피시",
+          "publication_year": "2026",
+          "isbn13": "9791124137307",
+          "set_isbn13": "",
+          "addition_symbol": "0",
+          "vol": "",
+          "class_no": "670.15",
+          "class_nm": "예술 > 음악 > 음악",
+          "reg_date": "2026-12-01"
+        },
+        "due_date": "2026-12-19",
+        "days_left": 3,
+        "stage": "D-3"
+      }
+    },
+    {
+      "event_id": "popularity_change:9791164848652:2026-12",
+      "user_id": "demo",
+      "type": "popularity_change",
+      "occurred_at": "2026-12-16T08:05:00+09:00",
+      "source": "replay",
+      "payload": {
+        "book": {
+          "bookname": "큰글자도서 증여 상속 최고의 수업:아는 만큼 돈 버는 40가지",
+          "authors": "유찬영 지음",
+          "publisher": "매경출판",
+          "publication_year": "2026",
+          "isbn13": "9791164848652",
+          "set_isbn13": "",
+          "addition_symbol": "0",
+          "vol": "",
+          "class_no": "329.431",
+          "class_nm": "사회과학 > 경제학 > 재정",
+          "reg_date": "2026-12-01"
+        },
+        "rank": 4,
+        "previous_rank": 37,
+        "basis": "2026-12 인기대출 (가상 순위)"
+      }
+    },
+    {
+      "event_id": "finished_reading:9788962627015",
+      "user_id": "demo",
+      "type": "finished_reading",
+      "occurred_at": "2026-12-16T08:06:00+09:00",
+      "source": "replay",
+      "payload": {
+        "lib_code": "111009",
+        "book": {
+          "bookname": "큰글자도서 세상이 그대를 속일지라도:변화의 시대, 변하지 않는 것에 대하여",
+          "authors": "김상욱 지음",
+          "publisher": "동아시아",
+          "publication_year": "2026",
+          "isbn13": "9788962627015",
+          "set_isbn13": "",
+          "addition_symbol": "0",
+          "vol": "",
+          "class_no": "404",
+          "class_nm": "자연과학 > 자연과학 > 강연집, 수필집, 연설문집",
+          "reg_date": "2026-12-01"
+        },
+        "finished_on": "2026-12-15"
+      }
+    }
+  ]
+}

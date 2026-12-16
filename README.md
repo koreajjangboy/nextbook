@@ -20,6 +20,9 @@ Copy-Item .env.example .env   # 이후 .env에 API 키 입력
 uv run nextbook                             # 예시 이벤트로 에이전트 실행
 uv run python -m nextbook.detectors sample  # 실시간 감지기로 이벤트 만들기
 uv run python -m nextbook.replay data/events/<시나리오>.json  # 저장된 이벤트 재생
+uv run python -m nextbook.db                # DB 테이블 만들기·갱신 (마이그레이션)
+uv run python -m nextbook.replay data/events/demo_basic.json --no-llm  # 예시 시나리오 (키 없이도 예시 캐시로 동작)
+uv run python -m nextbook.library_store     # 도서관 목록 갱신 (월 1회 자동, 약 17번 호출. --cache: 받아 둔 응답으로만)
 uv run streamlit run app/streamlit_app.py   # 화면 (준비 중)
 ```
 
@@ -31,6 +34,7 @@ app/                 Streamlit 화면
 data/profiles/       사용자 선호 프로필 (예시: sample.json)
 data/events/         재생용 이벤트
 data/cache/          API 응답 캐시 (커밋 안 함)
+data/example_cache/  시연·재현용 예시 캐시 (커밋함, 책표지 URL 제외)
 logs/                실행 기록
 ```
 
