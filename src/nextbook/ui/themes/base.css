@@ -463,37 +463,36 @@
   border-color: var(--nb-ink);
   box-shadow: inset 0 3px 6px rgba(0, 0, 0, 0.45) !important;
 }
-/* 테마별 클릭 효과 (U-9): 누르는 순간 버튼 위에 테마 표시가 찍히고(필사본 잉크 번짐, 선장본 낙관, 여권 도장,
-   선물 포장 리본 반짝), 손을 떼면 천천히 사라짐. 그림·자리·크기·움직임은 모두 테마 변수(--nb-press-*).
-   짧게 탭해도 보이도록 누를 때는 바로 나타나고(transition 없음) 뗄 때만 서서히 흐려짐.
-   빛·번쩍임 없이 종이에 찍힌 것처럼 곱하기(multiply)로 겹침. 동작 줄이기면 아예 없음 (아래 @media) */
-[data-testid^="stBaseButton-"] { position: relative; }
-[data-testid^="stBaseButton-"]::after {
-  content: "";
-  position: absolute;
-  inset: 0;
+/* 테마별 클릭 효과 (U-9): 화면 어디를 누르든(버튼·글·빈 곳) 누른 자리에 테마 표시가 찍힘(필사본 잉크 번짐,
+   선장본 낙관, 여권 도장, 선물 포장 리본 반짝). 누른 자리는 CSS로 알 수 없어 theme.CLICK_JS가 누를 때마다
+   .nb-click-mark 하나를 그 좌표에 붙이고, 움직임이 끝나면 지움. 그림·자리·크기·움직임은 모두 테마 변수(--nb-press-*).
+   손을 일찍 떼도 움직임은 끝까지 보이고, 그 뒤 서서히 흐려짐. 빛·번쩍임 없는 납작한 그림.
+   동작 줄이기면 아예 없음 (CLICK_JS가 붙이지 않고, 아래 @media에서도 숨김) */
+.nb-click-mark {
+  position: fixed;
+  width: 48px;
+  height: 48px;
+  margin: -24px 0 0 -24px;  /* left·top(누른 좌표)이 가운데 */
   pointer-events: none;
+  z-index: 2147483647;
   /* 그림을 여러 장(쉼표 목록) 둘 수 있도록 낱낱 속성으로 */
   background-image: var(--nb-press-mark);
   background-position: var(--nb-press-place);
   background-size: var(--nb-press-size);
   background-repeat: no-repeat;
-  mix-blend-mode: multiply;
   opacity: 0;
-  transform: var(--nb-press-to);
-  transition: opacity 0.5s ease-out;
-}
-/* 주 버튼은 누르면 바탕이 짙은 잉크라 곱하기로는 안 보임 → 그냥 겹침 */
-[data-testid="stBaseButton-primary"]::after { mix-blend-mode: normal; }
-[data-testid^="stBaseButton-"]:not(:disabled):active::after {
-  opacity: var(--nb-press-opacity);
-  transition: none;
-  animation: nb-press var(--nb-press-motion) both;
+  animation: nb-press var(--nb-press-motion) both, nb-press-fade 0.5s ease-out 0.45s forwards;
 }
 @keyframes nb-press {
   0%   { opacity: 0; transform: var(--nb-press-from); }
   100% { opacity: var(--nb-press-opacity); transform: var(--nb-press-to); }
 }
+@keyframes nb-press-fade {
+  0%   { opacity: var(--nb-press-opacity); }
+  100% { opacity: 0; }
+}
+/* CLICK_JS를 담은 st.html 칸은 자리를 차지하지 않게 */
+[data-testid="stElementContainer"]:has(.nb-click-js) { display: none; }
 /* 테마 커서: 끝점(2, 30)이 가리키는 곳. 페이지의 모든 요소에 같은 그림 (Streamlit의 손가락 커서 대신).
    메뉴 링크 안의 글자·아이콘처럼 안쪽 요소에도 Streamlit이 손가락 커서를 따로 걸어 두어서,
    바깥 요소에만 걸면 그 위를 지날 때 손가락이 잠깐씩 보였다 → 모든 요소(*)에 !important로.
@@ -501,9 +500,16 @@
 @media (hover: hover) and (pointer: fine) {
   body,
   body * { cursor: var(--nb-cursor) 2 30, auto !important; }
+  /* 누르는 동안 커서가 왼쪽 아래로 3px 내려가 펜·붓·도장을 종이에 꾹 누르는 느낌 (그림은 그대로, 끝점만 옮김).
+     body 안 어디를 눌러도 body가 :active가 되므로 모든 요소에 */
+  body:active,
+  body:active * { cursor: var(--nb-cursor) 5 27, auto !important; }
   body input,
   body textarea,
-  body [contenteditable="true"] { cursor: text !important; }
+  body [contenteditable="true"],
+  body:active input,
+  body:active textarea,
+  body:active [contenteditable="true"] { cursor: text !important; }
 }
 
 /* 도서 검색: 상태 글자는 테마의 두 색(--nb-ok 대출 가능, --nb-busy 대출 중)으로 찍은 작은 도장 */
@@ -847,5 +853,5 @@ body :focus-visible:not(input):not(textarea) {
   [data-testid^="stBaseButton-"] { transition: none; }
   [data-testid^="stBaseButton-"]:not(:disabled):active { transform: none; }
   /* 테마별 클릭 효과도 없음 */
-  [data-testid^="stBaseButton-"]::after { display: none; animation: none; }
+  .nb-click-mark { display: none; }
 }

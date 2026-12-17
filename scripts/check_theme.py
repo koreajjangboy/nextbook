@@ -109,8 +109,9 @@ def check_css() -> None:
         assert re.search(r"--nb-cursor:\s*url\(\"data:image/svg\+xml,[^\"]*width='32' height='32'", css), \
             f"{tid}: 테마 커서는 32px SVG data URI"
         cursors = re.findall(r"(?<![-\w])cursor\s*:\s*([^;}]+)", full)
-        assert set(c.strip() for c in cursors) <= {"var(--nb-cursor) 2 30, auto !important", "text !important"}, \
-            f"{tid}: 커서는 base.css의 테마 커서와 입력 칸 기본 커서만 {cursors}"
+        assert set(c.strip() for c in cursors) <= {"var(--nb-cursor) 2 30, auto !important",
+                                                   "var(--nb-cursor) 5 27, auto !important", "text !important"}, \
+            f"{tid}: 커서는 base.css의 테마 커서(누르는 동안 끝점만 옮김)와 입력 칸 기본 커서만 {cursors}"
         assert "max-width: 30rem" in full and "@media (max-width: 34rem)" in full, "모바일 폭 책 페이지"
         assert t.name and t.blurb and not EMOJI.search(t.name + t.blurb + t.cover_mark + t.cover_subtitle)
         hinge = re.search(r"--nb-hinge:\s*(\w+)", css).group(1)
@@ -129,14 +130,19 @@ def check_css() -> None:
     base = theme.BASE_CSS.read_text(encoding="utf-8")
     assert re.search(r'\[data-testid\^="stBaseButton-"\]:not\(:disabled\):active\s*{[^}]*transform: translateY', base), \
         "모든 버튼 누름 효과"
-    # 테마별 클릭 효과 (U-9): 누를 때 ::after에 테마 그림, 동작 줄이기면 없음 (실제 화면은 scripts/shot_press.py)
-    after = re.search(r'\[data-testid\^="stBaseButton-"\]::after \{([^}]*)\}', base)
-    assert after and all(f"var(--nb-press-{k})" in after.group(1) for k in ("mark", "place", "size", "to")) \
-        and "pointer-events: none" in after.group(1) and "opacity: 0;" in after.group(1), "클릭 효과 그림은 테마 변수"
-    assert re.search(r':not\(:disabled\):active::after \{[^}]*animation: nb-press var\(--nb-press-motion\)', base), \
-        "누르는 동안만 클릭 효과, 꺼진 버튼은 없음"
+    # 테마별 클릭 효과 (U-9): 어디를 누르든 누른 자리에 테마 그림, 동작 줄이기면 없음 (실제 화면은 scripts/shot_press.py)
+    mark = re.search(r'\.nb-click-mark \{([^}]*)\}', base)
+    assert mark and all(f"var(--nb-press-{k})" in mark.group(1) for k in ("mark", "place", "size", "motion")) \
+        and "pointer-events: none" in mark.group(1) and "position: fixed" in mark.group(1), "클릭 효과 그림은 테마 변수"
+    assert re.search(r"@keyframes nb-press-fade", base), "움직임 뒤 서서히 사라짐"
     reduced = re.search(r"@media \(prefers-reduced-motion: reduce\)\s*{(.*?)\n}", base, re.S).group(1)
-    assert '[data-testid^="stBaseButton-"]::after { display: none;' in reduced, "동작 줄이기면 클릭 효과 없음"
+    assert ".nb-click-mark { display: none; }" in reduced, "동작 줄이기면 클릭 효과 없음"
+    js = theme.CLICK_JS
+    assert "addEventListener('pointerdown'" in js and "prefers-reduced-motion: reduce" in js \
+        and "window.__nbClickMark" in js and "nb-click-mark" in js and "fetch" not in js and "http" not in js, \
+        "클릭 처리기: 어디든 누르면, 창마다 한 번, 동작 줄이기면 없음, 밖으로 보내지 않음"
+    assert '[data-testid="stElementContainer"]:has(.nb-click-js) { display: none; }' in base, "스크립트 칸은 자리 없음"
+    assert "body:active *" in base, "누르는 동안 커서 내려앉음"
     for tid, t in theme.THEMES.items():
         css = (theme.THEME_DIR / t.css_file).read_text(encoding="utf-8")
         marks = re.search(r"--nb-press-mark:\s*([^;]+);", css).group(1)
@@ -147,7 +153,8 @@ def check_css() -> None:
             assert v.count(",") + 1 == n, f"{tid}: --nb-press-{k}는 그림 수({n})만큼"
         assert "drop-shadow" not in marks and "blur" not in marks and "Gradient" not in marks, \
             f"{tid}: 클릭 효과에 빛 번짐·그라데이션 없음"
-    print("테마별 클릭 효과 OK (그림·자리·움직임은 테마 변수, 꺼진 버튼 제외, 동작 줄이기면 없음, 빛·그라데이션 없음)")
+    print("테마별 클릭 효과 OK (어디를 눌러도 누른 자리에, 그림·자리·움직임은 테마 변수, 누르는 동안 커서 내려앉음, "
+          "동작 줄이기면 없음, 빛·그라데이션 없음)")
     assert re.search(r'\[data-testid="InputInstructions"\]\s*{\s*display: none', base), "Press Enter 안내 숨김"
     hover = re.search(r"@media \(hover: hover\) and \(pointer: fine\)\s*{(.*?)\n}", base, re.S)
     assert hover and "body *" in hover.group(1) and "var(--nb-cursor)" in hover.group(1) \
