@@ -1,0 +1,35 @@
+"""선호 설정 지도: 기준점 반경 안의 도서관이 점으로 찍히고, 지도 모양이 테마를 따르는지 확인한다.
+도서관 목록은 실제 DB를 쓴다.
+
+실행: .venv/Scripts/python.exe scripts/check_map_markers.py
+"""
+
+import folium
+
+from nextbook import profile_store
+from nextbook.ui import map_style, settings, theme
+
+profile = profile_store.load_profile("demo")
+point = profile.get("home_point") or {"lat": settings.DEFAULT_CENTER[0], "lon": settings.DEFAULT_CENTER[1]}
+radius = profile.get("nearby_radius_km") or 3
+center = (point["lat"], point["lon"])
+registered = {str(lib["lib_code"]) for lib in profile.get("libraries", [])}
+
+for tid in theme.THEMES:
+    c = map_style.colors(tid)
+    assert all(v.startswith("#") for v in c.values()), (tid, c)
+    fmap = folium.Map(location=center, zoom_start=13)
+    map_style.apply(fmap, tid)
+    settings._library_markers(fmap, center, radius, registered, tid)
+    markers = [m for m in fmap._children.values() if isinstance(m, folium.CircleMarker)]
+    assert markers, "반경 안 도서관이 하나도 찍히지 않음"
+    assert all(m.options["fillColor"] in (c["mine"], c["other"]) for m in markers), tid
+    page = fmap.get_root().render()
+    assert ".leaflet-tooltip {" in page and c["mine"] in page and "border-radius: 0" in page, tid
+    assert 'a[href*="leafletjs"]' in page and "OpenStreetMap" in page, "Leaflet 글자만 숨기고 OSM 출처는 남김"
+    tips = [t for m in markers for t in m._children.values() if isinstance(t, folium.Tooltip)]
+    assert tips and all("<b>" in t.text and "km" in t.text for t in tips), tid
+    print(f"{tid}: 도서관 {len(markers)}곳, 주 이용 {c['mine']} / 그 밖 {c['other']}, 이름표·버튼·저작권 표시 테마 스타일")
+
+print(f"기준점 {center}, 반경 {radius}km")
+print("OK")

@@ -125,6 +125,72 @@
 
 [data-testid="stMainBlockContainer"] hr { border-top: 1px dashed var(--nb-ink-soft); }
 
+/* ---- 메뉴(사이드바): 짙은 남색 여권 표지, 오른쪽 가장자리는 금색 바늘땀 ----
+   위에는 표지와 같은 문장(두 겹 고리 안의 '冊'), 메뉴 항목은 무늬를 인쇄한 사증 쪽지,
+   지금 페이지는 그 쪽지 위에 비스듬히 찍힌 청록 입국 도장 (이중 테두리) */
+[data-testid="stSidebar"] {
+  border-right: none;
+  background-color: var(--nb-cover);
+  background-image:
+    repeating-linear-gradient(180deg, var(--nb-gold) 0 0.4rem, transparent 0.4rem 0.7rem) right 0.45rem top 0 / 1.5px 100% no-repeat,
+    linear-gradient(var(--nb-gold), var(--nb-gold)) right 0 top 0 / 2px 100% no-repeat,
+    var(--nb-cover-texture);
+}
+[data-testid="stSidebarContent"] { background: transparent; color: var(--nb-accent-ink); }
+[data-testid="stSidebarNav"]::before {
+  content: "\518A";
+  display: grid;
+  place-items: center;
+  width: 3.6rem;
+  height: 3.6rem;
+  margin: 0 auto 0.9rem;
+  font-family: "Nanum Myeongjo", "Noto Serif KR", "Batang", serif;
+  font-size: 1.5rem;
+  color: var(--nb-gold);
+  text-shadow: 0 1px 0 rgba(0, 0, 0, 0.55);
+  background: radial-gradient(circle closest-side, transparent 0 80%, var(--nb-gold) 80% 84%,
+                              transparent 84% 90%, var(--nb-gold) 90% 96%, transparent 96%);
+}
+/* 메뉴 항목: 무늬를 인쇄한 사증 쪽지, 위에 절취선 */
+[data-testid="stSidebarNavLink"] {
+  margin: 0 1.6rem 0.45rem 1rem;
+  border-top: 1px dashed var(--nb-ink-soft);
+  background: var(--nb-paper-texture), var(--nb-paper) !important;
+  box-shadow: 0 2px 0 rgba(0, 0, 0, 0.35);
+}
+[data-testid="stSidebarNavLink"]:hover { background: var(--nb-paper-texture), #f6f8f0 !important; }
+[data-testid="stSidebarNavLink"] span { color: var(--nb-ink); font-weight: 600; }
+/* 지금 페이지: 쪽지 위에 찍은 입국 도장 */
+[data-testid="stSidebarNavLink"][aria-current="page"],
+[data-testid="stSidebarNavLink"][aria-current="page"]:hover {
+  border: 2px solid var(--nb-accent);
+  outline: 1px solid var(--nb-accent);
+  outline-offset: 2px;
+  background: var(--nb-paper-texture), var(--nb-paper) !important;
+  transform: rotate(-1.2deg);
+}
+[data-testid="stSidebarNavLink"][aria-current="page"] span {
+  color: var(--nb-accent);
+  font-weight: 800;
+  text-shadow: 0 0 0.8px rgba(36, 103, 95, 0.7);
+}
+[data-testid="stSidebarNavSeparator"] { border-color: rgba(198, 166, 92, 0.45); }
+/* 메뉴 아래 입력 칸·버튼: 남색 위라 밝은 글자, 밑줄은 금색 */
+[data-testid="stSidebarUserContent"] { padding-right: 1.6rem; }
+[data-testid="stSidebarUserContent"] p,
+[data-testid="stSidebarUserContent"] label { color: var(--nb-accent-ink); }
+[data-testid="stSidebar"] [data-testid="stTextInputRootElement"] { border-bottom-color: var(--nb-gold) !important; }
+[data-testid="stSidebar"] input { color: var(--nb-accent-ink) !important; caret-color: var(--nb-gold); }
+[data-testid="stSidebarUserContent"] [data-testid^="stBaseButton-"] {
+  background: transparent;
+  border-color: var(--nb-gold);
+}
+[data-testid="stSidebarUserContent"] [data-testid^="stBaseButton-"] p { color: var(--nb-accent-ink); }
+[data-testid="stSidebarUserContent"] [data-testid^="stBaseButton-"]:hover,
+[data-testid="stSidebarUserContent"] [data-testid^="stBaseButton-"]:focus-visible { background: var(--nb-paper); }
+[data-testid="stSidebarUserContent"] [data-testid^="stBaseButton-"]:hover p,
+[data-testid="stSidebarUserContent"] [data-testid^="stBaseButton-"]:focus-visible p { color: var(--nb-ink); }
+
 /* ---- 표지 ---- */
 .nb-theme-passport .nb-cover-frame {
   justify-content: flex-start;

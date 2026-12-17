@@ -88,7 +88,23 @@ def check_helpers() -> None:
     assert settings.click_to_point(click, (37.48525, 126.90148)) is None
     assert settings.click_to_point({"last_clicked": None}, None) is None
     assert settings.click_to_point(None, None) is None
-    print("변환 함수 OK (쉼표 목록, 세부 주제 검사, 우선순위, 지도 클릭)")
+    # 기준점을 새 위치로 바꾸면 예전 이름은 남지 않음 (12/17 오류: 클릭해도 '구로디지털단지역'으로 남음)
+    state = {"s_lat": 37.48, "s_lon": 126.90, "s_label": "구로디지털단지역", "s_use_point": False}
+    settings.set_point(state, (37.5123456, 127.0012345), "")
+    assert state == {"s_lat": 37.51235, "s_lon": 127.00123, "s_label": "", "s_use_point": True}
+    # 현재 위치 응답: 아직 없음 / 위치 / 권한 거부 / 그 밖의 오류
+    assert settings.gps_result(None) == (None, None)
+    assert settings.gps_result({"coords": {"latitude": 37.5, "longitude": 127.0}}) == ((37.5, 127.0), None)
+    point, error = settings.gps_result({"error": {"code": 1, "message": "denied"}})
+    assert point is None and "권한" in error
+    point, error = settings.gps_result({"error": {"code": 3, "message": "timeout"}})
+    assert point is None and error
+    # 지도 처음 위치: 가장 최근 기준점 → 현재 위치 → 서울시청
+    assert settings.map_center(state) == (37.51235, 127.00123)
+    assert settings.map_center({"s_use_point": False, "s_here": (37.4, 126.9)}) == (37.4, 126.9)
+    assert settings.map_center({"s_use_point": False, "s_here": None}) == settings.DEFAULT_CENTER
+    assert settings.map_center({"s_use_point": False}) == settings.DEFAULT_CENTER == (37.5665, 126.9780)
+    print("변환 함수 OK (쉼표 목록, 세부 주제 검사, 우선순위, 지도 클릭, 기준점 이름, 현재 위치 응답, 지도 처음 위치)")
 
 
 def check_load(at: AppTest) -> dict:
@@ -102,10 +118,12 @@ def check_load(at: AppTest) -> dict:
     assert at.text_input(key="s_ex_kw").value == "수험서"
     assert "독서 목표" not in [h.value for h in at.header], "독서 목표는 화면에서 뺌"
     assert not [x for x in at.date_input if x.key and x.key.startswith("s_goal")]
-    assert at.checkbox(key="s_use_point").value
+    assert at.session_state["s_use_point"]
+    assert not [c for c in at.checkbox if c.key == "s_use_point"], "'기준점 사용' 체크박스는 뺌"
+    assert not [n for n in at.number_input if n.key in ("s_lat", "s_lon")], "위도·경도 칸은 뺌"
     assert not [r for r in at.radio if r.key in ("s_alert", "s_theme")], "알림·내 책 고르기는 환경설정 페이지"
     assert "주 이용 도서관" not in [h.value for h in at.header], "주 이용 도서관은 따로 된 페이지"
-    assert abs(at.number_input(key="s_lat").value - 37.48525) < 1e-9
+    assert abs(at.session_state["s_lat"] - 37.48525) < 1e-9
     assert at.text_input(key="s_label").value == "구로디지털단지역"
     assert at.slider(key="s_radius").value == 3
     print("처음 열면 demo 프로필 불러오기 OK (도서관 3곳, 주제, 제외, 기준점, 독서 목표 없음)")
@@ -181,8 +199,7 @@ def change_values(at: AppTest) -> None:
     at.multiselect(key="s_ex_add").set_value(["5"])
     at.text_input(key="s_ex_dtl").set_value("81")
     at.text_input(key="s_ex_kw").set_value("")
-    at.number_input(key="s_lat").set_value(37.5)
-    at.number_input(key="s_lon").set_value(127.0)
+    at.session_state["s_lat"], at.session_state["s_lon"] = 37.5, 127.0  # 지도 클릭과 같음 (set_point)
     at.text_input(key="s_label").set_value("회사")
     at.slider(key="s_radius").set_value(5)
     run(at)
@@ -207,6 +224,11 @@ def check_save_and_reload(at: AppTest, demo: dict) -> None:
     assert at.title[0].value == "환경설정"
     assert [h.value for h in at.header] == ["내 책 고르기", "알림"]
     assert at.radio(key="s_alert").value == "normal"
+    # 알림 강도: 제목은 '승인이 필요한 행동'과 같은 굵은 글씨, 강도는 한 줄에 짧은 이름, 설명은 caption(마우스를 올리면 보임)
+    alert = at.radio(key="s_alert")
+    assert alert.options == ["조용", "보통", "적극"] and alert.proto.horizontal
+    assert list(alert.proto.captions) == [settings.ALERT_HELP[a] for a in settings.ALERT_NAMES]
+    assert {"**알림 강도**", "**승인이 필요한 행동**"} <= {m.value for m in at.markdown}
     assert at.checkbox(key="s_appr_reservation_guide").value and at.checkbox(key="s_appr_email_draft").value
     at.radio(key="s_alert").set_value("active")
     at.checkbox(key="s_appr_email_draft").uncheck()
@@ -258,7 +280,7 @@ def check_save_and_reload(at: AppTest, demo: dict) -> None:
     assert fresh.multiselect(key="s_kdc").value == ["0", "3"]
     assert fresh.text_input(key="s_keywords").value == "인공지능, 머신 러닝"
     assert fresh.text_input(key="s_ex_dtl").value == "81"
-    assert fresh.number_input(key="s_lon").value == 127.0
+    assert fresh.session_state["s_lon"] == 127.0
     assert fresh.slider(key="s_radius").value == 5
     env = new_app()
     run(env.switch_page("preferences_page.py"))
@@ -297,16 +319,24 @@ def check_errors_and_point_off() -> None:
     assert profile_store.load_profile(USER) == before, "입력 오류면 저장하지 않음"
     print("입력 오류 OK (세부 주제 형식 → 저장하지 않음)")
 
+    # 기준점이 없는 프로필: 지도에 아무것도 없고 이름 칸은 잠김, 저장해도 home_point는 null
+    profile_store.save_profile({**before, "home_point": None})
+    at = new_app()
+    assert not at.session_state["s_use_point"] and at.text_input(key="s_label").disabled
+    # 현재 위치 응답이 아직 없으면(검사에서는 브라우저가 없음) 서울시청, 기준점으로 정하지는 않음
+    assert "s_here" not in at.session_state and settings.map_center(at.session_state) == settings.DEFAULT_CENTER
     at.text_input(key="s_dtl_kdc").set_value("00")
-    at.checkbox(key="s_use_point").uncheck()
-    run(at)
-    assert at.number_input(key="s_lat").disabled
     run(at.button(key="s_save").click())
     assert not at.error
     saved = profile_store.load_profile(USER)
     assert saved["home_point"] is None and saved["interests"]["dtl_kdc"] == ["00"]
-    assert not new_app().checkbox(key="s_use_point").value
-    print("기준점 끄기 OK (home_point = null로 저장, 다시 열어도 꺼져 있음)")
+    # 지도를 클릭하면(set_point) 그때부터 기준점을 쓰고, 이름이 없으면 '지도에서 고른 곳'으로 저장
+    settings.set_point(at.session_state, (37.51, 127.02), "")
+    run(at)
+    assert not at.text_input(key="s_label").disabled
+    run(at.button(key="s_save").click())
+    assert profile_store.load_profile(USER)["home_point"] == {"lat": 37.51, "lon": 127.02, "label": "지도에서 고른 곳"}
+    print("기준점 없는 프로필 OK (home_point = null 유지, 지도에서 고르면 그때부터 저장)")
 
 
 def check_unknown_user() -> None:
@@ -316,6 +346,17 @@ def check_unknown_user() -> None:
     assert any("no_such_user" in e.value for e in at.error)
     assert at.session_state["s_base"]["user_id"] == USER, "없는 사용자면 이전 프로필을 그대로 둠"
     print("없는 사용자 불러오기 OK (오류 표시, 이전 프로필 유지)")
+
+
+def check_gps_button() -> None:
+    """'현재 위치로'를 누르면 브라우저 응답을 기다리는 안내가 뜨고 화면이 깨지지 않는다.
+    (실제 위치는 브라우저에서만 오므로 응답 처리는 gps_result 검사로 확인)"""
+    at = new_app()
+    at.button(key="s_gps").click().run()
+    assert not at.exception, at.exception
+    assert at.session_state["s_gps_wait"] and at.session_state["s_gps_n"] == 1
+    assert any("현재 위치를 확인" in c.value for c in at.caption)
+    print("현재 위치 버튼 OK (응답을 기다리는 안내 표시)")
 
 
 def main() -> None:
@@ -332,6 +373,7 @@ def main() -> None:
         check_save_and_reload(at, demo)
         check_errors_and_point_off()
         check_unknown_user()
+        check_gps_button()
     assert not http_calls, http_calls
     print("외부 호출 0번")
     print("모두 통과")

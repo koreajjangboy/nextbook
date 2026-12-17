@@ -13,6 +13,7 @@ dependencies = [
     "requests>=2.34.2",
     "streamlit>=1.68.0",
     "streamlit-folium>=0.28.1",
+    "streamlit-js-eval>=1.0.0",
 ]
 
 [project.scripts]

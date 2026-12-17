@@ -109,7 +109,7 @@ def check_css() -> None:
         assert re.search(r"--nb-cursor:\s*url\(\"data:image/svg\+xml,[^\"]*width='32' height='32'", css), \
             f"{tid}: 테마 커서는 32px SVG data URI"
         cursors = re.findall(r"(?<![-\w])cursor\s*:\s*([^;}]+)", full)
-        assert set(c.strip() for c in cursors) <= {"var(--nb-cursor) 2 30, auto", "text"}, \
+        assert set(c.strip() for c in cursors) <= {"var(--nb-cursor) 2 30, auto !important", "text !important"}, \
             f"{tid}: 커서는 base.css의 테마 커서와 입력 칸 기본 커서만 {cursors}"
         assert "max-width: 30rem" in full and "@media (max-width: 34rem)" in full, "모바일 폭 책 페이지"
         assert t.name and t.blurb and not EMOJI.search(t.name + t.blurb + t.cover_mark + t.cover_subtitle)
@@ -131,8 +131,8 @@ def check_css() -> None:
         "모든 버튼 누름 효과"
     assert re.search(r'\[data-testid="InputInstructions"\]\s*{\s*display: none', base), "Press Enter 안내 숨김"
     hover = re.search(r"@media \(hover: hover\) and \(pointer: fine\)\s*{(.*?)\n}", base, re.S)
-    assert hover and "var(--nb-cursor)" in hover.group(1) and ".stApp input" in hover.group(1), \
-        "테마 커서는 마우스 기기에서만, 입력 칸은 기본 커서"
+    assert hover and "body *" in hover.group(1) and "var(--nb-cursor)" in hover.group(1) \
+        and "body input" in hover.group(1), "테마 커서는 마우스 기기에서만, 모든 요소에(손가락 커서가 끼어들지 않게), 입력 칸은 글자 커서"
     assert re.search(r'\.st-key-s_done \[data-testid="stBaseButton-primary"\][^{]*{[^}]*background: var\(--nb-ink-soft\)', base), \
         "'완료'는 저장과 같은 모양에 다른 색"
     for status, var in (("available", "--nb-ok"), ("on_loan", "--nb-busy")):
@@ -140,6 +140,8 @@ def check_css() -> None:
         assert f'[class*="st-key-b_book_{status}_"] .nb-book-title {{ color: var({var}); }}' in base, f"{status} 제목 색"
     assert re.search(r'\[class\*="st-key-b_fav_on_"\] button \{ background-image: var\(--nb-fav-on\)', base), "즐겨찾기 선택 모양"
     assert "var(--nb-fav-off)" in base, "즐겨찾기 기본 모양"
+    assert re.search(r'\[data-testid="stSidebarCollapseButton"\] \{[^}]*visibility: visible !important', base) \
+        and '[data-testid="stExpandSidebarButton"] * { color: var(--nb-ink) !important; }' in base, "메뉴 숨김·보이기 버튼 늘 보임"
     print("버튼 누름 효과·입력 안내 숨김·테마 커서·'완료' 색·도서 검색 카드 색·즐겨찾기 모양 OK (공통 CSS라 모든 페이지)")
 
 

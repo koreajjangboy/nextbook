@@ -7,7 +7,11 @@
 
 - 프로필은 profile_store.load_profile()로 불러오고 save_profile()로 저장한다 (형식은 data/profiles/README.md).
 - 주 이용 도서관은 DB의 전체 도서관 목록에서 이름으로 검색해 최대 MAX_LIBRARIES곳 등록, 순서가 우선순위.
-- 근처 도서관 기준점은 지도를 클릭해 정하고(위도·경도 칸에 채워짐), 반경은 1~10km.
+- 근처 도서관 기준점은 지도를 클릭하거나 '현재 위치로'로 정하고, 반경은 1~10km.
+  (12/17 '기준점 사용' 체크박스와 위도·경도 칸은 뺌. 기준점이 없는 프로필은 정할 때까지 home_point = null)
+  '현재 위치로' 버튼은 브라우저 위치(streamlit-js-eval)를 기준점으로 쓴다. 클릭·현재 위치로 바꾸면 기준점 이름도 바꾼다.
+  지도에는 반경 안의 도서관을 점으로 찍는다 (주 이용 도서관은 테마 강조색, 그 밖은 옅은 잉크색, 마우스를 올리면 이름·거리).
+  지도 안 이름표·버튼·핀·반경 색은 테마를 따른다 (map_style).
 - '내 책 고르기'(화면 테마)는 고르는 즉시 이 세션 화면에 입혀 보고, '저장'을 누르면 프로필 ui_theme에 남는다.
   불러오기·다른 페이지에 다녀오기로 저장값으로 돌아가면 화면 테마도 저장값으로 돌아간다.
 - 화면에서 다루지 않는 항목(reader, 읽은 책·찜한 책·대출 중인 책 등)은 불러온 값을 그대로 저장한다.
@@ -15,18 +19,21 @@
   다른 페이지에서 오면 위젯 값이 지워지거나 그 페이지에서 바꾼 값이 남아 있으므로, 마지막으로 불러온·저장한 값으로 다시 채운다.
 """
 
+import html
+
 import folium
 import streamlit as st
 from streamlit_folium import st_folium
+from streamlit_js_eval import get_geolocation
 
-from nextbook import library_store, profile_store
+from nextbook import library_store, nearby, profile_store
 from nextbook.actions import ACTIONS
 from nextbook.names import short_library_name
-from nextbook.ui import theme
+from nextbook.ui import map_style, theme
 
 DEFAULT_USER = "demo"
 MAX_LIBRARIES = 20  # 화면에서 등록할 수 있는 주 이용 도서관 수 (12/16 3곳 → 20곳). 저장소는 개수를 제한하지 않음
-DEFAULT_CENTER = (37.5665, 126.9780)  # 기준점이 없을 때 지도 중심 (서울시청)
+DEFAULT_CENTER = (37.5665, 126.9780)  # 기준점도 현재 위치도 없을 때 지도 중심 (서울시청). map_center 참고
 KDC_NAMES = {
     "0": "총류", "1": "철학", "2": "종교", "3": "사회과학", "4": "자연과학",
     "5": "기술과학", "6": "예술", "7": "언어", "8": "문학", "9": "역사",
@@ -37,10 +44,12 @@ ADD_CODE_NAMES = {
     "5": "학습참고서1(중고)", "6": "학습참고서2(초등)", "7": "아동", "8": "(예비)", "9": "전문",
 }
 PREFS, LIBS, ENV = "prefs", "libs", "env"  # build_profile의 part: 각 페이지 항목 (None이면 전부)
-ALERT_NAMES = {
-    "quiet": "조용 — 급한 것만 바로, 나머지는 이번 주 묶음",
-    "normal": "보통 — 급한 것만 바로, 추천은 이번 주 묶음",
-    "active": "적극 — 추천도 바로 알림",
+ALERT_NAMES = {"quiet": "조용", "normal": "보통", "active": "적극"}
+# 알림 강도 설명: 라디오의 captions로 넘기고, 화면에서는 마우스를 올리거나 고를 때만 쪽지로 보인다 (base.css)
+ALERT_HELP = {
+    "quiet": "급한 것만 바로, 나머지는 이번 주 묶음",
+    "normal": "급한 것만 바로, 추천은 이번 주 묶음",
+    "active": "추천도 바로 알림",
 }
 
 
@@ -275,32 +284,131 @@ def _libraries_section() -> None:
         st.caption(f"이미 {MAX_LIBRARIES}곳이 등록되어 있습니다. 하나를 삭제한 뒤 등록하세요.")
 
 
+@st.cache_data(ttl=3600, show_spinner=False)
+def _libraries_within(lat: float, lon: float, radius_km: float) -> list[dict]:
+    return nearby.libraries_within(lat, lon, radius_km)
+
+
+def _library_markers(fmap, center: tuple, radius_km: float, registered: set[str],
+                     theme_id: str = theme.DEFAULT_THEME) -> None:
+    """기준점 반경 안의 도서관을 점으로 찍는다. 주 이용 도서관은 테마 강조색으로 조금 크게 위에 그리고,
+    그 밖은 옅은 잉크색. 이름표 모양은 map_style. 도서관 목록을 못 읽으면(DB 연결 실패 등) 지도만 보여 준다."""
+    try:
+        libs = _libraries_within(center[0], center[1], radius_km)
+    except Exception:
+        return
+    c = map_style.colors(theme_id)
+    for lib in sorted(libs, key=lambda x: x["lib_code"] in registered):
+        mine = lib["lib_code"] in registered
+        name = short_library_name(lib["lib_name"] or lib["lib_code"])
+        folium.CircleMarker(
+            (lib["latitude"], lib["longitude"]), radius=8 if mine else 6,
+            tooltip=map_style.tooltip(name, lib["distance_km"], mine),
+            color=c["stroke"], weight=2,
+            fill=True, fill_color=c["mine"] if mine else c["other"], fill_opacity=0.9,
+        ).add_to(fmap)
+
+
+def set_point(s, point: tuple[float, float], label: str) -> None:
+    """기준점을 새 위치로 바꾼다 (지도 클릭·현재 위치). 이름도 함께 바꿔, 예전 이름이 남지 않게 한다.
+    위도·경도·이름 칸을 그리기 전에 불러야 한다."""
+    s["s_lat"], s["s_lon"] = round(float(point[0]), 5), round(float(point[1]), 5)
+    s["s_label"] = label
+    s["s_use_point"] = True
+
+
+def gps_result(value) -> tuple[tuple[float, float] | None, str | None]:
+    """브라우저 위치 응답을 (위치, 오류 문구)로 바꾼다. 아직 응답이 없으면 (None, None)."""
+    if not isinstance(value, dict):
+        return None, None
+    coords = value.get("coords") or {}
+    if coords.get("latitude") is not None and coords.get("longitude") is not None:
+        return (float(coords["latitude"]), float(coords["longitude"])), None
+    code = (value.get("error") or {}).get("code")
+    if code == 1:
+        return None, "브라우저에서 위치 권한이 거부되었습니다. 주소창의 위치 권한을 허용한 뒤 다시 눌러 주세요."
+    return None, "현재 위치를 확인하지 못했습니다. 잠시 뒤 다시 시도하거나 지도를 클릭해 정해 주세요."
+
+
+def _ask_gps() -> None:
+    s = st.session_state
+    s["s_gps_n"] = s.get("s_gps_n", 0) + 1  # 누를 때마다 새 키로 물어야 브라우저가 다시 위치를 잰다
+    s["s_gps_wait"] = True
+
+
+def _gps_section() -> None:
+    """'현재 위치로' 버튼. 브라우저 위치(GPS·와이파이)를 받아 기준점으로 쓴다.
+    응답은 비동기로 오므로, 기다리는 동안은 숨긴 컴포넌트를 계속 그린다."""
+    s = st.session_state
+    st.button("현재 위치로", key="s_gps", on_click=_ask_gps)
+    if not s.get("s_gps_wait"):
+        return
+    with st.container(key="s_gps_box"):  # 화면에는 안 보이게 (base.css)
+        value = get_geolocation(component_key=f"s_gps_{s['s_gps_n']}")
+    point, error = gps_result(value)
+    if point:
+        s["s_gps_wait"] = False
+        set_point(s, point, "현재 위치")
+        st.rerun()
+    elif error:
+        s["s_gps_wait"] = False
+        st.warning(error)
+    else:
+        st.caption("현재 위치를 확인하고 있습니다...")
+
+
+def map_center(s) -> tuple[float, float]:
+    """지도를 처음 펼칠 곳: ① 가장 최근 위치(정해 둔 기준점, 이번에 지도·현재 위치로 고른 곳 포함)
+    ② 없으면 브라우저가 알려 준 현재 위치(s_here) ③ 그것도 없으면 서울시청."""
+    if s.get("s_use_point"):
+        return (s["s_lat"], s["s_lon"])
+    return tuple(s["s_here"]) if s.get("s_here") else DEFAULT_CENTER
+
+
+def _locate_once() -> None:
+    """기준점이 없을 때 한 번만 브라우저에 현재 위치를 묻는다 (지도 중심용, 기준점으로 정하지는 않음).
+    응답이 오기 전·권한 거부·실패면 서울시청. 거부·실패면 이 세션에서는 다시 묻지 않는다 (s_here = None)."""
+    s = st.session_state
+    if s.get("s_use_point") or "s_here" in s:
+        return
+    with st.container(key="s_gps_box_auto"):  # 화면에는 안 보이게 (base.css)
+        value = get_geolocation(component_key="s_gps_auto")
+    point, error = gps_result(value)
+    if point:
+        s["s_here"] = point
+    elif error:
+        s["s_here"] = None
+
+
 def _map_section() -> None:
     s = st.session_state
-    st.header("근처 도서관 기준점")
+    st.header("근처 도서관")
     st.caption("주 이용 도서관에서 빌릴 수 없을 때 이 위치에서 반경 안의 도서관을 찾습니다. 지도를 클릭하면 기준점이 바뀝니다.")
-    center = (s["s_lat"], s["s_lon"]) if s["s_use_point"] else DEFAULT_CENTER
+    _gps_section()
+    _locate_once()
+    center = map_center(s)
+    tid = theme.current_theme_id()
     fmap = folium.Map(location=center, zoom_start=13)
+    map_style.apply(fmap, tid)  # 지도 안 이름표·버튼·저작권 표시를 테마 색·글꼴로
     if s["s_use_point"]:
-        folium.Marker(center, tooltip=s["s_label"] or "기준점").add_to(fmap)
-        folium.Circle(center, radius=s["s_radius"] * 1000, fill=True, fill_opacity=0.08).add_to(fmap)
-    result = st_folium(fmap, key="s_map", height=380, use_container_width=True,
-                       returned_objects=["last_clicked"])
+        c = map_style.colors(tid)
+        folium.Circle(center, radius=s["s_radius"] * 1000, color=c["point"], weight=1.5, dash_array="6 4",
+                      fill=True, fill_color=c["point"], fill_opacity=0.06).add_to(fmap)
+        _library_markers(fmap, center, s["s_radius"], {str(lib["lib_code"]) for lib in s["s_libs"]}, tid)
+        folium.Marker(center, icon=map_style.point_icon(tid),
+                      tooltip=folium.Tooltip(html.escape(s["s_label"] or "기준점"))).add_to(fmap)
+    with st.container(key="s_map_box"):  # 지도 테두리 (base.css)
+        result = st_folium(fmap, key="s_map", height=380, use_container_width=True,
+                           returned_objects=["last_clicked"])
     point = click_to_point(result, s.get("s_last_click"))
-    if point:  # 아래 위젯을 그리기 전에 값을 바꾸고, 지도 표시를 새 위치로 다시 그림
+    if point:  # 이름 칸을 그리기 전에 값을 바꾸고, 지도 표시를 새 위치로 다시 그림
+        set_point(s, point, "")  # 새로 고른 곳이므로 예전 이름(예: 구로디지털단지역)은 지움
         s["s_last_click"] = point
-        s["s_lat"], s["s_lon"] = point
-        s["s_use_point"] = True
         st.rerun()
 
-    st.checkbox("기준점 사용", key="s_use_point")
-    lat_col, lon_col = st.columns(2)
-    off = not s["s_use_point"]
-    lat_col.number_input("위도", key="s_lat", min_value=-90.0, max_value=90.0, step=0.0001,
-                         format="%.5f", disabled=off)
-    lon_col.number_input("경도", key="s_lon", min_value=-180.0, max_value=180.0, step=0.0001,
-                         format="%.5f", disabled=off)
-    st.text_input("기준점 이름", key="s_label", placeholder="예: 집, 회사, 구로디지털단지역", disabled=off)
+    # '기준점 사용' 체크박스와 위도·경도 칸은 12/17에 뺌. 기준점은 지도 클릭·현재 위치로만 정하고,
+    # 한 번 정하면 늘 쓴다 (s_use_point·s_lat·s_lon은 위젯이 아닌 상태 값)
+    st.text_input("기준점 이름", key="s_label", placeholder="예: 집, 회사", disabled=not s["s_use_point"])
     low, high = profile_store.NEARBY_RADIUS_KM
     st.slider("근처 도서관 반경 (km)", min_value=low, max_value=high, step=1, key="s_radius")
 
@@ -404,9 +512,13 @@ def render_env() -> None:
     _theme_section()
 
     st.header("알림")
-    st.radio("알림 강도", options=list(ALERT_NAMES), key="s_alert", format_func=ALERT_NAMES.get)
+    # 제목은 '승인이 필요한 행동'과 같은 굵은 글씨, 강도는 한 줄에. 설명은 마우스를 올리면 쪽지로 (base.css .st-key-s_alert)
+    st.markdown("**알림 강도**")
+    st.radio("알림 강도", options=list(ALERT_NAMES), key="s_alert", format_func=ALERT_NAMES.get,
+             captions=[ALERT_HELP[a] for a in ALERT_NAMES], horizontal=True, label_visibility="collapsed")
     st.markdown("**승인이 필요한 행동**")
-    for action, label in ACTIONS.items():
-        st.checkbox(label, key=f"s_appr_{action}")
+    with st.container(horizontal=True):  # 예약 안내·메일 초안을 한 줄에
+        for action, label in ACTIONS.items():
+            st.checkbox(label, key=f"s_appr_{action}")
 
     _save_button(ENV)

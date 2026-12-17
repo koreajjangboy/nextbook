@@ -149,6 +149,73 @@
 
 [data-testid="stMainBlockContainer"] hr { border-top: 1px solid var(--nb-rule); }
 
+/* ---- 메뉴(사이드바): 능화문을 찍은 치자색 표지, 오른쪽은 다섯 구멍에 붉은 실로 꿰맴(표지와 같음) ----
+   위에는 흰 제첨 종이에 '차례', 메뉴 항목은 먹선 두른 한지 쪽지, 지금 페이지는 인주로 찍은 붉은 칸 */
+[data-testid="stSidebar"] {
+  border-right: none;
+  background-color: var(--nb-cover);
+  background-image:
+    radial-gradient(circle, rgba(0, 0, 0, 0.6) 0 0.13rem, transparent 0.17rem) right 0.5rem top 6% / 0.5rem 0.5rem no-repeat,
+    radial-gradient(circle, rgba(0, 0, 0, 0.6) 0 0.13rem, transparent 0.17rem) right 0.5rem top 27% / 0.5rem 0.5rem no-repeat,
+    radial-gradient(circle, rgba(0, 0, 0, 0.6) 0 0.13rem, transparent 0.17rem) right 0.5rem top 50% / 0.5rem 0.5rem no-repeat,
+    radial-gradient(circle, rgba(0, 0, 0, 0.6) 0 0.13rem, transparent 0.17rem) right 0.5rem top 73% / 0.5rem 0.5rem no-repeat,
+    radial-gradient(circle, rgba(0, 0, 0, 0.6) 0 0.13rem, transparent 0.17rem) right 0.5rem top 94% / 0.5rem 0.5rem no-repeat,
+    linear-gradient(var(--nb-thread), var(--nb-thread)) right 0 top calc(6% + 0.03rem) / 0.75rem 2px no-repeat,
+    linear-gradient(var(--nb-thread), var(--nb-thread)) right 0 top calc(27% + 0.03rem) / 0.75rem 2px no-repeat,
+    linear-gradient(var(--nb-thread), var(--nb-thread)) right 0 top calc(50% + 0.03rem) / 0.75rem 2px no-repeat,
+    linear-gradient(var(--nb-thread), var(--nb-thread)) right 0 top calc(73% + 0.03rem) / 0.75rem 2px no-repeat,
+    linear-gradient(var(--nb-thread), var(--nb-thread)) right 0 top calc(94% + 0.03rem) / 0.75rem 2px no-repeat,
+    linear-gradient(var(--nb-thread), var(--nb-thread)) right 0 top 0 / 2px 100% no-repeat,
+    linear-gradient(90deg, transparent calc(100% - 1.6rem), rgba(0, 0, 0, 0.16)),
+    var(--nb-cover-texture);
+}
+[data-testid="stSidebarContent"] { background: transparent; color: var(--nb-ink); }
+/* 제첨: 흰 종이 띠에 붓글씨 '차례' */
+[data-testid="stSidebarNav"]::before {
+  content: "차례";
+  display: block;
+  width: fit-content;
+  margin: 0.1rem auto 0.9rem;
+  padding: 0.3rem 1.4rem;
+  letter-spacing: 0.4em;
+  font-family: "Nanum Brush Script", var(--nb-font-title);
+  font-size: 1.2rem;
+  font-weight: 700;
+  color: var(--nb-ink);
+  background: var(--nb-paper-texture), #ece4d0;
+  border: 1px solid rgba(0, 0, 0, 0.28);
+  box-shadow: 1px 1px 0 rgba(0, 0, 0, 0.18);
+}
+/* 메뉴 항목: 먹선을 두른 한지 쪽지 */
+[data-testid="stSidebarNavLink"] {
+  margin: 0 2.2rem 0.4rem 1rem;
+  border: 1px solid var(--nb-rule);
+  background: var(--nb-paper-texture), var(--nb-paper) !important;
+  box-shadow: 1px 1px 0 rgba(0, 0, 0, 0.2);
+}
+[data-testid="stSidebarNavLink"]:hover { background: var(--nb-paper-texture), #f8f2e4 !important; border-color: var(--nb-ink); }
+[data-testid="stSidebarNavLink"] span { color: var(--nb-ink); font-weight: 600; }
+/* 지금 페이지: 인주 칸, 바깥에 한 겹 더 두른 인장 테두리 */
+[data-testid="stSidebarNavLink"][aria-current="page"],
+[data-testid="stSidebarNavLink"][aria-current="page"]:hover {
+  background: var(--nb-accent) !important;
+  border-color: var(--nb-accent);
+  outline: 1px solid var(--nb-accent);
+  outline-offset: 2px;
+}
+[data-testid="stSidebarNavLink"][aria-current="page"] span { color: var(--nb-accent-ink); font-weight: 800; }
+[data-testid="stSidebarNavSeparator"] { border-color: rgba(30, 28, 26, 0.35); }
+/* 메뉴 아래 입력 칸·버튼: 표지 위 먹 글씨, 버튼은 한지 쪽지 */
+[data-testid="stSidebarUserContent"] { padding-right: 2.2rem; }
+[data-testid="stSidebarUserContent"] p,
+[data-testid="stSidebarUserContent"] label { color: var(--nb-ink); font-weight: 600; }
+[data-testid="stSidebar"] [data-testid="stTextInputRootElement"] { border-bottom-color: var(--nb-ink) !important; }
+[data-testid="stSidebarUserContent"] [data-testid^="stBaseButton-"] {
+  background: var(--nb-paper);
+  border-color: var(--nb-ink-soft);
+}
+[data-testid="stSidebarUserContent"] [data-testid^="stBaseButton-"]:hover { background: #f8f2e4; border-color: var(--nb-ink); }
+
 /* ---- 표지 ---- */
 /* 제첨: 표지 왼쪽 위에 붙인 흰 종이 띠에 세로로 쓴 제목 */
 .nb-theme-seonjang .nb-cover-frame {

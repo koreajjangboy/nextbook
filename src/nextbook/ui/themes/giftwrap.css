@@ -176,6 +176,72 @@
   background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 350 30'%3E%3Cpath d='M0 8c60 18 120 18 175 6s115-12 175 4' stroke='%232f5a3a' stroke-width='7' stroke-linecap='round' stroke-dasharray='2 3' fill='none'/%3E%3Cpath d='M0 8c60 18 120 18 175 6s115-12 175 4' stroke='%233b6b45' stroke-width='3' fill='none'/%3E%3Ccircle cx='58' cy='20' r='5' fill='%23c8322a'/%3E%3Ccircle cx='130' cy='21' r='5' fill='%23e8c27a'/%3E%3Ccircle cx='210' cy='13' r='5' fill='%23c8322a'/%3E%3Ccircle cx='290' cy='12' r='5' fill='%23e8c27a'/%3E%3C/svg%3E") 0 50% / 350px 30px repeat-x;
 }
 
+/* ---- 메뉴(사이드바): 꼬마전구를 단 전나무색 판, 오른쪽 끝은 사탕 지팡이 줄무늬, 눈송이 무늬 ----
+   메뉴 항목은 끈 구멍이 뚫린 미색 선물 꼬리표, 지금 페이지는 다홍 리본. 아래 오른쪽에 호랑가시 */
+[data-testid="stSidebar"] {
+  border-right: none;
+  background:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 390 54' preserveAspectRatio='none'%3E%3Cfilter id='g' x='-100%25' y='-100%25' width='300%25' height='300%25'%3E%3CfeGaussianBlur stdDeviation='3.5'/%3E%3C/filter%3E%3Cpath d='M-4 8C60 34 120 34 196 12S330 30 394 6' stroke='%23101a14' stroke-width='1.4' fill='none'/%3E%3Ccircle cx='50' cy='32' r='8' fill='%23f2c46d' filter='url(%23g)' opacity='.85'/%3E%3Cellipse cx='50' cy='32' rx='3.4' ry='4.6' fill='%23f2c46d'/%3E%3Ccircle cx='118' cy='38' r='8' fill='%23e2483a' filter='url(%23g)' opacity='.85'/%3E%3Cellipse cx='118' cy='38' rx='3.4' ry='4.6' fill='%23e2483a'/%3E%3Ccircle cx='186' cy='23' r='8' fill='%234fae6a' filter='url(%23g)' opacity='.85'/%3E%3Cellipse cx='186' cy='23' rx='3.4' ry='4.6' fill='%234fae6a'/%3E%3Ccircle cx='254' cy='27' r='8' fill='%236fa8e0' filter='url(%23g)' opacity='.85'/%3E%3Cellipse cx='254' cy='27' rx='3.4' ry='4.6' fill='%236fa8e0'/%3E%3Ccircle cx='322' cy='27' r='8' fill='%23f2c46d' filter='url(%23g)' opacity='.85'/%3E%3Cellipse cx='322' cy='27' rx='3.4' ry='4.6' fill='%23f2c46d'/%3E%3Ccircle cx='376' cy='18' r='8' fill='%23e2483a' filter='url(%23g)' opacity='.85'/%3E%3Cellipse cx='376' cy='18' rx='3.4' ry='4.6' fill='%23e2483a'/%3E%3C/svg%3E") 0 0 / 100% 2.6rem no-repeat,
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 36 30'%3E%3Cpath d='M4 18c6-2 8-8 14-6-2-4 2-8 6-6 0-4 6-4 6 0-5 2-6 8-12 9 2 4-2 8-6 6-1 3-5 3-8-3z' fill='%233b6b45'/%3E%3Cpath d='M34 22c-6-3-6-9-12-8 3-4 0-9-5-7 1-4-5-6-6-2 4 3 4 9 10 11-3 4 0 8 5 7 0 3 4 4 8-1z' fill='%234a7d52'/%3E%3Ccircle cx='18' cy='20' r='3.6' fill='%23d8392f'/%3E%3Ccircle cx='23' cy='23' r='3.6' fill='%23c8322a'/%3E%3Ccircle cx='15' cy='25' r='3.4' fill='%23d8392f'/%3E%3C/svg%3E") right 1.3rem bottom 1.2rem / 3.6rem auto no-repeat,
+    repeating-linear-gradient(-45deg, #c8322a 0 5px, #f6efe2 5px 9px) right 0 top 0 / 6px 100% no-repeat,
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cg fill='%23fbf1e2' fill-opacity='.3'%3E%3Ccircle cx='18' cy='22' r='1.4'/%3E%3Ccircle cx='96' cy='12' r='1'/%3E%3Ccircle cx='60' cy='70' r='1.2'/%3E%3Ccircle cx='124' cy='92' r='1.5'/%3E%3Ccircle cx='30' cy='118' r='1'/%3E%3C/g%3E%3Cg stroke='%23fbf1e2' stroke-opacity='.35' stroke-width='1' stroke-linecap='round'%3E%3Cpath d='M100 46v12M94.8 49l10.4 6M94.8 55l10.4-6'/%3E%3Cpath d='M80 116v10M75.7 118.5l8.6 5M75.7 123.5l8.6-5'/%3E%3Cpath d='M22 64v8M18.5 66l7 4M18.5 70l7-4'/%3E%3C/g%3E%3C/svg%3E") 0 0 / 140px 140px,
+    var(--nb-pine);
+}
+[data-testid="stSidebarContent"] { background: transparent; color: #f8f1e2; }
+[data-testid="stSidebarNav"]::before {
+  content: "메리 크리스마스";
+  display: block;
+  padding: 0.2rem 1.5rem 0.6rem;
+  font-family: var(--nb-font-title);
+  font-size: 0.95rem;
+  font-weight: 800;
+  color: var(--nb-gold);
+}
+/* 메뉴 항목: 왼쪽이 뾰족한 미색 꼬리표 (끈 구멍) */
+[data-testid="stSidebarNavLink"] {
+  margin: 0 0.9rem 0.4rem 0.6rem;
+  padding-left: 1.7rem !important;
+  background:
+    radial-gradient(circle at 0.95rem 50%, var(--nb-pine) 0 0.17rem, #c9a86e 0.18rem 0.25rem, transparent 0.26rem),
+    var(--nb-tag) !important;
+  clip-path: polygon(0.7rem 0, 100% 0, 100% 100%, 0.7rem 100%, 0 50%);
+}
+[data-testid="stSidebarNavLink"]:hover {
+  background:
+    radial-gradient(circle at 0.95rem 50%, var(--nb-pine) 0 0.17rem, #c9a86e 0.18rem 0.25rem, transparent 0.26rem),
+    #fffdf6 !important;
+}
+[data-testid="stSidebarNavLink"] span { color: var(--nb-pine); font-weight: 600; }
+/* 지금 페이지: 다홍 리본 꼬리표, 금색 구멍 */
+[data-testid="stSidebarNavLink"][aria-current="page"],
+[data-testid="stSidebarNavLink"][aria-current="page"]:hover {
+  background:
+    radial-gradient(circle at 0.95rem 50%, var(--nb-pine) 0 0.17rem, var(--nb-gold) 0.18rem 0.25rem, transparent 0.26rem),
+    var(--nb-accent) !important;
+  box-shadow: inset 0 -3px 0 #8a1f18, inset 0 3px 0 #d0473b;
+}
+[data-testid="stSidebarNavLink"][aria-current="page"] span { color: var(--nb-accent-ink); font-weight: 800; }
+[data-testid="stSidebarNavSeparator"] { border-color: rgba(248, 241, 226, 0.25); }
+/* 메뉴 아래 입력 칸·버튼: 전나무색 위라 밝은 글자, 밑줄은 미색, 고를 때는 금색 */
+[data-testid="stSidebarUserContent"] p,
+[data-testid="stSidebarUserContent"] label { color: #f8f1e2; }
+[data-testid="stSidebar"] [data-testid="stTextInputRootElement"] { border-bottom-color: rgba(248, 241, 226, 0.7) !important; }
+[data-testid="stSidebar"] [data-testid="stTextInputRootElement"]:focus-within { border-bottom: 2px solid var(--nb-gold) !important; }
+[data-testid="stSidebar"] input { color: #f8f1e2 !important; caret-color: var(--nb-gold); }
+[data-testid="stSidebarUserContent"] [data-testid^="stBaseButton-"] {
+  background: transparent;
+  border-color: rgba(248, 241, 226, 0.7);
+  color: #f8f1e2;
+}
+[data-testid="stSidebarUserContent"] [data-testid^="stBaseButton-"]:hover,
+[data-testid="stSidebarUserContent"] [data-testid^="stBaseButton-"]:focus-visible {
+  background: var(--nb-tag);
+  border-color: var(--nb-gold);
+  color: var(--nb-pine);
+}
+[data-testid="stSidebarUserContent"] [data-testid^="stBaseButton-"]:hover p,
+[data-testid="stSidebarUserContent"] [data-testid^="stBaseButton-"]:focus-visible p { color: var(--nb-pine); }
+
 @media (max-width: 34rem) {
   [data-testid="stMainBlockContainer"] { padding-top: 0; }
   [data-testid="stHeading"] h1 { margin: 0 -1.1rem 1.4rem; padding: 3.6rem 1.1rem 1.2rem; }

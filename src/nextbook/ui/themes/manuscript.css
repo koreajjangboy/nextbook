@@ -130,8 +130,74 @@
 /* 알림 상자 */
 [data-testid="stAlertContainer"] { background: rgba(226, 207, 166, 0.35); }
 
-/* 사이드바 */
-[data-testid="stSidebar"] { box-shadow: inset -0.6rem 0 0.8rem -0.6rem rgba(43, 29, 19, 0.35); }
+/* ---- 메뉴(사이드바): 가죽 표지의 안쪽. 금박 이중 테두리와 네 귀퉁이 장식 쇠(표지와 같음), 위에 '차례' ----
+   메뉴 항목은 왼쪽에 주서 선을 그은 양피지 쪽지, 지금 페이지는 끝을 V자로 자른 붉은 책갈피 리본 */
+[data-testid="stSidebar"] {
+  border-right: none;
+  background-color: var(--nb-cover);
+  background-image:
+    radial-gradient(circle at 1.25rem 1.25rem, var(--nb-cover-ink) 0 0.42rem, rgba(0, 0, 0, 0.5) 0.45rem, transparent 0.55rem),
+    radial-gradient(circle at calc(100% - 1.25rem) 1.25rem, var(--nb-cover-ink) 0 0.42rem, rgba(0, 0, 0, 0.5) 0.45rem, transparent 0.55rem),
+    radial-gradient(circle at 1.25rem calc(100% - 1.25rem), var(--nb-cover-ink) 0 0.42rem, rgba(0, 0, 0, 0.5) 0.45rem, transparent 0.55rem),
+    radial-gradient(circle at calc(100% - 1.25rem) calc(100% - 1.25rem), var(--nb-cover-ink) 0 0.42rem, rgba(0, 0, 0, 0.5) 0.45rem, transparent 0.55rem),
+    var(--nb-cover-texture);
+  box-shadow:
+    inset 0 0 0 0.55rem transparent, inset 0 0 0 calc(0.55rem + 2px) var(--nb-cover-ink),
+    inset 0 0 0 0.8rem transparent, inset 0 0 0 calc(0.8rem + 1px) rgba(201, 164, 90, 0.55),
+    inset -0.7rem 0 1rem -0.6rem rgba(0, 0, 0, 0.55);
+}
+[data-testid="stSidebarContent"] { background: transparent; color: var(--nb-accent-ink); }
+[data-testid="stSidebarNav"]::before {
+  content: "차례";
+  display: block;
+  margin: 0.1rem 1.6rem 0.8rem;
+  padding-bottom: 0.55rem;
+  text-align: center;
+  letter-spacing: 0.5em;
+  font-family: var(--nb-font-title);
+  font-size: 1.1rem;
+  font-weight: 700;
+  color: var(--nb-cover-ink);
+  text-shadow: 0 1px 0 rgba(0, 0, 0, 0.6);
+  /* 아래에 금박 선과 가운데 마름모 */
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 160 10'%3E%3Cpath d='M0 5H72M88 5H160' stroke='%23c9a45a' stroke-width='1'/%3E%3Cpath d='M80 1L84 5L80 9L76 5Z' fill='%23c9a45a'/%3E%3C/svg%3E") center bottom / 9.6rem 0.6rem no-repeat;
+}
+/* 메뉴 항목: 양피지 쪽지 (왼쪽 주서 선, 아래 그림자) */
+[data-testid="stSidebarNavLink"] {
+  margin: 0 1.5rem 0.4rem 1.3rem;
+  border-left: 3px solid var(--nb-accent);
+  background: var(--nb-paper-texture), var(--nb-paper) !important;
+  box-shadow: 1px 2px 0 rgba(0, 0, 0, 0.45);
+}
+[data-testid="stSidebarNavLink"]:hover { background: var(--nb-paper-texture), #f8eed6 !important; }
+[data-testid="stSidebarNavLink"] span { color: var(--nb-ink); font-weight: 600; }
+/* 지금 페이지: 붉은 책갈피 리본. 쪽지보다 오른쪽으로 길게 나오고 끝은 V자 */
+[data-testid="stSidebarNavLink"][aria-current="page"],
+[data-testid="stSidebarNavLink"][aria-current="page"]:hover {
+  margin-right: 0.9rem;
+  border-left-color: var(--nb-cover-ink);
+  background: var(--nb-accent) !important;
+  clip-path: polygon(0 0, 100% 0, calc(100% - 0.7rem) 50%, 100% 100%, 0 100%);
+  box-shadow: inset 0 -2px 0 rgba(0, 0, 0, 0.3);
+}
+[data-testid="stSidebarNavLink"][aria-current="page"] span { color: var(--nb-accent-ink); font-weight: 800; }
+[data-testid="stSidebarNavSeparator"] { border-color: rgba(201, 164, 90, 0.45); }
+/* 메뉴 아래 입력 칸·버튼: 가죽 위라 금박 글자, 밑줄은 금박 */
+[data-testid="stSidebarUserContent"] { padding-left: 1.6rem; padding-right: 1.6rem; }
+[data-testid="stSidebarUserContent"] p,
+[data-testid="stSidebarUserContent"] label { color: var(--nb-accent-ink); }
+[data-testid="stSidebar"] [data-testid="stTextInputRootElement"] { border-bottom-color: var(--nb-cover-ink) !important; }
+[data-testid="stSidebar"] input { color: var(--nb-accent-ink) !important; caret-color: var(--nb-cover-ink); }
+[data-testid="stSidebarUserContent"] [data-testid^="stBaseButton-"] {
+  background: transparent;
+  border-color: var(--nb-cover-ink);
+  color: var(--nb-accent-ink);
+}
+[data-testid="stSidebarUserContent"] [data-testid^="stBaseButton-"] p { color: var(--nb-accent-ink); }
+[data-testid="stSidebarUserContent"] [data-testid^="stBaseButton-"]:hover,
+[data-testid="stSidebarUserContent"] [data-testid^="stBaseButton-"]:focus-visible { background: var(--nb-paper); border-color: var(--nb-cover-ink); }
+[data-testid="stSidebarUserContent"] [data-testid^="stBaseButton-"]:hover p,
+[data-testid="stSidebarUserContent"] [data-testid^="stBaseButton-"]:focus-visible p { color: var(--nb-ink); }
 
 /* ---- 표지 ---- */
 .nb-theme-manuscript .nb-cover-frame {
