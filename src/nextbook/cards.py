@@ -2,7 +2,8 @@
 
 개입(act)·묶음(digest)으로 알리는 이벤트마다 카드를 만든다. 카드는 '바로 쓸 수 있는 결과물'이다.
   어떤 책인지 / 어느 도서관에서 / 지금 빌릴 수 있는지 / 왜 추천하는지
-도서관·대출 정보는 모델이 아니라 코드가 정보나루에서 직접 확인한다 (지어내지 않도록).
+도서관·대출 정보는 모델이 지어낸 문장이 아니라 정보나루 응답에서 가져온다 (지어내지 않도록).
+에이전트가 판단 중에 도구로 확인한 대출 사실이 있으면 그것을 쓰고(이유 문장과 같은 도서관), 없으면 코드가 직접 조회한다.
 조회가 실패해도 카드는 만들고, 확인하지 못한 항목은 '확인 못 함'으로 남긴다.
 
 이번 주 묶음(weekly_digest)은 최근 7일 카드를 도서관별로 모아
@@ -52,40 +53,82 @@ def _check(lib_code: str, isbn13: str) -> tuple[bool | None, bool | None]:
         return None, None
 
 
-def _where(event: Event, profile: dict) -> list[dict]:
-    """주 이용 도서관(이벤트의 도서관 먼저) → 그래도 못 빌리면 근처 도서관 순으로 소장·대출 가능 여부를 모은다."""
-    names = _library_names(profile)
-    isbn = event.isbn13
+def _nearby_entries(holding: list[dict], known: set[str], source: str) -> list[dict]:
+    return [{"kind": "nearby", "lib_code": str(lib["lib_code"]), "lib_name": lib.get("lib_name"),
+             "has_book": True, "loan_available": lib.get("loan_available"),
+             "distance_km": lib.get("distance_km"), "source": source}
+            for lib in [x for x in holding if str(x.get("lib_code")) not in known][:NEARBY_LIMIT]]
+
+
+def _main_order(event: Event, profile: dict) -> list[str]:
     libs = []
     if event.lib_code:
         libs.append(str(event.lib_code))
     ordered = sorted(profile.get("libraries", []), key=lambda lib: lib.get("priority", 99))
     libs += [str(lib["lib_code"]) for lib in ordered if str(lib.get("lib_code")) not in libs]
+    return libs
 
+
+def _where_from_checked(event: Event, profile: dict, checked: dict) -> list[dict]:
+    """에이전트가 도구로 확인한 사실만으로 도서관 목록을 만든다 (주 이용 도서관 순서 → 근처 도서관)."""
+    names = _library_names(profile)
+    main = checked.get("main") or {}
+    order = _main_order(event, profile)
+    codes = [c for c in order if c in main] + [c for c in main if c not in order]
+    where = [{"kind": "main" if code in order else "other", "lib_code": code,
+              "lib_name": names.get(code) or event.payload.get("lib_name"),
+              "has_book": main[code]["has_book"], "loan_available": main[code]["loan_available"],
+              "source": "agent"} for code in codes]
+    where += _nearby_entries(checked.get("nearby") or [], {w["lib_code"] for w in where}, "agent")
+    return where
+
+
+def _where(event: Event, profile: dict, checked: dict | None = None) -> list[dict]:
+    """카드에 보여 줄 도서관별 소장·대출 가능 여부.
+
+    checked: 에이전트가 판단 중에 도구로 확인한 사실 ({"main": {lib_code: {...}}, "nearby": [...]}).
+    - 에이전트가 빌릴 수 있는 곳을 확인했으면 그 사실만으로 카드를 만든다. 이유 문장과 같은 도서관이 나오도록
+      (12/17 실제 모델: 에이전트는 근처 하늘도서관, 코드는 두 번째 주 이용 도서관 서울도서관을 골라 어긋남).
+    - 아니면 코드가 주 이용 도서관(이벤트의 도서관 먼저) → 근처 도서관 순으로 찾되,
+      에이전트가 이미 확인한 도서관은 다시 조회하지 않고 그 결과를 쓴다.
+    """
+    checked = checked or {}
+    agent_main = checked.get("main") or {}
+    agent_nearby = checked.get("nearby")
+    if any(v.get("loan_available") for v in agent_main.values()) or \
+            any(x.get("loan_available") for x in agent_nearby or []):
+        return _where_from_checked(event, profile, checked)
+
+    names = _library_names(profile)
+    isbn = event.isbn13
     where = []
-    for code in libs:
-        if code == str(event.lib_code) and event.type == "wishlist_available":
+    for code in _main_order(event, profile):
+        source = "code"
+        if code in agent_main:
+            has_book, available = agent_main[code]["has_book"], agent_main[code]["loan_available"]
+            source = "agent"
+        elif code == str(event.lib_code) and event.type == "wishlist_available":
             # 감지기가 방금 확인한 상태를 그대로 쓴다 (다시 조회하지 않음)
             has_book, available = True, bool(event.payload.get("loan_available"))
+            source = "detector"
         else:
             has_book, available = _check(code, isbn)
         where.append({"kind": "main", "lib_code": code, "lib_name": names.get(code) or event.payload.get("lib_name"),
-                      "has_book": has_book, "loan_available": available})
+                      "has_book": has_book, "loan_available": available, "source": source})
         if available:
             break  # 빌릴 곳을 찾으면 나머지 도서관은 조회하지 않음 (호출량 절약)
 
     if any(w["loan_available"] for w in where):
         return where
+    known = {w["lib_code"] for w in where}
+    if agent_nearby is not None:  # 에이전트가 이미 근처를 찾았으면 다시 찾지 않음
+        return where + _nearby_entries(agent_nearby, known, "agent")
     point = profile.get("home_point")
     if point:
         try:
             radius = profile.get("nearby_radius_km", 3)
             found = nearby.find_nearby_available(isbn, point["lat"], point["lon"], radius)
-            known = {w["lib_code"] for w in where}
-            for lib in [x for x in found["holding"] if x["lib_code"] not in known][:NEARBY_LIMIT]:
-                where.append({"kind": "nearby", "lib_code": lib["lib_code"], "lib_name": lib["lib_name"],
-                              "has_book": True, "loan_available": lib["loan_available"],
-                              "distance_km": lib["distance_km"]})
+            where += _nearby_entries(found["holding"], known, "code")
         except library_api.LibraryAPIError:
             pass
     return where
@@ -110,8 +153,10 @@ def _status(where: list[dict]) -> tuple[str, str, dict | None]:
     return "unknown", "소장·대출 여부를 확인하지 못함", None
 
 
-def build_card(event: Event, reason: str, evidence: list[str], profile: dict) -> dict:
-    """알림용 카드. 이벤트 종류에 따라 보여 줄 내용이 다르다."""
+def build_card(event: Event, reason: str, evidence: list[str], profile: dict,
+               checked: dict | None = None) -> dict:
+    """알림용 카드. 이벤트 종류에 따라 보여 줄 내용이 다르다.
+    checked: 에이전트가 도구로 확인한 대출 사실 (judge.checked_availability). 있으면 카드 도서관을 거기서 고른다."""
     card = {
         "event_type": event.type,
         "book": _book_info(event),
@@ -130,7 +175,7 @@ def build_card(event: Event, reason: str, evidence: list[str], profile: dict) ->
                  "where": []}
         return card
 
-    where = _where(event, profile)
+    where = _where(event, profile, checked)
     status, text, best = _status(where)
     card |= {"status": status, "status_text": text, "best": best, "where": where}
     return card
