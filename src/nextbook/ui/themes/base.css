@@ -45,6 +45,19 @@
   [data-testid="stToolbar"] button,
   [data-testid="stToolbar"] button p,
   [data-testid="stExpandSidebarButton"] { color: var(--nb-ink); border-color: var(--nb-ink-soft); }
+  /* 휴대폰 상단 바 (U-7): 종이가 화면 폭을 다 채우면 투명한 상단 바의 메뉴 열기 버튼(»)이 스크롤한 글 위에 겹쳤다.
+     바를 불투명한 테마 띠(--nb-topbar, 아래 선 --nb-topbar-line)로 칠해 스크롤한 글이 그 밑으로 들어가게 하고,
+     높이는 3rem으로 줄여 스크롤 전 첫 글(종이 위쪽 여백 3.5rem 아래)은 가리지 않음.
+     필사본·선장본·여권은 종이색 + 괘선(종이 질감은 큰 얼룩·그늘이 낮은 띠에서 찌그러져 보여 넣지 않음),
+     선물 포장은 페이지 제목 머리띠와 이어지는 전나무색 + 꼬마전구 줄. 사이드바를 열면 사이드바가 이 바 위에 덮임.
+     넓은 화면(종이 양옆에 책상이 보임)에서는 버튼이 책상 위라 겹치지 않으므로 바는 예전처럼 투명.
+     확인: scripts/shot_header.py */
+  [data-testid="stHeader"],
+  [data-testid="stHeader"] [data-testid="stToolbar"] { height: 3rem; min-height: 3rem; }
+  [data-testid="stHeader"] {
+    background: var(--nb-topbar);
+    border-bottom: var(--nb-topbar-line);
+  }
 }
 /* 메뉴 숨김(사이드바 안 «)·보이기(접혔을 때 왼쪽 위 ») 버튼: 늘 보이게.
    Streamlit은 숨김 버튼을 사이드바에 마우스를 올렸을 때만 보여 주고, 보이기 버튼은 책상·종이 색에 묻혔다.

@@ -171,6 +171,19 @@ def check_css() -> None:
             in base, f"주 이용 도서관 {key} 버튼은 테마 그림"
     assert re.search(r'\[data-testid="stSidebarCollapseButton"\] \{[^}]*visibility: visible !important', base) \
         and '[data-testid="stExpandSidebarButton"] * { color: var(--nb-ink) !important; }' in base, "메뉴 숨김·보이기 버튼 늘 보임"
+    # 휴대폰 상단 바 (U-7): 종이가 화면을 다 채우는 폭에서만 바를 불투명한 테마 띠로, 넓은 화면은 투명 그대로
+    # (실제 화면은 scripts/shot_header.py)
+    phone = re.search(r"@media \(max-width: 34rem\)\s*{(.*?)\n}", base, re.S).group(1)
+    assert re.search(r'\[data-testid="stHeader"\] \{\s*background: var\(--nb-topbar\);\s*border-bottom: var\(--nb-topbar-line\);', phone) \
+        and re.search(r'\[data-testid="stHeader"\] \[data-testid="stToolbar"\] \{ height: 3rem; min-height: 3rem; \}', phone), \
+        "휴대폰 상단 바는 테마 띠, 높이 3rem"
+    assert '[data-testid="stHeader"] { background: transparent; }' in base.split("@media")[0], "넓은 화면 상단 바는 투명"
+    for tid, t in theme.THEMES.items():
+        css = (theme.THEME_DIR / t.css_file).read_text(encoding="utf-8")
+        bar = re.search(r"--nb-topbar:\s*([^;]+);", css).group(1).strip()
+        last = bar.rsplit(",", 1)[-1].strip()  # 여러 층이면 맨 아래 층 (그림 data URI가 아니라 var()로 둠)
+        assert re.fullmatch(r"var\(--nb-[a-z-]+\)|#[0-9a-fA-F]{6}", last), f"{tid}: 상단 바 맨 아래 층은 불투명한 색 ({last})"
+    print("휴대폰 상단 바 OK (34rem 이하에서 불투명한 테마 띠·3rem, 넓은 화면은 투명)")
     # 버튼·입력 칸 글자는 어디서든(사이드바·펼친 목록 포함) 테마 글꼴, 펼친 고르기 목록은 테마 종이·각진 모서리
     # (실제 화면 확인은 scripts/shot_controls.py)
     fonts = re.search(r"body button p,(.*?)\{\s*font-family: var\(--nb-font-body\) !important;", base, re.S)

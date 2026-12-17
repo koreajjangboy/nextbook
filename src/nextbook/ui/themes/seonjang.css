@@ -21,6 +21,9 @@
   --nb-press-to: rotate(-2deg);
   --nb-press-motion: 0.16s cubic-bezier(0.5, 0, 0.75, 0);
   --nb-press-opacity: 0.85;
+  /* 휴대폰 상단 바 (U-7): 한지 한 줄 + 판에 새긴 선 */
+  --nb-topbar: var(--nb-paper);
+  --nb-topbar-line: 1px solid var(--nb-rule);
   --nb-thread: #9a2e20;          /* 표지를 꿰맨 붉은 실 */
   --nb-font-body: "Gowun Batang", "Nanum Myeongjo", "Noto Serif KR", "Noto Serif CJK KR",
                   "Batang", "AppleMyungjo", serif;

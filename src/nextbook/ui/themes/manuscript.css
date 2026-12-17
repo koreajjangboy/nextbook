@@ -19,6 +19,9 @@
   --nb-press-to: scale(1);
   --nb-press-motion: 0.34s cubic-bezier(0.2, 0.7, 0.3, 1);
   --nb-press-opacity: 0.42;
+  /* 휴대폰 상단 바 (U-7): 양피지 한 줄 + 갈색 괘선 */
+  --nb-topbar: var(--nb-paper);
+  --nb-topbar-line: 1px solid var(--nb-rule);
   --nb-gold: #b08a3e;            /* 반짝이지 않는 황토 금박 */
   --nb-font-body: "Nanum Myeongjo", "Noto Serif KR", "Noto Serif CJK KR", "Gowun Batang",
                   "Batang", "AppleMyungjo", "Times New Roman", serif;

@@ -1,12 +1,13 @@
 """README의 재현 절차가 실제 코드·파일과 맞는지 검사한다 (Step 4-4).
 
 1. README 순서: 소개 → 준비물 → 설치 → Docker DB → 마이그레이션 → 도서관 목록 → 예시 재생 → 화면 실행
-   → 실행 기록 → 폴더 구조 → 알려진 한계 → 데이터 출처
+   → 실시간 감지기 → 실행 기록 → 폴더 구조 → 알려진 한계 → 데이터 출처
 2. README의 `uv run python -m 모듈`과 `uv run python scripts/파일.py`가 있고, 붙인 옵션(--no-llm 등)을 그 코드가 받음.
    README에 적은 파일·폴더 경로가 있음 (records/처럼 실행해야 생기는 것은 따로 표시)
 3. compose.yaml: pgvector/pgvector:pg18, 호스트 포트는 127.0.0.1에만 열고 5432·5433이 아님,
    볼륨은 PostgreSQL 18 이미지의 /var/lib/postgresql. .env.example의 DATABASE_URL과 사용자·비밀번호·DB·포트가 같음
-4. .env.example: DATA4LIBRARY_MODE=cache, API 키 칸은 비어 있음, LANGSMITH_TRACING=false
+4. .env.example: DATA4LIBRARY_MODE=cache, API 키 칸은 비어 있음, LANGSMITH_TRACING=false.
+   신착 감지 변수 3개(NEXTBOOK_*)가 있고 값이 코드 기본값과 같으며 README에 설명이 있음
 5. 예시 캐시에 책표지 URL(bookImageURL)과 인증키(authKey)가 없음
 6. README의 키 없는 절차를 임시 DB 스키마에서 그대로 실행 (README와 같은 모듈을 __main__으로):
    마이그레이션 → 도서관 목록 --cache → 예시 재생 --no-llm 두 번. 출력이 README에 적은 문구와 같음
@@ -48,9 +49,10 @@ COMPOSE = (ROOT / "compose.yaml").read_text(encoding="utf-8")
 ENV_EXAMPLE = (ROOT / ".env.example").read_text(encoding="utf-8")
 
 SECTIONS = ["준비물", "설치", "Docker DB", "마이그레이션", "도서관 목록 (--cache)", "예시 재생", "화면 실행",
-            "실행 기록 (records/)", "폴더 구조", "알려진 한계", "데이터 출처"]
+            "실시간 감지기 (정보나루 인증키 필요)", "실행 기록 (records/)", "폴더 구조", "알려진 한계", "데이터 출처"]
 # 실행해야 생기는 경로 (없어도 됨)
-GENERATED = {"records/", "records/README.md", "data/events/demo_hold.json", "logs/run_records_fake_<시각>/"}
+GENERATED = {"records/", "records/README.md", "data/events/demo_hold.json", "logs/run_records_fake_<시각>/",
+             "logs/library_sync.log"}
 
 
 def check_sections() -> None:
@@ -148,6 +150,18 @@ def check_compose_and_env() -> None:
     code = "".join(p.read_text(encoding="utf-8") for p in (ROOT / "src" / "nextbook").rglob("*.py"))
     for key in re.findall(r"^([A-Z0-9_]+)=", ENV_EXAMPLE, flags=re.M):
         assert key in code or key.startswith(("LANGSMITH_", "OPENAI_")), f"코드가 읽지 않는 변수: {key}"
+    # 코드가 읽는 신착 감지 변수는 .env.example에 있고, 예시 값이 코드 기본값과 같으며 README에 설명이 있음
+    from nextbook import config
+    env_keys = set(re.findall(r'os\.getenv\("(NEXTBOOK_(?!DB_SCHEMA)[A-Z_]+)"', code)) | set(
+        re.findall(r'_int_env\("(NEXTBOOK_[A-Z_]+)"', code))
+    assert env_keys == {"NEXTBOOK_LIVE_ARRIVALS", "NEXTBOOK_ARRIVAL_MAX_PAGES", "NEXTBOOK_DAILY_JUDGE_LIMIT"}, env_keys
+    with mock.patch.dict(os.environ, {k: "" for k in env_keys}):
+        defaults = {"NEXTBOOK_LIVE_ARRIVALS": "", "NEXTBOOK_ARRIVAL_MAX_PAGES": str(config.arrival_max_pages()),
+                    "NEXTBOOK_DAILY_JUDGE_LIMIT": str(config.daily_judge_limit())}
+        assert not config.live_arrivals_enabled()
+    for key, want in defaults.items():
+        assert _env_value(key) == want, f".env.example의 {key}={_env_value(key)!r}, 코드 기본값 {want!r}"
+        assert key in README, f"README에 {key} 설명 없음"
     print(f"compose.yaml·.env.example OK (pg18+pgvector, 127.0.0.1:{host_port}, 볼륨 /var/lib/postgresql, "
           "캐시 모드, 키 비어 있음)")
 
@@ -181,8 +195,9 @@ def check_keyless_flow() -> None:
          mock.patch.object(requests, "get", no_http), mock.patch.object(requests, "post", no_http), \
          mock.patch.object(requests.Session, "request", no_http):
         out = _run_main("nextbook.db")
-        assert "마이그레이션 완료: 001_init.sql, 002_libraries.sql" in out, out
-        assert "마이그레이션 완료: 001_init.sql, 002_libraries.sql" in README
+        MIGRATED = "마이그레이션 완료: " + ", ".join(p.name for p in sorted((ROOT / "sql").glob("*.sql")))
+        assert MIGRATED in out, out
+        assert MIGRATED in README
 
         out = _run_main("nextbook.library_store", "--cache")
         m = re.search(r"도서관 (\d+)곳 저장", out)
