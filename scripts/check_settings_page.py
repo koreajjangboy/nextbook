@@ -79,7 +79,10 @@ def lib_codes(at: AppTest) -> list[str]:
 def check_helpers() -> None:
     assert settings.parse_list(" 인공지능, 데이터 ,,인공지능, 머신 러닝 ") == ["인공지능", "데이터", "머신 러닝"]
     assert settings.parse_list("") == [] and settings.parse_list(None) == []
-    assert settings.bad_dtl_kdc(["00", "31", "3", "3a", "123"]) == ["3", "3a", "123"]
+    # 제외할 주제 보기: 대주제 10개 + 예전에 두 자리로 저장한 값 (보이고 뺄 수 있게)
+    assert settings.ex_topic_options({}) == list(settings.KDC_NAMES)
+    assert settings.ex_topic_options({"dtl_kdc": ["8", "81", "81"]}) == [*settings.KDC_NAMES, "81"]
+    assert settings.ex_topic_name("8") == "문학" and "예전" in settings.ex_topic_name("81")
     libs = settings.renumber([{"lib_code": "B", "priority": 5}, {"lib_code": "A", "priority": 1}])
     assert [(x["lib_code"], x["priority"]) for x in libs] == [("B", 1), ("A", 2)]
     # 지도 클릭: 새 클릭만 반영, 같은 위치를 다시 받으면 무시, 클릭이 없으면 None
@@ -104,7 +107,7 @@ def check_helpers() -> None:
     assert settings.map_center({"s_use_point": False, "s_here": (37.4, 126.9)}) == (37.4, 126.9)
     assert settings.map_center({"s_use_point": False, "s_here": None}) == settings.DEFAULT_CENTER
     assert settings.map_center({"s_use_point": False}) == settings.DEFAULT_CENTER == (37.5665, 126.9780)
-    print("변환 함수 OK (쉼표 목록, 세부 주제 검사, 우선순위, 지도 클릭, 기준점 이름, 현재 위치 응답, 지도 처음 위치)")
+    print("변환 함수 OK (쉼표 목록, 제외할 주제 보기, 우선순위, 지도 클릭, 기준점 이름, 현재 위치 응답, 지도 처음 위치)")
 
 
 def check_load(at: AppTest) -> dict:
@@ -112,10 +115,15 @@ def check_load(at: AppTest) -> dict:
     assert at.title[0].value == "선호 설정"
     assert lib_codes(at) == ["111009", "111314", "111525"]
     assert at.multiselect(key="s_kdc").value == ["3", "5"]
-    assert at.text_input(key="s_dtl_kdc").value == "00, 31, 32"
     assert at.text_input(key="s_keywords").value == "인공지능, 데이터"
-    assert at.multiselect(key="s_ex_add").value == ["5", "6"]
+    assert at.multiselect(key="s_ex_kdc").value == []
+    assert at.multiselect(key="s_ex_kdc").options == list(settings.KDC_NAMES.values())
     assert at.text_input(key="s_ex_kw").value == "수험서"
+    # 숫자를 직접 적는 칸은 없음: 관심 주제·제외 조건 모두 '고르기 + 키워드'
+    assert [w.key for w in at.main.text_input] == ["s_keywords", "s_ex_kw"]
+    assert [w.key for w in at.main.multiselect] == ["s_kdc", "s_ex_kdc"], "제외할 독자 대상은 뺌"
+    assert at.multiselect(key="s_kdc").options[0] == "총류", "대주제는 이름으로 고름"
+    assert any("제목·소개" in c.value for c in at.caption), "제외 키워드 아래 짧은 안내"
     assert "독서 목표" not in [h.value for h in at.header], "독서 목표는 화면에서 뺌"
     assert not [x for x in at.date_input if x.key and x.key.startswith("s_goal")]
     assert at.session_state["s_use_point"]
@@ -194,10 +202,8 @@ def check_libraries(at: AppTest) -> None:
 
 def change_values(at: AppTest) -> None:
     at.multiselect(key="s_kdc").set_value(["0", "3"])
-    at.text_input(key="s_dtl_kdc").set_value("00, 31")
     at.text_input(key="s_keywords").set_value("인공지능, 머신 러닝")
-    at.multiselect(key="s_ex_add").set_value(["5"])
-    at.text_input(key="s_ex_dtl").set_value("81")
+    at.multiselect(key="s_ex_kdc").set_value(["8"])
     at.text_input(key="s_ex_kw").set_value("")
     assert not [w for w in at.text_input if w.key in ("s_label", "s_label_w")], "기준점은 주 이용 도서관 페이지로 옮김"
     run(at)
@@ -307,8 +313,10 @@ def check_save_and_reload(at: AppTest, demo: dict) -> None:
         ],
         "home_point": {"lat": 37.5, "lon": 127.0, "label": "회사"},
         "nearby_radius_km": 5,
-        "interests": {"kdc": ["0", "3"], "dtl_kdc": ["00", "31"], "keywords": ["인공지능", "머신 러닝"]},
-        "exclude": {"add_code": ["5"], "dtl_kdc": ["81"], "keywords": []},
+        # 관심 세부 주제는 화면에서 뺐으므로 저장된 값 그대로
+        "interests": {"kdc": ["0", "3"], "dtl_kdc": demo["interests"]["dtl_kdc"], "keywords": ["인공지능", "머신 러닝"]},
+        # 제외할 독자 대상도 화면에서 뺐으므로 저장된 값 그대로
+        "exclude": {"add_code": demo["exclude"]["add_code"], "dtl_kdc": ["8"], "keywords": []},
         "goal": demo["goal"],  # 독서 목표는 화면에 없으므로 저장된 값 그대로
         "alert_level": "active",
         "approval_required": ["reservation_guide", "kakao_message"],
@@ -326,7 +334,7 @@ def check_save_and_reload(at: AppTest, demo: dict) -> None:
     assert lib_codes(fresh) == ["111525", "111009", "900002"]
     assert fresh.multiselect(key="s_kdc").value == ["0", "3"]
     assert fresh.text_input(key="s_keywords").value == "인공지능, 머신 러닝"
-    assert fresh.text_input(key="s_ex_dtl").value == "81"
+    assert fresh.multiselect(key="s_ex_kdc").value == ["8"]
     assert fresh.session_state["s_lon"] == 127.0
     assert fresh.session_state["s_radius"] == 5
     env = new_app()
@@ -358,18 +366,24 @@ def check_save_and_reload(at: AppTest, demo: dict) -> None:
 
 
 def check_errors_and_point_off() -> None:
-    at = new_app()
+    # 예전에 두 자리로 저장한 제외 세부 주제: '제외할 주제'에 보이고, 빼면 저장에서도 빠짐
     before = profile_store.load_profile(USER)
-    at.text_input(key="s_dtl_kdc").set_value("00, 3a")
+    profile_store.save_profile({**before, "exclude": {**before["exclude"], "dtl_kdc": ["8", "81"]}})
+    at = new_app()
+    ex = at.multiselect(key="s_ex_kdc")
+    assert ex.value == ["8", "81"] and ex.options[-1] == "81 (예전에 고른 세부 주제)", (ex.value, ex.options)
+    run(ex.set_value(["8"]))
     run(at.button(key="s_save").click())
-    assert any("3a" in e.value for e in at.error), [e.value for e in at.error]
-    assert profile_store.load_profile(USER) == before, "입력 오류면 저장하지 않음"
-    print("입력 오류 OK (세부 주제 형식 → 저장하지 않음)")
+    assert not at.error, [e.value for e in at.error]
+    assert profile_store.load_profile(USER)["exclude"]["dtl_kdc"] == ["8"]
+    assert "81 (예전에 고른 세부 주제)" not in at.multiselect(key="s_ex_kdc").options
+    print("예전 제외 세부 주제 OK (보기에 보이고, 빼면 저장에서도 빠짐)")
 
     # 기준점이 없는 프로필: 지도에 아무것도 없고 이름 칸은 잠김, 저장해도 home_point는 null
+    before = profile_store.load_profile(USER)
     profile_store.save_profile({**before, "home_point": None})
     at = new_app()
-    at.text_input(key="s_dtl_kdc").set_value("00")
+    at.text_input(key="s_keywords").set_value("통계")
     run(at.button(key="s_save").click())
     run(at.switch_page("libraries_page.py"))
     at.session_state["s_lib_tab"] = settings.LIB_TABS[1]
@@ -380,7 +394,8 @@ def check_errors_and_point_off() -> None:
     run(at.button(key="s_save").click())
     assert not at.error
     saved = profile_store.load_profile(USER)
-    assert saved["home_point"] is None and saved["interests"]["dtl_kdc"] == ["00"]
+    assert saved["home_point"] is None and saved["interests"]["keywords"] == ["통계"]
+    assert saved["interests"]["dtl_kdc"] == before["interests"]["dtl_kdc"], "관심 세부 주제는 저장된 값 그대로"
     # 지도를 클릭하면(set_point) 그때부터 기준점을 쓰고, 이름이 없으면 '지도에서 고른 곳'으로 저장
     settings.set_point(at.session_state, (37.51, 127.02), "")
     run(at)
