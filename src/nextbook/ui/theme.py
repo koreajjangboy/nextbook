@@ -14,7 +14,8 @@
   있어 그 기간에만 목록에 나오고, 기간 밖에서는 저장돼 있어도 기본 테마로 보인다 (자동으로 입히지 않음).
   기간 판단은 is_available() 하나, 보여 줄 테마는 resolve().
 - 커서: 테마마다 --nb-cursor 그림(깃펜·붓·만년필·사탕 지팡이), PC(마우스)에서만. 글자 입력 칸은 기본 커서.
-- 누름 효과는 base.css의 버튼 :active. 테마별 클릭 효과(잉크 번짐 등)는 나중 작업 (CONCEPT.md 3장 ③).
+- 누름 효과는 base.css의 버튼 :active(내려앉음) + 테마별 클릭 효과(::after에 --nb-press-* 그림: 필사본 잉크 번짐,
+  선장본 낙관, 여권 도장, 선물 포장 리본 반짝). '동작 줄이기'면 클릭 효과 없음 (CONCEPT.md 3장 ③).
 """
 
 import html
@@ -40,6 +41,10 @@ REQUIRED_VARS = (
     "--nb-ok", "--nb-busy",  # 도서 검색의 '대출 가능'·'대출 중' 글자색
     "--nb-fav-on", "--nb-fav-off",  # 책 카드 즐겨찾기 버튼 그림 (20px SVG, 선택됨 / 선택 안 됨)
     "--nb-lib-up", "--nb-lib-down", "--nb-lib-del",  # 주 이용 도서관 순위 버튼 그림 (20px SVG, 올리기·내리기·삭제)
+    # 버튼 클릭 효과 (U-9): 찍히는 그림(SVG, 쉼표로 여러 장), 버튼 안 자리·크기(그림 수만큼),
+    # 시작·끝 모양(transform), 움직임(길이 + 속도 곡선), 진하기
+    "--nb-press-mark", "--nb-press-place", "--nb-press-size",
+    "--nb-press-from", "--nb-press-to", "--nb-press-motion", "--nb-press-opacity",
 )
 
 

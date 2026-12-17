@@ -129,6 +129,25 @@ def check_css() -> None:
     base = theme.BASE_CSS.read_text(encoding="utf-8")
     assert re.search(r'\[data-testid\^="stBaseButton-"\]:not\(:disabled\):active\s*{[^}]*transform: translateY', base), \
         "모든 버튼 누름 효과"
+    # 테마별 클릭 효과 (U-9): 누를 때 ::after에 테마 그림, 동작 줄이기면 없음 (실제 화면은 scripts/shot_press.py)
+    after = re.search(r'\[data-testid\^="stBaseButton-"\]::after \{([^}]*)\}', base)
+    assert after and all(f"var(--nb-press-{k})" in after.group(1) for k in ("mark", "place", "size", "to")) \
+        and "pointer-events: none" in after.group(1) and "opacity: 0;" in after.group(1), "클릭 효과 그림은 테마 변수"
+    assert re.search(r':not\(:disabled\):active::after \{[^}]*animation: nb-press var\(--nb-press-motion\)', base), \
+        "누르는 동안만 클릭 효과, 꺼진 버튼은 없음"
+    reduced = re.search(r"@media \(prefers-reduced-motion: reduce\)\s*{(.*?)\n}", base, re.S).group(1)
+    assert '[data-testid^="stBaseButton-"]::after { display: none;' in reduced, "동작 줄이기면 클릭 효과 없음"
+    for tid, t in theme.THEMES.items():
+        css = (theme.THEME_DIR / t.css_file).read_text(encoding="utf-8")
+        marks = re.search(r"--nb-press-mark:\s*([^;]+);", css).group(1)
+        n = marks.count('url("data:image/svg+xml,')
+        assert n >= 1 and n == marks.count("url("), f"{tid}: 클릭 효과 그림은 SVG data URI"
+        for k in ("place", "size"):
+            v = re.search(rf"--nb-press-{k}:\s*([^;]+);", css).group(1)
+            assert v.count(",") + 1 == n, f"{tid}: --nb-press-{k}는 그림 수({n})만큼"
+        assert "drop-shadow" not in marks and "blur" not in marks and "Gradient" not in marks, \
+            f"{tid}: 클릭 효과에 빛 번짐·그라데이션 없음"
+    print("테마별 클릭 효과 OK (그림·자리·움직임은 테마 변수, 꺼진 버튼 제외, 동작 줄이기면 없음, 빛·그라데이션 없음)")
     assert re.search(r'\[data-testid="InputInstructions"\]\s*{\s*display: none', base), "Press Enter 안내 숨김"
     hover = re.search(r"@media \(hover: hover\) and \(pointer: fine\)\s*{(.*?)\n}", base, re.S)
     assert hover and "body *" in hover.group(1) and "var(--nb-cursor)" in hover.group(1) \

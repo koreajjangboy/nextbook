@@ -17,6 +17,14 @@
   --nb-rule: #b9a682;
   --nb-accent: #b52a22;          /* 리본 다홍 */
   --nb-accent-ink: #fbf1e2;
+  /* 클릭 효과 (U-9): 리본 끝 양쪽에 금박·다홍 네모별이 톡 튀어나옴 (빛 번짐 없이 납작한 종이 별) */
+  --nb-press-mark: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='40' height='40' viewBox='0 0 40 40'%3E%3Cpath d='M14 6 L16.5 14 L24 16 L16.5 18 L14 26 L11.5 18 L4 16 L11.5 14 Z' fill='%23b8913a'/%3E%3Cpath d='M30 24 L31.3 28 L35 29 L31.3 30 L30 34 L28.7 30 L25 29 L28.7 28 Z' fill='%23b52a22'/%3E%3C/svg%3E"), url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='40' height='40' viewBox='0 0 40 40'%3E%3Cpath d='M26 14 L28.5 22 L36 24 L28.5 26 L26 34 L23.5 26 L16 24 L23.5 22 Z' fill='%23b52a22'/%3E%3Cpath d='M10 5 L11.3 9 L15 10 L11.3 11 L10 15 L8.7 11 L5 10 L8.7 9 Z' fill='%23b8913a'/%3E%3C/svg%3E");
+  --nb-press-place: 0% 50%, 100% 50%;
+  --nb-press-size: auto 100%, auto 100%;
+  --nb-press-from: scale(0.6);
+  --nb-press-to: scale(1);
+  --nb-press-motion: 0.3s cubic-bezier(0.3, 1.8, 0.5, 1);
+  --nb-press-opacity: 0.95;
   --nb-font-body: "Gowun Batang", "Nanum Myeongjo", "Noto Serif KR", "Noto Serif CJK KR",
                   "Batang", "AppleMyungjo", serif;
   --nb-font-title: "Nanum Myeongjo", "Noto Serif KR", "Noto Serif CJK KR", "Batang",

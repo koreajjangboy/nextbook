@@ -463,6 +463,37 @@
   border-color: var(--nb-ink);
   box-shadow: inset 0 3px 6px rgba(0, 0, 0, 0.45) !important;
 }
+/* 테마별 클릭 효과 (U-9): 누르는 순간 버튼 위에 테마 표시가 찍히고(필사본 잉크 번짐, 선장본 낙관, 여권 도장,
+   선물 포장 리본 반짝), 손을 떼면 천천히 사라짐. 그림·자리·크기·움직임은 모두 테마 변수(--nb-press-*).
+   짧게 탭해도 보이도록 누를 때는 바로 나타나고(transition 없음) 뗄 때만 서서히 흐려짐.
+   빛·번쩍임 없이 종이에 찍힌 것처럼 곱하기(multiply)로 겹침. 동작 줄이기면 아예 없음 (아래 @media) */
+[data-testid^="stBaseButton-"] { position: relative; }
+[data-testid^="stBaseButton-"]::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  /* 그림을 여러 장(쉼표 목록) 둘 수 있도록 낱낱 속성으로 */
+  background-image: var(--nb-press-mark);
+  background-position: var(--nb-press-place);
+  background-size: var(--nb-press-size);
+  background-repeat: no-repeat;
+  mix-blend-mode: multiply;
+  opacity: 0;
+  transform: var(--nb-press-to);
+  transition: opacity 0.5s ease-out;
+}
+/* 주 버튼은 누르면 바탕이 짙은 잉크라 곱하기로는 안 보임 → 그냥 겹침 */
+[data-testid="stBaseButton-primary"]::after { mix-blend-mode: normal; }
+[data-testid^="stBaseButton-"]:not(:disabled):active::after {
+  opacity: var(--nb-press-opacity);
+  transition: none;
+  animation: nb-press var(--nb-press-motion) both;
+}
+@keyframes nb-press {
+  0%   { opacity: 0; transform: var(--nb-press-from); }
+  100% { opacity: var(--nb-press-opacity); transform: var(--nb-press-to); }
+}
 /* 테마 커서: 끝점(2, 30)이 가리키는 곳. 페이지의 모든 요소에 같은 그림 (Streamlit의 손가락 커서 대신).
    메뉴 링크 안의 글자·아이콘처럼 안쪽 요소에도 Streamlit이 손가락 커서를 따로 걸어 두어서,
    바깥 요소에만 걸면 그 위를 지날 때 손가락이 잠깐씩 보였다 → 모든 요소(*)에 !important로.
@@ -815,4 +846,6 @@ body :focus-visible:not(input):not(textarea) {
   /* 버튼은 내려앉지 않고 안쪽 그림자·색만 바뀜 */
   [data-testid^="stBaseButton-"] { transition: none; }
   [data-testid^="stBaseButton-"]:not(:disabled):active { transform: none; }
+  /* 테마별 클릭 효과도 없음 */
+  [data-testid^="stBaseButton-"]::after { display: none; animation: none; }
 }
