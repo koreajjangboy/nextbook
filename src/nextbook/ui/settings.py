@@ -1,7 +1,8 @@
 """Step 3-1: 선호 설정 페이지와 환경설정 페이지.
 
-- 선호 설정(render): 관심 주제, 제외 조건, 근처 도서관 기준점. (독서 목표는 12/16 화면에서 뺌, 저장된 goal은 그대로 둠)
-- 주 이용 도서관(render_libraries): 도서관 검색·등록·우선순위.
+- 선호 설정(render): 관심 주제, 제외 조건. (독서 목표는 12/16 화면에서 뺌, 저장된 goal은 그대로 둠)
+- 주 이용 도서관(render_libraries): 등록·우선순위, 찾기 탭 '이름으로 검색' / '근처에서 찾기'(지도와 가까운 순 목록).
+  근처 도서관 기준점·반경은 12/17 선호 설정에서 이 페이지(근처에서 찾기)로 옮김.
 - 환경설정(render_env, 알림함 아래 메뉴): '내 책 고르기'(화면 테마)와 알림(알림 강도, 승인이 필요한 행동).
 - 세 페이지는 같은 프로필을 편집하고, 각 페이지의 '저장'은 그 페이지 항목만 바꿔 저장한다 (나머지는 마지막으로 불러온·저장한 값).
 
@@ -21,15 +22,16 @@
 
 import html
 
-import folium
 import streamlit as st
-from streamlit_folium import st_folium
 from streamlit_js_eval import get_geolocation
 
 from nextbook import library_store, nearby, profile_store
 from nextbook.actions import ACTIONS
 from nextbook.names import short_library_name
-from nextbook.ui import map_style, theme
+from nextbook.ui import theme
+
+# 지도 패키지(folium·streamlit_folium, 그리고 folium을 쓰는 map_style)는 '근처에서 찾기' 탭을 열 때만 불러온다.
+# folium이 pandas까지 불러와 약 1초 걸려서, 맨 위에서 불러오면 선호 설정·환경설정 첫 방문이 그만큼 늦었음 (12/17 측정)
 
 DEFAULT_USER = "demo"
 MAX_LIBRARIES = 20  # 화면에서 등록할 수 있는 주 이용 도서관 수 (12/16 3곳 → 20곳). 저장소는 개수를 제한하지 않음
@@ -107,6 +109,7 @@ def fill_state(profile: dict) -> None:
     s["s_radius"] = int(round(profile.get("nearby_radius_km", profile_store.DEFAULT_RADIUS_KM)))
     s["s_theme"] = theme.resolve(profile.get("ui_theme"))  # 기간이 끝난 이벤트 테마면 기본 테마
     s["s_search_results"] = None
+    s["s_near_pick"] = None  # 근처에서 찾기에서 지도·목록으로 고른 도서관
     s["s_saved"] = None  # 불러오거나 페이지를 옮기면 버튼은 다시 '저장'
 
 
@@ -118,8 +121,12 @@ def build_profile(s, part: str | None = None) -> tuple[dict, list[str]]:
     profile = dict(base)  # 화면에서 다루지 않는 항목과 키 순서를 그대로 둔다
     if part in (None, PREFS):
         errors += _apply_prefs(s, profile)
-    if part in (None, LIBS):
+    if part in (None, LIBS):  # 주 이용 도서관 페이지: 도서관 목록과 근처 찾기의 기준점·반경 (12/17 선호 설정에서 옮김)
         profile["libraries"] = renumber(s["s_libs"])
+        profile["home_point"] = ({"lat": float(s["s_lat"]), "lon": float(s["s_lon"]),
+                                  "label": s["s_label"].strip() or "지도에서 고른 곳"}
+                                 if s["s_use_point"] else None)
+        profile["nearby_radius_km"] = int(s["s_radius"])
     if part in (None, ENV):
         profile["alert_level"] = s["s_alert"]
         profile["approval_required"] = [a for a in ACTIONS if s[f"s_appr_{a}"]]
@@ -137,10 +144,6 @@ def _apply_prefs(s, profile: dict) -> list[str]:
             errors.append(f"{name}는 KDC 앞 두 자리 숫자로 적어 주세요: {', '.join(bad)}")
 
     base = s["s_base"]
-    profile["home_point"] = ({"lat": float(s["s_lat"]), "lon": float(s["s_lon"]),
-                              "label": s["s_label"].strip() or "지도에서 고른 곳"}
-                             if s["s_use_point"] else None)
-    profile["nearby_radius_km"] = int(s["s_radius"])
     profile["interests"] = {**(base.get("interests") or {}), "kdc": sorted(s["s_kdc"]),
                             "dtl_kdc": dtl, "keywords": parse_list(s["s_keywords"])}
     profile["exclude"] = {**(base.get("exclude") or {}), "add_code": sorted(s["s_ex_add"]),
@@ -185,15 +188,21 @@ def _search() -> None:
 
 
 def _add() -> None:
+    """이름으로 검색 탭의 '등록'."""
     s = st.session_state
-    lib = s["s_search_results"][s["s_search_pick"]]
+    _register(s["s_search_results"][s["s_search_pick"]])
+
+
+def _register(lib: dict) -> None:
+    """도서관을 주 이용 도서관 목록 끝에 더한다 (이름 검색·근처에서 찾기 공통)."""
+    s = st.session_state
     libs = s["s_libs"]
     if any(x["lib_code"] == lib["lib_code"] for x in libs):
         s["s_lib_notice"] = ("warning", f"{short_library_name(lib['lib_name'])}은(는) 이미 등록되어 있습니다.")
     elif len(libs) >= MAX_LIBRARIES:
         s["s_lib_notice"] = ("warning", f"주 이용 도서관은 최대 {MAX_LIBRARIES}곳까지 등록할 수 있습니다.")
     else:
-        new = {"lib_code": lib["lib_code"], "lib_name": lib["lib_name"], "address": lib.get("address")}
+        new = {"lib_code": str(lib["lib_code"]), "lib_name": lib["lib_name"], "address": lib.get("address")}
         s["s_libs"] = renumber([*libs, new])  # 목록에 바로 보이므로 따로 알리지 않음
 
 
@@ -236,6 +245,19 @@ def _theme_section() -> None:
                    f"'{theme.THEMES[theme.DEFAULT_THEME].name}'으로 보입니다.")
 
 
+@st.cache_data(ttl=3600, show_spinner=False)
+def _homepages_cached(codes: tuple[str, ...]) -> dict[str, str]:
+    return library_store.library_homepages(list(codes))
+
+
+def _homepages(codes: tuple[str, ...]) -> dict[str, str]:
+    """등록된 도서관의 홈페이지 주소. 못 읽으면(DB 연결 실패 등) 링크 없이 이름만."""
+    try:
+        return _homepages_cached(codes)
+    except Exception:
+        return {}
+
+
 def _libraries_section() -> None:
     s = st.session_state
     st.caption(f"최대 {MAX_LIBRARIES}곳. 위에 있을수록 먼저 확인합니다 (우선순위).")
@@ -243,18 +265,32 @@ def _libraries_section() -> None:
     if len(libs) > MAX_LIBRARIES:
         st.warning(f"등록된 도서관이 {len(libs)}곳입니다. 화면에서는 {MAX_LIBRARIES}곳까지만 새로 등록할 수 있습니다.")
     if not libs:
-        st.info("등록된 도서관이 없습니다. 아래에서 이름으로 검색해 등록하세요.")
+        st.info("등록된 도서관이 없습니다. 아래에서 이름으로 검색하거나 근처에서 찾아 등록하세요.")
+    homepages = _homepages(tuple(lib["lib_code"] for lib in libs))
     for i, lib in enumerate(libs):
         code = lib["lib_code"]
-        # 모바일 폭에서도 한 줄에 들어가도록 버튼 칸을 넉넉히 (테마 CSS가 열을 쌓지 않게 함)
-        name_col, up_col, down_col, del_col = st.columns([4, 1, 1, 1.4], vertical_alignment="center")
-        name_col.markdown(f"**{i + 1}순위 · {short_library_name(lib['lib_name'])}** ({code})  \n{lib.get('address') or ''}")
-        up_col.button("↑", key=f"s_up_{code}", on_click=_move, args=(i, -1), disabled=i == 0,
-                      help="우선순위 올리기")
-        down_col.button("↓", key=f"s_down_{code}", on_click=_move, args=(i, 1),
-                        disabled=i == len(libs) - 1, help="우선순위 내리기")
-        del_col.button("삭제", key=f"s_del_{code}", on_click=_remove, args=(i,))
+        # 한 줄: 순위·이름(조금 크게, 누르면 홈페이지) | 오른쪽 끝에 ↑ ↓ 삭제를 좁은 간격으로 붙여서 (12/17 주소는 뺌)
+        with st.container(key=f"s_lib_row_{code}"):
+            name_col, btn_col = st.columns([3, 2], vertical_alignment="center")
+            name = html.escape(short_library_name(lib["lib_name"]))
+            url = homepages.get(code)
+            if url:
+                name = (f'<a class="nb-lib-home" href="{html.escape(url, quote=True)}" target="_blank" '
+                        f'rel="noopener" title="도서관 홈페이지 열기">{name}</a>')
+            name_col.markdown(f'<span class="nb-lib-rank">{i + 1}순위</span> <span class="nb-lib-name">{name}</span>',
+                              unsafe_allow_html=True)
+            with btn_col.container(horizontal=True, horizontal_alignment="right", gap="small"):
+                st.button("↑", key=f"s_up_{code}", on_click=_move, args=(i, -1), disabled=i == 0,
+                          help="우선순위 올리기")
+                st.button("↓", key=f"s_down_{code}", on_click=_move, args=(i, 1),
+                          disabled=i == len(libs) - 1, help="우선순위 내리기")
+                st.button("삭제", key=f"s_del_{code}", on_click=_remove, args=(i,))
 
+
+def _name_search() -> None:
+    """이름으로 검색 탭."""
+    s = st.session_state
+    libs = s["s_libs"]
     query_col, button_col = st.columns([4, 1], vertical_alignment="bottom")
     # 검색어를 넣고 엔터를 쳐도 검색 (값이 바뀌면 on_change가 불림)
     query_col.text_input("도서관 이름으로 검색", key="s_search_q", placeholder="예: 구로, 서울도서관",
@@ -289,24 +325,46 @@ def _libraries_within(lat: float, lon: float, radius_km: float) -> list[dict]:
     return nearby.libraries_within(lat, lon, radius_km)
 
 
-def _library_markers(fmap, center: tuple, radius_km: float, registered: set[str],
-                     theme_id: str = theme.DEFAULT_THEME) -> None:
-    """기준점 반경 안의 도서관을 점으로 찍는다. 주 이용 도서관은 테마 강조색으로 조금 크게 위에 그리고,
-    그 밖은 옅은 잉크색. 이름표 모양은 map_style. 도서관 목록을 못 읽으면(DB 연결 실패 등) 지도만 보여 준다."""
-    try:
-        libs = _libraries_within(center[0], center[1], radius_km)
-    except Exception:
-        return
+def _library_markers(fmap, libs: list[dict], registered: set[str],
+                     theme_id: str = theme.DEFAULT_THEME, pick: str | None = None) -> None:
+    """반경 안의 도서관을 점으로 찍는다. 주 이용 도서관은 테마 강조색으로 조금 크게, 그 밖은 옅은 잉크색,
+    지도·목록에서 고른 도서관은 가장 크게 잉크 테두리로 맨 위에. 이름표 모양은 map_style.
+    점을 눌러도 지도 클릭(기준점 옮기기)으로 번지지 않게 bubbling_mouse_events=False."""
+    import folium
+
+    from nextbook.ui import map_style
+
     c = map_style.colors(theme_id)
-    for lib in sorted(libs, key=lambda x: x["lib_code"] in registered):
-        mine = lib["lib_code"] in registered
+    for lib in sorted(libs, key=lambda x: (x["lib_code"] == pick, x["lib_code"] in registered)):
+        mine, picked = lib["lib_code"] in registered, lib["lib_code"] == pick
         name = short_library_name(lib["lib_name"] or lib["lib_code"])
         folium.CircleMarker(
-            (lib["latitude"], lib["longitude"]), radius=8 if mine else 6,
+            (lib["latitude"], lib["longitude"]), radius=10 if picked else 8 if mine else 6,
             tooltip=map_style.tooltip(name, lib["distance_km"], mine),
-            color=c["stroke"], weight=2,
+            color=c["ink"] if picked else c["stroke"], weight=3 if picked else 2,
             fill=True, fill_color=c["mine"] if mine else c["other"], fill_opacity=0.9,
+            bubbling_mouse_events=False,
         ).add_to(fmap)
+
+
+def object_click_to_library(result: dict | None, libs: list[dict], last_count,
+                            max_km: float = 0.3) -> tuple[str | None, int | None]:
+    """st_folium 결과에서 새로 누른 도서관 점을 찾는다. (도서관 코드 또는 None, 이번 클릭 횟수).
+    st_folium은 점의 중심이 아니라 누른 자리를 주므로, 그 자리에서 가장 가까운 도서관(max_km 안)을 고른다."""
+    result = result or {}
+    count = result.get("last_object_clicked_count")
+    clicked = result.get("last_object_clicked")
+    if count is None or count == last_count or not clicked or not libs:
+        return None, count if count is not None else last_count
+    lat, lng = float(clicked["lat"]), float(clicked["lng"])
+    dist, code = min((nearby.distance_km(lat, lng, x["latitude"], x["longitude"]), x["lib_code"]) for x in libs)
+    return (code if dist <= max_km else None), count
+
+
+def _sync(widget_key: str, key: str) -> None:
+    """탭 안 위젯 값을 상태 값으로 옮긴다. 탭을 닫으면 그 안 위젯 값은 Streamlit이 지우므로
+    기준점 이름·반경은 위젯이 아닌 상태 값(s_label·s_radius)에 두고 위젯은 _w 키로 따로 쓴다."""
+    st.session_state[key] = st.session_state[widget_key]
 
 
 def set_point(s, point: tuple[float, float], label: str) -> None:
@@ -336,11 +394,16 @@ def _ask_gps() -> None:
     s["s_gps_wait"] = True
 
 
+def _gps_button() -> None:
+    """'현재 위치로' 버튼: 지도 오른쪽 위에 올린 작은 정사각형 (위치 표시 아이콘, base.css).
+    지도 상자(s_map_box) 안에서 그려야 지도 위에 놓인다."""
+    st.button(":material/my_location:", key="s_gps", help="현재 위치로", on_click=_ask_gps)
+
+
 def _gps_section() -> None:
-    """'현재 위치로' 버튼. 브라우저 위치(GPS·와이파이)를 받아 기준점으로 쓴다.
-    응답은 비동기로 오므로, 기다리는 동안은 숨긴 컴포넌트를 계속 그린다."""
+    """'현재 위치로' 버튼을 누른 뒤 브라우저 위치(GPS·와이파이)를 받아 기준점으로 쓴다.
+    응답은 비동기로 오므로, 기다리는 동안은 숨긴 컴포넌트를 계속 그린다. 버튼은 _gps_button."""
     s = st.session_state
-    st.button("현재 위치로", key="s_gps", on_click=_ask_gps)
     if not s.get("s_gps_wait"):
         return
     with st.container(key="s_gps_box"):  # 화면에는 안 보이게 (base.css)
@@ -380,37 +443,85 @@ def _locate_once() -> None:
         s["s_here"] = None
 
 
-def _map_section() -> None:
+def _near_section() -> None:
+    """근처에서 찾기 탭: 지도(기준점·반경·도서관 점)와 가까운 순 목록. 점이나 목록에서 골라 등록한다.
+    기준점·반경은 알림함 '근처에서 빌리기'에도 쓰인다. 빈 곳을 누르면 기준점, 점을 누르면 그 도서관을 고름."""
+    import folium  # 이 탭을 열 때만 (맨 위 주석 참고)
+    from streamlit_folium import st_folium
+
+    from nextbook.ui import map_style
+
     s = st.session_state
-    st.header("근처 도서관")
-    st.caption("주 이용 도서관에서 빌릴 수 없을 때 이 위치에서 반경 안의 도서관을 찾습니다. 지도를 클릭하면 기준점이 바뀝니다.")
     _gps_section()
     _locate_once()
     center = map_center(s)
     tid = theme.current_theme_id()
+    c = map_style.colors(tid)
+    registered = {str(lib["lib_code"]) for lib in s["s_libs"]}
+    try:
+        libs = _libraries_within(center[0], center[1], s["s_radius"])
+    except Exception as e:  # DB 연결 실패 등: 지도만 보여 줌
+        libs = []
+        st.error(f"도서관 목록을 읽지 못했습니다: {e}")
+    pick = s.get("s_near_pick")
     fmap = folium.Map(location=center, zoom_start=13)
     map_style.apply(fmap, tid)  # 지도 안 이름표·버튼·저작권 표시를 테마 색·글꼴로
-    if s["s_use_point"]:
-        c = map_style.colors(tid)
+    if s["s_use_point"]:  # 반경 원은 눌러도 반응하지 않게 (안쪽 빈 곳 클릭이 기준점 옮기기로 가도록)
         folium.Circle(center, radius=s["s_radius"] * 1000, color=c["point"], weight=1.5, dash_array="6 4",
-                      fill=True, fill_color=c["point"], fill_opacity=0.06).add_to(fmap)
-        _library_markers(fmap, center, s["s_radius"], {str(lib["lib_code"]) for lib in s["s_libs"]}, tid)
+                      fill=True, fill_color=c["point"], fill_opacity=0.06, interactive=False).add_to(fmap)
+    _library_markers(fmap, libs, registered, tid, pick)
+    if s["s_use_point"]:
         folium.Marker(center, icon=map_style.point_icon(tid),
                       tooltip=folium.Tooltip(html.escape(s["s_label"] or "기준점"))).add_to(fmap)
     with st.container(key="s_map_box"):  # 지도 테두리 (base.css)
         result = st_folium(fmap, key="s_map", height=380, use_container_width=True,
-                           returned_objects=["last_clicked"])
+                           returned_objects=["last_clicked", "last_object_clicked", "last_object_clicked_count"])
+        _gps_button()
+    code, s["s_obj_count"] = object_click_to_library(result, libs, s.get("s_obj_count"))
+    if code:
+        s["s_near_pick"] = code
+        st.rerun()
     point = click_to_point(result, s.get("s_last_click"))
     if point:  # 이름 칸을 그리기 전에 값을 바꾸고, 지도 표시를 새 위치로 다시 그림
         set_point(s, point, "")  # 새로 고른 곳이므로 예전 이름(예: 구로디지털단지역)은 지움
         s["s_last_click"] = point
         st.rerun()
 
-    # '기준점 사용' 체크박스와 위도·경도 칸은 12/17에 뺌. 기준점은 지도 클릭·현재 위치로만 정하고,
-    # 한 번 정하면 늘 쓴다 (s_use_point·s_lat·s_lon은 위젯이 아닌 상태 값)
-    st.text_input("기준점 이름", key="s_label", placeholder="예: 집, 회사", disabled=not s["s_use_point"])
+    # 기준점은 지도 클릭·현재 위치로만 정하고 한 번 정하면 늘 쓴다 (s_use_point·s_lat·s_lon은 상태 값)
+    name_col, radius_col = st.columns([1, 1])
+    s["s_label_w"], s["s_radius_w"] = s["s_label"], s["s_radius"]
+    name_col.text_input("기준점 이름", key="s_label_w", placeholder="예: 집, 회사", disabled=not s["s_use_point"],
+                        on_change=_sync, args=("s_label_w", "s_label"))
     low, high = profile_store.NEARBY_RADIUS_KM
-    st.slider("근처 도서관 반경 (km)", min_value=low, max_value=high, step=1, key="s_radius")
+    radius_col.slider("반경 (km)", min_value=low, max_value=high, step=1, key="s_radius_w",
+                      on_change=_sync, args=("s_radius_w", "s_radius"))
+    _near_list(libs, registered, pick)
+
+
+def _near_list(libs: list[dict], registered: set[str], pick: str | None) -> None:
+    """반경 안 도서관을 가까운 순으로 (고른 도서관은 맨 위에 강조). 줄마다 '등록' 또는 '등록됨'."""
+    if not libs:
+        st.info("반경 안에 위치가 알려진 도서관이 없습니다. 반경을 늘리거나 지도에서 다른 곳을 고르세요.")
+        return
+    full = len(st.session_state["s_libs"]) >= MAX_LIBRARIES
+    ordered = sorted(libs, key=lambda x: (x["lib_code"] != pick, x["distance_km"]))
+    with st.container(height=360, key="s_near_list"):
+        for lib in ordered:
+            code = lib["lib_code"]
+            with st.container(key=f"s_near_{'pick' if code == pick else 'row'}_{code}"):
+                # 줄 높이·버튼 칸 너비·말줄임은 base.css (이름만 줄이고 거리는 남김)
+                name_col, btn_col = st.columns([4, 1.2], vertical_alignment="center")
+                name = html.escape(short_library_name(lib["lib_name"] or code))
+                name_col.markdown(f'<span class="nb-near-name"><b>{name}</b></span>'
+                                  f'<span class="nb-near-dist"> · {lib["distance_km"]}km</span>',
+                                  unsafe_allow_html=True)
+                if code in registered:  # '등록'과 같은 크기·자리의 비활성 버튼 (모양은 점선·흐린 잉크)
+                    btn_col.button("등록됨", key=f"s_near_done_{code}", disabled=True, width="stretch")
+                else:
+                    btn_col.button("등록", key=f"s_near_add_{code}", on_click=_register, args=(lib,),
+                                   disabled=full, width="stretch")
+    if full:
+        st.caption(f"이미 {MAX_LIBRARIES}곳이 등록되어 있습니다. 하나를 삭제한 뒤 등록하세요.")
 
 
 def _open_profile(title: str, page: str, marker: str) -> bool:
@@ -491,17 +602,25 @@ def render() -> None:
                    format_func=lambda c: f"{c} {ADD_CODE_NAMES[c]}")
     st.text_input("제외할 세부 주제 (KDC 앞 두 자리, 쉼표로 구분)", key="s_ex_dtl")
     st.text_input("제외 키워드 (쉼표로 구분)", key="s_ex_kw")
-
-
-    _map_section()
     _save_button(PREFS)
 
 
+LIB_TABS = ("이름으로 검색", "근처에서 찾기")
+
+
 def render_libraries() -> None:
-    """주 이용 도서관 페이지."""
-    if not _open_profile("주 이용 도서관", LIBS, "s_search_q"):
+    """주 이용 도서관 페이지: 등록된 목록, 찾기 탭(이름으로 검색 / 근처에서 찾기), 저장.
+    탭은 고른 것만 그린다(on_change="rerun"이면 .open으로 알 수 있음). 지도는 숨은 탭에서 그리면 크기가 깨짐."""
+    if not _open_profile("주 이용 도서관", LIBS, "s_lib_tab"):
         return
     _libraries_section()
+    name_tab, near_tab = st.tabs(LIB_TABS, key="s_lib_tab", on_change="rerun")
+    if name_tab.open:
+        with name_tab:
+            _name_search()
+    if near_tab.open:
+        with near_tab:
+            _near_section()
     _save_button(LIBS)
 
 

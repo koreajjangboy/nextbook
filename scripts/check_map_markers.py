@@ -20,7 +20,8 @@ for tid in theme.THEMES:
     assert all(v.startswith("#") for v in c.values()), (tid, c)
     fmap = folium.Map(location=center, zoom_start=13)
     map_style.apply(fmap, tid)
-    settings._library_markers(fmap, center, radius, registered, tid)
+    libs = settings.nearby.libraries_within(center[0], center[1], radius)
+    settings._library_markers(fmap, libs, registered, tid, pick=libs[0]["lib_code"])
     markers = [m for m in fmap._children.values() if isinstance(m, folium.CircleMarker)]
     assert markers, "반경 안 도서관이 하나도 찍히지 않음"
     assert all(m.options["fillColor"] in (c["mine"], c["other"]) for m in markers), tid

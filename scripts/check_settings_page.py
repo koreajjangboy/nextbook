@@ -124,8 +124,8 @@ def check_load(at: AppTest) -> dict:
     assert not [r for r in at.radio if r.key in ("s_alert", "s_theme")], "알림·내 책 고르기는 환경설정 페이지"
     assert "주 이용 도서관" not in [h.value for h in at.header], "주 이용 도서관은 따로 된 페이지"
     assert abs(at.session_state["s_lat"] - 37.48525) < 1e-9
-    assert at.text_input(key="s_label").value == "구로디지털단지역"
-    assert at.slider(key="s_radius").value == 3
+    assert at.session_state["s_label"] == "구로디지털단지역" and at.session_state["s_radius"] == 3
+    assert "근처 도서관" not in [h.value for h in at.header], "지도는 주 이용 도서관 페이지(근처에서 찾기)로 옮김"
     print("처음 열면 demo 프로필 불러오기 OK (도서관 3곳, 주제, 제외, 기준점, 독서 목표 없음)")
     return demo
 
@@ -199,10 +199,54 @@ def change_values(at: AppTest) -> None:
     at.multiselect(key="s_ex_add").set_value(["5"])
     at.text_input(key="s_ex_dtl").set_value("81")
     at.text_input(key="s_ex_kw").set_value("")
-    at.session_state["s_lat"], at.session_state["s_lon"] = 37.5, 127.0  # 지도 클릭과 같음 (set_point)
-    at.text_input(key="s_label").set_value("회사")
-    at.slider(key="s_radius").set_value(5)
+    assert not [w for w in at.text_input if w.key in ("s_label", "s_label_w")], "기준점은 주 이용 도서관 페이지로 옮김"
     run(at)
+
+
+def check_near_tab(at: AppTest) -> None:
+    """주 이용 도서관 > 근처에서 찾기: 기준점·반경 저장, 가까운 순 목록에서 등록, 지도 점 클릭으로 고르기."""
+    run(at.switch_page("libraries_page.py"))
+    # 순위 목록: 이름만(주소 없음), 홈페이지가 있으면 이름이 링크
+    rows = [m.value for m in at.markdown if "nb-lib-name" in m.value]
+    assert len(rows) == len(at.session_state["s_libs"]) and rows[0].startswith('<span class="nb-lib-rank">1순위</span>')
+    addresses = [x.get("address") for x in at.session_state["s_libs"] if x.get("address")]
+    assert not any(a in r for a in addresses for r in rows), "순위 목록에서 주소는 뺌"
+    with mock.patch.object(settings.library_store, "library_homepages", lambda codes: {c: "http://lib.example" for c in codes}):
+        settings._homepages_cached.clear()
+        run(at)
+        assert all('href="http://lib.example"' in m.value for m in at.markdown if "nb-lib-name" in m.value)
+    settings._homepages_cached.clear()
+    assert [t.label for t in at.tabs] == list(settings.LIB_TABS)
+    assert at.text_input(key="s_search_q"), "처음에는 이름으로 검색 탭"
+    at.session_state["s_lib_tab"] = settings.LIB_TABS[1]
+    run(at)
+    assert not [w for w in at.text_input if w.key == "s_search_q"], "고른 탭만 그림"
+    at.session_state["s_lat"], at.session_state["s_lon"] = 37.5, 127.0  # 지도 클릭과 같음 (set_point)
+    run(at)
+    at.text_input(key="s_label_w").set_value("회사")
+    at.slider(key="s_radius_w").set_value(5)
+    run(at)
+    assert at.session_state["s_label"] == "회사" and at.session_state["s_radius"] == 5
+    run(at.button(key="s_save").click())
+    assert not at.error, [e.value for e in at.error]
+    assert at.button(key="s_save").label == "완료"
+    at.slider(key="s_radius_w").set_value(6)
+    run(at)
+    assert at.button(key="s_save").label == "저장"
+    at.slider(key="s_radius_w").set_value(5)
+    run(at)
+    assert at.button(key="s_save").label == "완료"
+    saved = profile_store.load_profile(USER)
+    assert saved["home_point"] == {"lat": 37.5, "lon": 127.0, "label": "회사"} and saved["nearby_radius_km"] == 5
+    # 지도 점 클릭 → 가장 가까운 도서관, 같은 클릭 횟수면 무시, 멀면 무시
+    libs = [{"lib_code": "A", "latitude": 37.5, "longitude": 127.0}, {"lib_code": "B", "latitude": 37.51, "longitude": 127.0}]
+    click = {"last_object_clicked": {"lat": 37.5001, "lng": 127.0001}, "last_object_clicked_count": 2}
+    assert settings.object_click_to_library(click, libs, 1) == ("A", 2)
+    assert settings.object_click_to_library(click, libs, 2) == (None, 2)
+    far = {"last_object_clicked": {"lat": 37.6, "lng": 127.0}, "last_object_clicked_count": 3}
+    assert settings.object_click_to_library(far, libs, 2) == (None, 3)
+    assert settings.object_click_to_library(None, libs, 2) == (None, 2)
+    print("근처에서 찾기 OK (탭 전환, 기준점·반경 저장, 저장 → '완료', 지도 점 클릭으로 고르기)")
 
 
 def check_save_and_reload(at: AppTest, demo: dict) -> None:
@@ -210,12 +254,13 @@ def check_save_and_reload(at: AppTest, demo: dict) -> None:
     assert not at.error, [e.value for e in at.error]
     assert not at.success, "저장 성공 문구는 보이지 않음"
     assert at.button(key="s_save").label == "완료", "선호 설정도 저장하면 완료"
-    at.slider(key="s_radius").set_value(6)
+    at.text_input(key="s_ex_kw").set_value("수험서")
     run(at)
     assert at.button(key="s_save").label == "저장"
-    at.slider(key="s_radius").set_value(5)
+    at.text_input(key="s_ex_kw").set_value("")
     run(at)
     assert at.button(key="s_save").label == "완료"
+    check_near_tab(at)
     saved = profile_store.load_profile(USER)
     assert saved["alert_level"] == demo["alert_level"] and saved["nearby_radius_km"] == 5, "선호 설정 저장은 알림을 건드리지 않음"
 
@@ -230,6 +275,8 @@ def check_save_and_reload(at: AppTest, demo: dict) -> None:
     assert list(alert.proto.captions) == [settings.ALERT_HELP[a] for a in settings.ALERT_NAMES]
     assert {"**알림 강도**", "**승인이 필요한 행동**"} <= {m.value for m in at.markdown}
     assert at.checkbox(key="s_appr_reservation_guide").value and at.checkbox(key="s_appr_email_draft").value
+    assert at.checkbox(key="s_appr_kakao_message").value
+    assert [c.label for c in at.checkbox if c.key.startswith("s_appr_")] == ["예약 안내", "메일 초안", "카톡 알림"]
     at.radio(key="s_alert").set_value("active")
     at.checkbox(key="s_appr_email_draft").uncheck()
     run(at)
@@ -264,7 +311,7 @@ def check_save_and_reload(at: AppTest, demo: dict) -> None:
         "exclude": {"add_code": ["5"], "dtl_kdc": ["81"], "keywords": []},
         "goal": demo["goal"],  # 독서 목표는 화면에 없으므로 저장된 값 그대로
         "alert_level": "active",
-        "approval_required": ["reservation_guide"],
+        "approval_required": ["reservation_guide", "kakao_message"],
     }
     assert saved == expected, json.dumps(saved, ensure_ascii=False, indent=1)
     assert set(saved) == set(demo), "프로필 키 구성이 demo.json과 같아야 함 (jsonb라 순서는 보존되지 않음)"
@@ -281,7 +328,7 @@ def check_save_and_reload(at: AppTest, demo: dict) -> None:
     assert fresh.text_input(key="s_keywords").value == "인공지능, 머신 러닝"
     assert fresh.text_input(key="s_ex_dtl").value == "81"
     assert fresh.session_state["s_lon"] == 127.0
-    assert fresh.slider(key="s_radius").value == 5
+    assert fresh.session_state["s_radius"] == 5
     env = new_app()
     run(env.switch_page("preferences_page.py"))
     assert env.radio(key="s_alert").value == "active"
@@ -297,11 +344,11 @@ def check_save_and_reload(at: AppTest, demo: dict) -> None:
     print("페이지 오가기 OK (저장하지 않은 변경은 버리고 마지막 저장값으로)")
 
     # 저장하지 않은 변경은 '불러오기'를 누르면 저장된 값으로 돌아감
-    fresh.slider(key="s_radius").set_value(9)
+    fresh.text_input(key="s_ex_kw").set_value("만화")
     run(fresh)
-    assert fresh.slider(key="s_radius").value == 9
+    assert fresh.text_input(key="s_ex_kw").value == "만화"
     run(fresh.button(key="s_load").click())
-    assert fresh.slider(key="s_radius").value == 5
+    assert fresh.text_input(key="s_ex_kw").value == ""
     run(fresh.switch_page("libraries_page.py"))
     run(fresh.button(key="s_del_900002").click())
     assert len(lib_codes(fresh)) == 2
@@ -322,10 +369,14 @@ def check_errors_and_point_off() -> None:
     # 기준점이 없는 프로필: 지도에 아무것도 없고 이름 칸은 잠김, 저장해도 home_point는 null
     profile_store.save_profile({**before, "home_point": None})
     at = new_app()
-    assert not at.session_state["s_use_point"] and at.text_input(key="s_label").disabled
+    at.text_input(key="s_dtl_kdc").set_value("00")
+    run(at.button(key="s_save").click())
+    run(at.switch_page("libraries_page.py"))
+    at.session_state["s_lib_tab"] = settings.LIB_TABS[1]
+    run(at)
+    assert not at.session_state["s_use_point"] and at.text_input(key="s_label_w").disabled
     # 현재 위치 응답이 아직 없으면(검사에서는 브라우저가 없음) 서울시청, 기준점으로 정하지는 않음
     assert "s_here" not in at.session_state and settings.map_center(at.session_state) == settings.DEFAULT_CENTER
-    at.text_input(key="s_dtl_kdc").set_value("00")
     run(at.button(key="s_save").click())
     assert not at.error
     saved = profile_store.load_profile(USER)
@@ -333,7 +384,7 @@ def check_errors_and_point_off() -> None:
     # 지도를 클릭하면(set_point) 그때부터 기준점을 쓰고, 이름이 없으면 '지도에서 고른 곳'으로 저장
     settings.set_point(at.session_state, (37.51, 127.02), "")
     run(at)
-    assert not at.text_input(key="s_label").disabled
+    assert not at.text_input(key="s_label_w").disabled
     run(at.button(key="s_save").click())
     assert profile_store.load_profile(USER)["home_point"] == {"lat": 37.51, "lon": 127.02, "label": "지도에서 고른 곳"}
     print("기준점 없는 프로필 OK (home_point = null 유지, 지도에서 고르면 그때부터 저장)")
@@ -352,7 +403,12 @@ def check_gps_button() -> None:
     """'현재 위치로'를 누르면 브라우저 응답을 기다리는 안내가 뜨고 화면이 깨지지 않는다.
     (실제 위치는 브라우저에서만 오므로 응답 처리는 gps_result 검사로 확인)"""
     at = new_app()
-    at.button(key="s_gps").click().run()
+    run(at.switch_page("libraries_page.py"))
+    at.session_state["s_lib_tab"] = settings.LIB_TABS[1]
+    run(at)
+    gps = at.button(key="s_gps")  # 지도 위에 올린 작은 정사각형: 글자 대신 위치 아이콘, 설명은 마우스를 올리면
+    assert gps.label == ":material/my_location:" and gps.help == "현재 위치로", (gps.label, gps.help)
+    gps.click().run()
     assert not at.exception, at.exception
     assert at.session_state["s_gps_wait"] and at.session_state["s_gps_n"] == 1
     assert any("현재 위치를 확인" in c.value for c in at.caption)
