@@ -336,6 +336,31 @@
   - [ ] 승인 거절
   - [ ] 설정 변경 후 재판단
   - [ ] LangSmith에서 실행별 토큰 사용량 집계
+  - WorkPlace 작업 결과 (12/17): 실행 기록을 만드는 도구 (실제 기록은 아직 없음)
+    - 만든 것
+      - `judge.py`: 판단 기록 `detail.tokens` = 모델 답변(AIMessage) `usage_metadata`의 합 `{input, output, total}`, 값이 없거나 집계가 실패하면 `null`. 판단 결과와 나머지 기록에는 영향 없음
+      - `scripts/make_run_records.py`: 5종을 기록마다 새 임시 스키마(`compare_*`)에서 실행하고 `records/`에 JSON·MD로 하나씩 저장, `records/README.md`(기록 목록·토큰 합계 표) 자동 생성. 이벤트는 `demo_basic.json`, 프로필은 `demo.json`
+        - 01 개입: 찜한 책 대출 가능(`wishlist_available:111009:9788936434120`) → act
+        - 02 보류: `data/events/demo_hold.json`의 이벤트 → hold (파일이 없으면 실행하지 않고 '불일치')
+        - 03 침묵: 이미 읽은 책의 신착(ISBN 9791169095501) → 사전 필터 already_read, 모델 호출 없음
+        - 04 승인 거절: 01과 같은 이벤트 → 승인 요청(pending) → '이 행동만' 거절 → 같은 이벤트 재판단 뒤 같은 행동의 대기 요청 0건 + 코드로 같은 행동을 직접 제안해 skipped 확인
+        - 05 설정 변경: `compare_personalization.py`의 (다) 제외 키워드 추가를 재사용, 신착(ISBN 9791193482155)이 기준 설정에서 알림 → 바꾼 설정에서 사전 필터 excluded
+        - 기록 항목: 입력 이벤트, 설정 요약, 판단, 이유, 확인한 사실, 호출한 도구, 최종 행동(알림·제안·승인 요청 상태), 모델, 토큰, LangSmith 실행 id, 실행·판단 시각. 위치 좌표와 책표지 URL은 뺌
+        - 의도와 다른 판단은 고치지 않고 '불일치'로 표시, 종료 코드 1. `--only 02 04`로 일부만 다시 실행 가능(README는 폴더의 기록 전체로 다시 만듦)
+        - `--fake`는 `logs/run_records_fake_<시각>/`에만 저장, `--out records/`는 거부
+      - 검사 `scripts/check_run_records.py`
+    - 확인한 것: `check_run_records.py` 통과 (가짜 모델·가짜 정보나루, requests 차단, LangSmith 추적 끔, 외부 호출 0번)
+      - 토큰: usage 합산, 없으면 null, 집계 실패도 null, 세 경우 판단·나머지 기록이 같음
+      - `--fake` 5종 생성(보류는 검사용 임시 시나리오), 필수 항목, 기록별 토큰 합계 = 단계 합, README 전체 합계 = 기록 합계의 합(가짜 판단 5번)
+      - 좌표·책표지 URL 없음, 불일치 표시와 종료 코드 1, 보류 시나리오 없음 → 불일치, `--fake`가 records/에 쓰지 않음, 임시 스키마 삭제, public demo 데이터·records/·demo.json 그대로
+      - 기존 `check_judge.py`, `check_compare.py`, `check_actions.py` 통과
+    - 확인하지 못한 것
+      - 실제 모델로 실행(`uv run python scripts/make_run_records.py`)한 기록과 실제 `usage_metadata` 값. LangSmith 화면의 토큰 수와 같은지도 확인하지 않음. 서브에이전트(task 도구) 안의 호출 토큰은 합계에 들어가지 않음
+      - 04는 실제 모델이 1차 판단에서 외부 행동을 제안하지 않으면 '불일치'가 됨 (모델에 달림)
+    - 남은 점: **보류 시나리오(`demo_hold.json`)를 만들지 않음.** 예시 캐시만으로는 지어낸 사실 없이 보류가 자연스러운 이벤트를 만들 수 없음
+      - 관련은 있지만(책소개에 인공지능, 목표 'AI와 데이터') 지금 못 빌리는 책은 ISBN 9788962627015 하나뿐: 상세 있음, 구로도서관 소장·대출 중, 서울도서관·신대방누리도서관 미소장. 그런데 이 책은 신착 목록에 없고 인기 순위 응답도 캐시에 없어서, 신착이나 인기 순위 이벤트로 쓰면 그 사실을 지어내야 함 (`demo_basic.json`에서는 '다 읽음' 이벤트로 씀)
+      - 실제 신착(신대방누리도서관 `newArrivalBook`)에서 관심 주제에 맞는 책(예: 9791175230279, 9791193378755)은 상세(`srchDtlList`)와 소장·대출 여부(`bookExist`) 응답이 캐시에 없음
+      - 필요한 데이터 (둘 중 하나): (1) 신착 중 관심 주제에 맞는 책의 `srchDtlList`와 세 주 이용 도서관의 `bookExist`를 실제로 받아 예시 캐시에 추가하고, 세 곳 모두 대출 중·미소장인 책을 고름 (2) ISBN 9788962627015를 가상 인기 순위 이벤트(`demo_basic.json`처럼 '가상 순위'로 표시)로 쓰는 것을 허용
 - [ ] **Step 4-3** EC2 배포 (앱과 DB를 한 대에 운영)
   - EC2 생성, Elastic IP, 보안 그룹 (22는 본인 IP만, 8501은 필요한 범위만, 5432는 외부에 열지 않음)
   - PostgreSQL 18(PGDG 저장소)과 `postgresql-18-pgvector` 설치, `uv run python -m nextbook.db`로 마이그레이션 (`sql/` 파일 전부)

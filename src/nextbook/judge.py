@@ -8,7 +8,7 @@
    - 급하지 않은 추천은 '적극'일 때만 바로 알리고, '조용'·'보통'이면 이번 주 묶음으로 모음
 3. 알리는 결정(개입·묶음)이면 추천 카드를 만든다 (cards.py, Step 2-4).
    에이전트가 외부 행동을 제안하면 실행하지 않고 승인 요청으로 남긴다 (actions.py, Step 2-5).
-4. 결정, 근거, 확인한 사실, 호출한 도구, 카드, LangSmith 실행 id를 판단 기록(decisions)에 남긴다.
+4. 결정, 근거, 확인한 사실, 호출한 도구, 카드, 토큰 사용량, LangSmith 실행 id를 판단 기록(decisions)에 남긴다.
 """
 
 import json
@@ -142,6 +142,32 @@ def _tools_called(messages) -> list[str]:
     return names
 
 
+def token_usage(messages) -> dict | None:
+    """에이전트가 이번 판단에서 쓴 토큰: 모델 답변(AIMessage)의 usage_metadata를 모두 더한다.
+    usage_metadata가 있는 답변이 하나도 없으면 None. 서브에이전트(task 도구) 안의 호출은 여기 들어오지 않는다."""
+    total = {"input": 0, "output": 0, "total": 0}
+    found = False
+    for m in messages:
+        if getattr(m, "type", None) != "ai":
+            continue
+        usage = getattr(m, "usage_metadata", None)
+        if not usage:
+            continue
+        found = True
+        total["input"] += int(usage.get("input_tokens") or 0)
+        total["output"] += int(usage.get("output_tokens") or 0)
+        total["total"] += int(usage.get("total_tokens") or 0)
+    return total if found else None
+
+
+def _safe_token_usage(messages) -> dict | None:
+    """토큰 집계가 실패해도 판단과 기록에는 영향을 주지 않는다."""
+    try:
+        return token_usage(messages)
+    except Exception:
+        return None
+
+
 def judge(event: Event, agent) -> Outcome:
     """이벤트 하나를 판단하고 기록한다."""
     run_id = str(uuid.uuid4())
@@ -176,6 +202,7 @@ def judge(event: Event, agent) -> Outcome:
             "proposed_action": judgment.proposed_action,
             "tools_called": _tools_called(result["messages"]),
             "model": LLM_MODEL,
+            "tokens": _safe_token_usage(result["messages"]),  # {input, output, total} 또는 None
             "langsmith_run_id": run_id,
             **({"card": card} if card else {}),
             **({"card_error": card_error} if card_error else {}),
