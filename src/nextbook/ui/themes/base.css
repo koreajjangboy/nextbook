@@ -276,6 +276,20 @@
   font-weight: 700;
   color: var(--nb-ink);
 }
+/* 신착 정보를 주지 않는 도서관: 이름 뒤 작은 표시 (U-2). 테마 잉크·괘선 색으로 옅게, 마우스를 올리면 이유(title) */
+[data-testid="stMainBlockContainer"] .nb-lib-noarrival {
+  display: inline-block;
+  margin-left: 0.4rem;
+  padding: 0 0.35rem;
+  border: 1px dashed var(--nb-ink-soft);
+  font-family: var(--nb-font-body);
+  font-size: 0.72rem;
+  font-weight: 400;
+  line-height: 1.5;
+  color: var(--nb-ink-soft);
+  vertical-align: middle;
+  white-space: nowrap;
+}
 [data-testid="stMainBlockContainer"] a.nb-lib-home {
   color: var(--nb-ink);
   text-decoration: underline dotted var(--nb-ink-soft);
@@ -316,9 +330,11 @@
 [class*="st-key-s_lib_row_"] [data-testid^="stBaseButton-"]:not(:disabled):hover { transform: scale(1.15); }
 [class*="st-key-s_lib_row_"] [data-testid^="stBaseButton-"]:disabled { opacity: 0.25; }
 
-/* 근처에서 찾기 목록: 줄마다 아래 괘선, 지도·목록에서 고른 도서관은 맨 위에 강조색 선과 짙은 종이 */
+/* 근처에서 찾기 목록과 이름으로 검색 목록 (같은 모양, 키 s_near_* / s_name_*, settings.lib_rows):
+   줄마다 아래 괘선, 지도·목록에서 고른 도서관은 맨 위에 강조색 선과 짙은 종이 */
 /* 모든 줄은 같은 높이(2.6rem, 괘선 포함)로 고정하고 내용은 세로 가운데. 넘치는 것은 잘라 괘선을 넘지 않게 */
 [class*="st-key-s_near_row_"],
+[class*="st-key-s_name_row_"],
 [class*="st-key-s_near_pick_"] {
   box-sizing: border-box;
   height: 2.6rem;
@@ -331,19 +347,26 @@
 }
 /* 줄 사이 틈 없이 괘선만 (목록 상자 자신도 stVerticalBlock이라 함께 지정) */
 .st-key-s_near_list,
-.st-key-s_near_list [data-testid="stVerticalBlock"] { gap: 0 !important; }
+.st-key-s_near_list [data-testid="stVerticalBlock"],
+.st-key-s_name_list,
+.st-key-s_name_list [data-testid="stVerticalBlock"] { gap: 0 !important; }
 /* 줄 안 두 칸: 이름 칸은 남는 너비 전부, 버튼 칸은 고정 너비라 모든 줄의 버튼 오른쪽 끝이 일렬 (모바일에서도 한 줄) */
 [class*="st-key-s_near_row_"] [data-testid="stHorizontalBlock"],
+[class*="st-key-s_name_row_"] [data-testid="stHorizontalBlock"],
 [class*="st-key-s_near_pick_"] [data-testid="stHorizontalBlock"] { flex-wrap: nowrap; align-items: center; gap: 0.5rem; }
 [class*="st-key-s_near_row_"] [data-testid="stColumn"],
+[class*="st-key-s_name_row_"] [data-testid="stColumn"],
 [class*="st-key-s_near_pick_"] [data-testid="stColumn"] { flex: 1 1 0 !important; min-width: 0 !important; width: auto !important; }
 [class*="st-key-s_near_row_"] [data-testid="stColumn"]:last-child,
+[class*="st-key-s_name_row_"] [data-testid="stColumn"]:last-child,
 [class*="st-key-s_near_pick_"] [data-testid="stColumn"]:last-child { flex: 0 0 4.6rem !important; }
 /* 이름: Streamlit은 문단 아래 여백(1rem)을 상자의 음수 아래 여백(-1rem)으로 상쇄한다.
    문단 여백만 0으로 두면 상자가 1rem만큼 쪼그라들어 글자가 괘선 아래로 삐져나왔으므로 둘 다 0으로 */
 [class*="st-key-s_near_row_"] [data-testid="stMarkdownContainer"],
+[class*="st-key-s_name_row_"] [data-testid="stMarkdownContainer"],
 [class*="st-key-s_near_pick_"] [data-testid="stMarkdownContainer"] { margin: 0 !important; }
 [class*="st-key-s_near_row_"] [data-testid="stMarkdownContainer"] p,
+[class*="st-key-s_name_row_"] [data-testid="stMarkdownContainer"] p,
 [class*="st-key-s_near_pick_"] [data-testid="stMarkdownContainer"] p {
   display: flex;
   align-items: baseline;
@@ -356,6 +379,7 @@
 .nb-near-dist { flex: none; white-space: pre; color: var(--nb-ink-soft); }
 /* '등록'·'등록됨' 버튼: 같은 크기(버튼 칸 너비 × 1.8rem), 글자는 한 줄 */
 [class*="st-key-s_near_row_"] [data-testid^="stBaseButton-"],
+[class*="st-key-s_name_row_"] [data-testid^="stBaseButton-"],
 [class*="st-key-s_near_pick_"] [data-testid^="stBaseButton-"] {
   box-sizing: border-box;
   width: 100%;
@@ -365,15 +389,18 @@
   line-height: 1;
 }
 [class*="st-key-s_near_row_"] [data-testid^="stBaseButton-"] *,
+[class*="st-key-s_name_row_"] [data-testid^="stBaseButton-"] *,
 [class*="st-key-s_near_pick_"] [data-testid^="stBaseButton-"] * { white-space: nowrap !important; font-size: 0.85rem; line-height: 1; }
 /* '등록됨': 이미 등록된 도서관. 점선 테두리·흐린 잉크 글자로 '등록'과 구분 (크기·자리는 같게) */
-[class*="st-key-s_near_done_"] [data-testid^="stBaseButton-"]:disabled {
+[class*="st-key-s_near_done_"] [data-testid^="stBaseButton-"]:disabled,
+[class*="st-key-s_name_done_"] [data-testid^="stBaseButton-"]:disabled {
   border: 1px dashed var(--nb-ink-soft) !important;
   background: transparent !important;
   box-shadow: none !important;
   opacity: 1;
 }
-[class*="st-key-s_near_done_"] [data-testid^="stBaseButton-"]:disabled p { color: var(--nb-ink-soft) !important; opacity: 0.85; }
+[class*="st-key-s_near_done_"] [data-testid^="stBaseButton-"]:disabled p,
+[class*="st-key-s_name_done_"] [data-testid^="stBaseButton-"]:disabled p { color: var(--nb-ink-soft) !important; opacity: 0.85; }
 [class*="st-key-s_near_pick_"] { border-left: 3px solid var(--nb-accent); background: var(--nb-paper-deep); }
 
 /* 근처에서 찾기 지도 테두리: 잉크색 선 + 한 칸 띄운 괘선 (액자처럼 두 겹) */

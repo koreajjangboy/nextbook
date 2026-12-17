@@ -5,6 +5,8 @@
 - 목록이 비어 있거나 마지막 갱신이 SYNC_DAYS보다 오래되면 처음 쓸 때 자동으로 갱신한다.
 - 직접 갱신: uv run python -m nextbook.library_store  (전국 목록 100건씩, 약 17번 호출)
 - 지역 코드는 주소의 시·도 이름으로 정한다. 정보나루의 지역별 조회는 빈 응답이 잦아 쓰지 않는다.
+- 도서관이 신착 정보를 주는지(U-2)는 주 이용 도서관을 등록할 때 한 번 확인해 library_arrival_support 표에 남긴다
+  (check_arrival_support). 목록 갱신과 상관없이 남고, 확인 못 한 경우는 남기지 않는다.
 """
 
 import json
@@ -213,6 +215,36 @@ def find_libraries_by_name(name: str, limit: int = 20) -> list[dict]:
         ).fetchall()
     return [{"lib_code": r["lib_code"], "lib_name": r["lib_name"], "address": r["address"],
              "region": library_api.REGION_CODES.get(r["region"])} for r in rows]
+
+
+def arrival_support(codes: list[str]) -> dict[str, bool]:
+    """저장해 둔 신착 제공 여부 (도서관 코드 → True/False). 확인 못 한 도서관은 빠진다. 호출하지 않는다."""
+    if not codes:
+        return {}
+    with db.connect() as conn:
+        rows = conn.execute("SELECT lib_code, provides FROM library_arrival_support WHERE lib_code = ANY(%s)",
+                            (list(codes),)).fetchall()
+    return {r["lib_code"]: r["provides"] for r in rows}
+
+
+def check_arrival_support(lib_code: str) -> bool | None:
+    """이 도서관이 신착 정보를 주는지. 저장된 결과가 있으면 그것을, 없으면 한 번 확인해 저장한다.
+    확인 못 하면(캐시 모드·키 없음·조회 실패) None을 돌려주고 저장하지 않는다 (다음에 다시 확인)."""
+    code = str(lib_code)
+    known = arrival_support([code])
+    if code in known:
+        return known[code]
+    provides, basis = library_api.arrival_support(code)
+    if provides is None:
+        print(f"[신착 제공 확인] {code}: 확인 못 함 ({basis})", file=sys.stderr)
+        return None
+    with db.connect() as conn:
+        conn.execute(
+            """INSERT INTO library_arrival_support (lib_code, provides, basis) VALUES (%s, %s, %s)
+               ON CONFLICT (lib_code) DO UPDATE SET provides = EXCLUDED.provides, basis = EXCLUDED.basis,
+                                                    checked_at = now()""",
+            (code, provides, basis))
+    return provides
 
 
 if __name__ == "__main__":  # uv run python -m nextbook.library_store [--cache]

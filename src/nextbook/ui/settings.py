@@ -5,6 +5,10 @@
   저장된 exclude.add_code는 그대로 두고, interests.dtl_kdc는 화면에서 뺀 대주제에 속한 것만 함께 지움)
 - 주 이용 도서관(render_libraries): 등록·우선순위, 찾기 탭 '이름으로 검색' / '근처에서 찾기'(지도와 가까운 순 목록).
   근처 도서관 기준점·반경은 12/17 선호 설정에서 이 페이지(근처에서 찾기)로 옮김.
+  등록할 때 그 도서관이 신착 정보를 주는지 한 번 확인해 DB에 남기고(library_store.check_arrival_support, U-2),
+  주지 않으면(libCodeErr·libTypeErr) 등록은 하되 순위 목록 아래 안내와 이름 뒤 '신착 없음' 표시. 확인 못 하면 안내 없음.
+  확인 결과가 없는 등록 도서관(기능 전에 등록했거나 그때 확인 못 한 곳)은 순위 목록을 그릴 때 세션마다 한 번 확인한다.
+  이름으로 검색 결과도 근처에서 찾기와 같은 목록(줄마다 이름 · 지역, '등록'/'등록됨' 버튼, lib_rows)으로 보인다 (12/17).
 - 환경설정(render_env, 알림함 아래 메뉴): '내 책 고르기'(화면 테마)와 알림(알림 강도, 승인이 필요한 행동).
 - 세 페이지는 같은 프로필을 편집하고, 각 페이지의 '저장'은 그 페이지 항목만 바꿔 저장한다 (나머지는 마지막으로 불러온·저장한 값).
 
@@ -23,6 +27,7 @@
 """
 
 import html
+import sys
 
 import streamlit as st
 from streamlit_js_eval import get_geolocation
@@ -185,27 +190,56 @@ def _search() -> None:
     except Exception as e:
         s["s_search_results"] = None
         s["s_lib_notice"] = ("error", f"도서관 검색 실패: {e}")
-        return
-    s["s_search_pick"] = None  # 화면에서 등록되지 않은 첫 도서관으로 맞춤
 
 
-def _add() -> None:
-    """이름으로 검색 탭의 '등록'."""
-    s = st.session_state
-    _register(s["s_search_results"][s["s_search_pick"]])
+NO_ARRIVALS = "이 도서관은 정보나루에 신착 정보가 없어 신착 알림이 오지 않습니다."
+
+
+def check_arrivals(lib_code: str) -> bool | None:
+    """도서관이 신착 정보를 주는지 (저장된 결과 → 없으면 newArrivalBook 1번 → 저장).
+    확인 못 하면(캐시 모드·키 없음·조회 실패·DB 오류) None. 등록은 결과와 상관없이 한다.
+    이 세션에서 확인을 시도한 도서관은 s_arrival_tried에 남겨, 순위 목록을 그릴 때 다시 시도하지 않는다."""
+    st.session_state.setdefault("s_arrival_tried", set()).add(str(lib_code))
+    try:
+        return library_store.check_arrival_support(lib_code)
+    except Exception as e:  # 조용히 넘기되 원인은 남김 (12/17: public에 마이그레이션 004가 없어 확인이 안 됐음)
+        print(f"[신착 제공 확인] {lib_code}: 확인 실패 ({e})", file=sys.stderr)
+        return None
+
+
+def _arrival_marks(codes: tuple[str, ...]) -> dict[str, bool]:
+    """순위 목록의 '신착 없음' 표시에 쓰는 확인 결과. 못 읽으면 표시 없이.
+    저장된 결과가 없는 등록 도서관(이 기능 전에 등록했거나 그때 확인하지 못한 곳)은 세션마다 한 번만 확인한다.
+    확인되면 저장되므로 그다음부터는 호출 0번."""
+    try:
+        marks = library_store.arrival_support(list(codes))
+    except Exception as e:
+        print(f"[신착 제공 확인] 저장된 결과를 읽지 못함 ({e})", file=sys.stderr)
+        return {}
+    tried = st.session_state.get("s_arrival_tried", set())
+    for code in codes:
+        if code not in marks and code not in tried:
+            result = check_arrivals(code)
+            if result is not None:
+                marks[code] = result
+    return marks
 
 
 def _register(lib: dict) -> None:
-    """도서관을 주 이용 도서관 목록 끝에 더한다 (이름 검색·근처에서 찾기 공통)."""
+    """도서관을 주 이용 도서관 목록 끝에 더한다 (이름 검색·근처에서 찾기 공통).
+    알림은 순위 목록 바로 아래(s_reg_notice)에 보여 두 탭 어디서 등록해도 보인다."""
     s = st.session_state
     libs = s["s_libs"]
+    name = short_library_name(lib["lib_name"])
     if any(x["lib_code"] == lib["lib_code"] for x in libs):
-        s["s_lib_notice"] = ("warning", f"{short_library_name(lib['lib_name'])}은(는) 이미 등록되어 있습니다.")
+        s["s_reg_notice"] = ("warning", f"{name}은(는) 이미 등록되어 있습니다.")
     elif len(libs) >= MAX_LIBRARIES:
-        s["s_lib_notice"] = ("warning", f"주 이용 도서관은 최대 {MAX_LIBRARIES}곳까지 등록할 수 있습니다.")
+        s["s_reg_notice"] = ("warning", f"주 이용 도서관은 최대 {MAX_LIBRARIES}곳까지 등록할 수 있습니다.")
     else:
         new = {"lib_code": str(lib["lib_code"]), "lib_name": lib["lib_name"], "address": lib.get("address")}
         s["s_libs"] = renumber([*libs, new])  # 목록에 바로 보이므로 따로 알리지 않음
+        if check_arrivals(new["lib_code"]) is False:  # 신착을 주지 않는 도서관만 안내 (확인 못 함은 조용히)
+            s["s_reg_notice"] = ("info", f"{name}: {NO_ARRIVALS}")
 
 
 def _move(index: int, step: int) -> None:
@@ -269,6 +303,7 @@ def _libraries_section() -> None:
     if not libs:
         st.info("등록된 도서관이 없습니다. 아래에서 이름으로 검색하거나 근처에서 찾아 등록하세요.")
     homepages = _homepages(tuple(lib["lib_code"] for lib in libs))
+    marks = _arrival_marks(tuple(lib["lib_code"] for lib in libs))
     for i, lib in enumerate(libs):
         code = lib["lib_code"]
         # 한 줄: 순위·이름(조금 크게, 누르면 홈페이지) | 오른쪽 끝에 올리기·내리기·삭제를 테마 그림으로 같은 크기·좁은 간격으로,
@@ -280,8 +315,11 @@ def _libraries_section() -> None:
             if url:
                 name = (f'<a class="nb-lib-home" href="{html.escape(url, quote=True)}" target="_blank" '
                         f'rel="noopener" title="도서관 홈페이지 열기">{name}</a>')
-            name_col.markdown(f'<span class="nb-lib-rank">{i + 1}순위</span> <span class="nb-lib-name">{name}</span>',
-                              unsafe_allow_html=True)
+            # 신착을 주지 않는 도서관은 이름 뒤에 작은 '신착 없음' (마우스를 올리면 이유). 확인 못 한 도서관은 표시 없음
+            badge = (f' <span class="nb-lib-noarrival" title="{html.escape(NO_ARRIVALS, quote=True)}">신착 없음</span>'
+                     if marks.get(code) is False else "")
+            name_col.markdown(f'<span class="nb-lib-rank">{i + 1}순위</span> <span class="nb-lib-name">{name}</span>'
+                              f'{badge}', unsafe_allow_html=True)
             with btn_col.container(key=f"s_lib_btns_{code}", horizontal=True, horizontal_alignment="right",
                                    gap="small"):
                 st.button("↑", key=f"s_up_{code}", on_click=_move, args=(i, -1), disabled=i == 0,
@@ -289,6 +327,7 @@ def _libraries_section() -> None:
                 st.button("↓", key=f"s_down_{code}", on_click=_move, args=(i, 1),
                           disabled=i == len(libs) - 1, help="우선순위 내리기")
                 st.button("×", key=f"s_del_{code}", on_click=_remove, args=(i,), help="목록에서 삭제")
+    _show("s_reg_notice")
 
 
 def _name_search() -> None:
@@ -307,19 +346,39 @@ def _name_search() -> None:
     if not results:
         st.info("검색 결과가 없습니다.")
         return
-    # 이미 등록된 도서관은 고를 수 없게 목록에서 뺀다 (등록·삭제할 때마다 다시 계산)
-    registered = {x["lib_code"] for x in libs}
-    options = [i for i, r in enumerate(results) if r["lib_code"] not in registered]
-    if not options:
-        st.info(f"검색된 도서관 {len(results)}곳은 모두 이미 등록되어 있습니다.")
-        return
-    if s.get("s_search_pick") not in options:  # 고른 도서관이 방금 등록됐거나 새로 검색한 경우
-        s["s_search_pick"] = options[0]
-    st.selectbox(f"검색 결과 {len(options)}곳", options=options, key="s_search_pick",
-                 format_func=lambda i: (f"{short_library_name(results[i]['lib_name'])} —{results[i].get('address') or '주소 없음'}"
-                                        f" ({results[i].get('region') or '지역 미상'})"))
-    full = len(libs) >= MAX_LIBRARIES
-    st.button("등록", key="s_add", on_click=_add, disabled=full)
+    # 근처에서 찾기와 같은 목록 모양: 줄마다 이름 · 지역, 오른쪽 '등록' 또는 '등록됨' (12/17, 예전엔 고르기 칸 + 등록 버튼)
+    st.caption(f"검색 결과 {len(results)}곳")
+    registered = {str(x["lib_code"]) for x in libs}
+    lib_rows(results, registered, "s_name", place_text, height=360 if len(results) > 8 else "content")
+
+
+def place_text(lib: dict) -> str:
+    """이름 검색 목록에서 이름 옆에 붙일 곳: '서울 구로구'처럼 지역과 주소 둘째 단어(시·군·구). 모르면 '주소 없음'."""
+    words = (lib.get("address") or "").split()
+    district = words[1] if len(words) > 1 else ""
+    return " ".join(x for x in (lib.get("region"), district) if x) or "주소 없음"
+
+
+def lib_rows(libs: list[dict], registered: set[str], prefix: str, detail, pick: str | None = None,
+             height: int | str = 360) -> None:
+    """도서관 목록 (이름 검색·근처에서 찾기 공통). 줄마다 굵은 이름 · 덧붙임(detail(lib)), 오른쪽에 '등록' 또는 '등록됨'.
+    키: 목록 {prefix}_list, 줄 {prefix}_row_/{prefix}_pick_(고른 도서관), 버튼 {prefix}_add_/{prefix}_done_ (모양은 base.css)."""
+    full = len(st.session_state["s_libs"]) >= MAX_LIBRARIES
+    with st.container(height=height, key=f"{prefix}_list"):
+        for lib in libs:
+            code = str(lib["lib_code"])
+            with st.container(key=f"{prefix}_{'pick' if code == pick else 'row'}_{code}"):
+                # 줄 높이·버튼 칸 너비·말줄임은 base.css (이름만 줄이고 덧붙임은 남김)
+                name_col, btn_col = st.columns([4, 1.2], vertical_alignment="center")
+                name = html.escape(short_library_name(lib["lib_name"] or code))
+                name_col.markdown(f'<span class="nb-near-name"><b>{name}</b></span>'
+                                  f'<span class="nb-near-dist"> · {html.escape(str(detail(lib)))}</span>',
+                                  unsafe_allow_html=True)
+                if code in registered:  # '등록'과 같은 크기·자리의 비활성 버튼 (모양은 점선·흐린 잉크)
+                    btn_col.button("등록됨", key=f"{prefix}_done_{code}", disabled=True, width="stretch")
+                else:
+                    btn_col.button("등록", key=f"{prefix}_add_{code}", on_click=_register, args=(lib,),
+                                   disabled=full, width="stretch")
     if full:
         st.caption(f"이미 {MAX_LIBRARIES}곳이 등록되어 있습니다. 하나를 삭제한 뒤 등록하세요.")
 
@@ -507,25 +566,8 @@ def _near_list(libs: list[dict], registered: set[str], pick: str | None) -> None
     if not libs:
         st.info("반경 안에 위치가 알려진 도서관이 없습니다. 반경을 늘리거나 지도에서 다른 곳을 고르세요.")
         return
-    full = len(st.session_state["s_libs"]) >= MAX_LIBRARIES
     ordered = sorted(libs, key=lambda x: (x["lib_code"] != pick, x["distance_km"]))
-    with st.container(height=360, key="s_near_list"):
-        for lib in ordered:
-            code = lib["lib_code"]
-            with st.container(key=f"s_near_{'pick' if code == pick else 'row'}_{code}"):
-                # 줄 높이·버튼 칸 너비·말줄임은 base.css (이름만 줄이고 거리는 남김)
-                name_col, btn_col = st.columns([4, 1.2], vertical_alignment="center")
-                name = html.escape(short_library_name(lib["lib_name"] or code))
-                name_col.markdown(f'<span class="nb-near-name"><b>{name}</b></span>'
-                                  f'<span class="nb-near-dist"> · {lib["distance_km"]}km</span>',
-                                  unsafe_allow_html=True)
-                if code in registered:  # '등록'과 같은 크기·자리의 비활성 버튼 (모양은 점선·흐린 잉크)
-                    btn_col.button("등록됨", key=f"s_near_done_{code}", disabled=True, width="stretch")
-                else:
-                    btn_col.button("등록", key=f"s_near_add_{code}", on_click=_register, args=(lib,),
-                                   disabled=full, width="stretch")
-    if full:
-        st.caption(f"이미 {MAX_LIBRARIES}곳이 등록되어 있습니다. 하나를 삭제한 뒤 등록하세요.")
+    lib_rows(ordered, registered, "s_near", lambda lib: f"{lib['distance_km']}km", pick)
 
 
 def _open_profile(title: str, page: str, marker: str) -> bool:

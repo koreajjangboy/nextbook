@@ -71,6 +71,10 @@ def fake_get(url, params, timeout):
     if endpoint == "newArrivalBook":
         if params["libCode"] == "111020":
             return Resp({"error": "도서관 코드를 확인하시기 바랍니다.", "errCode": "libCodeErr"})
+        if params["libCode"] == "111314":  # 서울도서관처럼 도서관 유형이 신착 대상이 아님
+            return Resp({"error": "도서관 유형을 확인하시기 바랍니다.", "errCode": "libTypeErr"})
+        if params["libCode"] == "119999":  # 조회 실패 (네트워크)
+            raise requests.ConnectionError("연결 실패")
         page = params["pageNo"]  # 실제처럼 pageSize와 상관없이 10건씩, 등록일 최신순
         chunk = ARRIVALS[(page - 1) * 10: page * 10]
         return Resp({"numFound": len(ARRIVALS), "docs": [
@@ -201,6 +205,58 @@ def check_new_arrivals() -> None:
     print("신착 페이지 넘기기 OK (10건씩, since·최대 쪽수·전체 건수에서 멈춤, 미제공 도서관은 오류)")
 
 
+def check_arrival_support() -> None:
+    """U-2: 등록한 도서관이 신착을 주는지 한 번만 확인하고 DB에 남긴다. 세 경우(있음·없음·조회 실패)와 캐시."""
+    support = library_store.check_arrival_support
+    # 신착 있음: 첫 쪽 1번, new_arrivals 첫 쪽과 같은 요청(당일 캐시를 같이 씀)
+    before = count("newArrivalBook")
+    assert support("111600") is True
+    assert count("newArrivalBook") == before + 1
+    assert calls[-1][1] == {"libCode": "111600", "pageNo": 1, "pageSize": 10, "format": "json"}, calls[-1]
+    # 신착 없음: libCodeErr·libTypeErr → False
+    assert support("111020") is False and support("111314") is False
+    assert count("newArrivalBook") == before + 3
+    # 조회 실패: 확인 못 함(None), 저장하지 않음
+    assert support("119999") is None
+    assert count("newArrivalBook") == before + 4
+    assert library_store.arrival_support(["111600", "111020", "111314", "119999"]) == \
+        {"111600": True, "111020": False, "111314": False}, "조회 실패는 저장하지 않음"
+    with db.connect() as conn:
+        basis = {r["lib_code"]: r["basis"] for r in conn.execute("SELECT lib_code, basis FROM library_arrival_support")}
+    assert basis == {"111600": "response", "111020": "libCodeErr", "111314": "libTypeErr"}, basis
+    # 저장된 결과가 있으면 다시 부르지 않음 (다른 날·목록 갱신 뒤에도)
+    assert support("111600") is True and support("111020") is False and support("111314") is False
+    assert count("newArrivalBook") == before + 4
+    # 도서관 목록을 지우고 다시 넣어도(sync·copy_from) 확인 결과는 남음 (따로 된 표). 이 검사가 마지막이라 지워도 됨
+    with db.connect() as conn:
+        conn.execute("DELETE FROM libraries")
+    assert library_store.arrival_support(["111020"]) == {"111020": False}
+    # 조회 실패한 도서관은 다음에 다시 확인 (그때도 실패면 None)
+    assert support("119999") is None and count("newArrivalBook") == before + 5
+    # 저장된 신착 응답이 있으면 호출 없이 '있음' (감지기가 받은 다른 달·다른 쪽 응답도)
+    library_api._write_cache("newArrivalBook", {"libCode": "111700", "searchDt": "2026-11", "pageNo": 2,
+                                                "pageSize": 10}, {"numFound": 0, "docs": []})
+    assert support("111700") is True and count("newArrivalBook") == before + 5
+    assert basis_of("111700") == "cache"
+    # 캐시 모드·키 없음: 호출 없이 확인 못 함, 저장하지 않음
+    with mock.patch.object(library_api, "MODE", "cache"):
+        assert support("111800") is None
+    with mock.patch.object(library_api, "DATA4LIBRARY_API_KEY", ""):
+        assert support("111800") is None
+    assert count("newArrivalBook") == before + 5 and library_store.arrival_support(["111800"]) == {}
+    # 캐시 모드여도 이미 저장된 결과는 씀
+    with mock.patch.object(library_api, "MODE", "cache"):
+        assert support("111020") is False
+    print("신착 제공 확인 OK (있음 True·없음 libCodeErr/libTypeErr False·조회 실패 None, 한 곳에 1번만, "
+          "저장 뒤·목록 갱신 뒤 호출 0번, 저장된 응답이면 호출 0번, 캐시 모드·키 없음은 확인 못 함)")
+
+
+def basis_of(code: str) -> str | None:
+    with db.connect() as conn:
+        row = conn.execute("SELECT basis FROM library_arrival_support WHERE lib_code = %s", (code,)).fetchone()
+    return row and row["basis"]
+
+
 def main() -> None:
     db.migrate()
     with mock.patch.object(library_api, "DATA4LIBRARY_API_KEY", "TEST"), \
@@ -212,6 +268,7 @@ def main() -> None:
         check_library_store()
         check_cache_ttl()
         check_new_arrivals()
+        check_arrival_support()
     print("모두 통과")
 
 

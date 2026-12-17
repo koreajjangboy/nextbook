@@ -45,6 +45,7 @@ PAGES = [
     ("favorites", "favorites", None),
     ("settings", "settings", None),
     ("libraries", "libraries", None),
+    ("libraries_search", "libraries", "search"),  # 이름으로 검색 결과 목록 (DB만 읽음, 정보나루 호출 없음)
     ("libraries_near", "libraries", "near"),
     ("preferences", "preferences", None),
     ("settings_dropdown", "settings", "dropdown"),  # '제외할 주제' 고르기 목록을 펼친 모습
@@ -125,6 +126,9 @@ def seed() -> None:
                 "INSERT INTO libraries (lib_code, lib_name, address, region, latitude, longitude, synced_at) "
                 "VALUES (%s, %s, %s, 11, %s, %s, now())",
                 (code, name, "서울특별시 구로구", HOME[0] + dlat, HOME[1] + dlon))
+        # 신착 정보가 없는 도서관 (순위 목록의 '신착 없음' 표시가 화면에 나오게, U-2)
+        conn.execute("INSERT INTO library_arrival_support (lib_code, provides, basis) VALUES "
+                     "('111009', false, 'libCodeErr'), ('111314', false, 'libTypeErr'), ('111525', true, 'cache')")
 
 
 def set_theme(theme_id: str) -> None:
@@ -169,6 +173,11 @@ def main() -> None:
                         page.wait_for_timeout(1500)
                         if "--tree" in sys.argv:  # 펼친 목록에서 body까지 올라가며 구조와 모양
                             print(page.evaluate(POPOVER_JS))
+                    if action == "search":  # '도서관'으로 검색 → 등록된 3곳은 '등록됨', 나머지 1곳은 '등록'
+                        box = page.locator(".st-key-s_search_q input")
+                        box.fill("도서관")
+                        box.press("Enter")
+                        page.wait_for_timeout(3000)
                     if action == "near":
                         page.get_by_role("tab", name="근처에서 찾기").click()
                         page.wait_for_timeout(4000)
