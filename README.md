@@ -1,6 +1,6 @@
 # 다음책 (NextBook) — 도서관 독서 비서 에이전트
 
-도서관 정보나루 데이터를 바탕으로, 사용자의 선호와 독서 목표에 맞을 때만 책을 알려 주는 이벤트 기반 개인 에이전트입니다. (LangChain Deep Agents)
+도서관 정보나루 데이터를 바탕으로, 사용자의 관심 주제와 선호에 맞을 때만 책을 알려 주는 이벤트 기반 개인 에이전트입니다. (LangChain Deep Agents)
 
 - 이벤트(신착 입고, 찜한 책 대출 가능, 반납 기한, 인기 순위 변화, 다 읽음)가 들어오면 **사전 필터(코드)** 가 이미 읽은 책·제외 조건·거절한 책·반복 알림을 먼저 걸러 침묵시키고, 남은 이벤트만 **에이전트(LLM)** 가 읽기 전용 도구로 근거를 모아 개입 / 묶음 / 보류 / 침묵을 정합니다.
 - 알리기로 한 책은 도서관·대출 가능 여부·추천 이유가 담긴 카드로 알림함에 쌓이고, 예약 안내·메일 초안 같은 외부 행동은 **사용자가 승인한 뒤에만** 실행됩니다.
@@ -79,15 +79,15 @@ docker compose ps        # STATUS가 healthy가 될 때까지 기다림
 
 ## 마이그레이션
 
-`sql/` 폴더의 파일(`001_init.sql`, `002_libraries.sql`)을 이름 순서대로 실행해 테이블을 만듭니다. 여러 번 실행해도 안전합니다.
+`sql/` 폴더의 파일(`001_init.sql`, `002_libraries.sql`, `003_seen_arrivals.sql`, `004_library_arrival_support.sql`)을 이름 순서대로 실행해 테이블을 만듭니다. 여러 번 실행해도 안전합니다.
 
 ```bash
 uv run python -m nextbook.db
 ```
 
-성공하면 `마이그레이션 완료: 001_init.sql, 002_libraries.sql`이 출력됩니다.
+성공하면 `마이그레이션 완료: 001_init.sql, 002_libraries.sql, 003_seen_arrivals.sql, 004_library_arrival_support.sql`이 출력됩니다.
 
-만들어지는 테이블: `profiles`(선호 프로필), `decisions`(판단 기록), `approvals`(승인 요청), `processed_events`(이미 처리한 이벤트), `availability_snapshots`(찜한 책 대출 상태), `libraries`(전국 도서관 목록). pgvector 확장도 이때 켜집니다.
+만들어지는 테이블: `profiles`(선호 프로필), `decisions`(판단 기록), `approvals`(승인 요청), `processed_events`(이미 처리한 이벤트), `availability_snapshots`(찜한 책 대출 상태), `libraries`(전국 도서관 목록), `seen_arrivals`(실시간 감지기가 이미 본 신착), `library_arrival_support`(도서관이 정보나루에 신착 정보를 주는지. 주 이용 도서관을 등록할 때 한 번 확인해 남김). pgvector 확장도 이때 켜집니다.
 
 ## 도서관 목록 (--cache)
 
@@ -100,7 +100,37 @@ uv run python -m nextbook.library_store --cache
 성공하면 `도서관 1641곳 저장`이 출력됩니다 (예시 캐시는 2026-12-16에 받은 목록). 이 명령은 마이그레이션도 함께 실행합니다.
 
 - `--cache` 없이 실행하면 정보나루에서 전국 목록을 새로 받습니다 (인증키 필요, 약 17번 호출).
-- 목록이 비어 있으면 화면이나 도구가 처음 쓸 때 자동으로 만듭니다. 이때 키가 없거나 `DATA4LIBRARY_MODE=cache`이면 `--cache`와 같이 호출 없이 만들고, 키가 있고 `auto`이면 정보나루를 호출합니다. 그래서 미리 `--cache`로 만들어 두는 것을 권합니다.
+- 화면·에이전트 도구·감지기는 DB에 있는 목록을 그대로 쓰고 **갱신하지 않습니다** (갱신은 몇 분 걸려, 쓰는 도중에 멈추지 않게). 목록이 아예 비어 있으면 오류 대신 "도서관 목록이 없습니다. uv run python -m nextbook.library_store를 실행하세요"라고 안내하므로, 위 명령으로 먼저 만들어 두세요.
+- 갱신은 트랜잭션 하나라, 갱신 도중에 앱이 읽어도 목록이 비거나 반쯤 바뀐 상태는 보이지 않습니다 (끝날 때까지 이전 목록).
+
+### 밤 갱신 (--if-stale, 선택)
+
+도서관 목록은 사용자가 쓰지 않는 밤 11시~12시(KST)에만 갱신합니다. 아래 명령을 스케줄러에 매일 23:00로 등록하세요.
+
+```bash
+uv run python -m nextbook.library_store --if-stale
+```
+
+- 마지막 갱신에서 30일이 지났을 때(또는 목록이 비었을 때)만 갱신하고, 아니면 정보나루를 부르지 않고 끝납니다.
+- 결과는 `logs/library_sync.log`에 한 줄씩 남습니다. 예: `2026-12-17 23:00:01 KST  건너뜀: 마지막 갱신 2026-12-16 (1일 전, 30일 안)`, `… KST  갱신: 마지막 갱신 2026-11-16 → 1641곳 저장 (정보나루 호출)`, 실패면 `… KST  실패: … 이전 목록 유지 (…)`와 종료 코드 1.
+- 키가 없거나 `DATA4LIBRARY_MODE=cache`이면 `--cache`처럼 호출 없이 저장된 응답으로 만듭니다.
+
+Windows 작업 스케줄러 (PowerShell, 프로젝트 폴더에서 실행. 지금 로그인한 사용자로, 로그인해 있을 때 PC 시각 23:00에 실행. PC 시간대가 KST가 아니면 `-At`을 바꿉니다):
+
+```powershell
+$action = New-ScheduledTaskAction -Execute (Get-Command uv).Source -Argument "run python -m nextbook.library_store --if-stale" -WorkingDirectory $PWD
+Register-ScheduledTask -TaskName "nextbook-library-sync" -Action $action -Trigger (New-ScheduledTaskTrigger -Daily -At 23:00)
+Start-ScheduledTask -TaskName "nextbook-library-sync"   # 바로 한 번 돌려 로그 확인 (선택)
+Unregister-ScheduledTask -TaskName "nextbook-library-sync" -Confirm:$false   # 지울 때
+```
+
+macOS/Linux·EC2 (cron, `crontab -e`에 한 줄. `/path/to/personal-rag`는 프로젝트 폴더, `uv`가 PATH에 없으면 `which uv`의 전체 경로):
+
+```bash
+0 23 * * * cd /path/to/personal-rag && uv run python -m nextbook.library_store --if-stale
+```
+
+- cron은 서버 시간대로 돕니다. EC2처럼 서버 시간대가 UTC면(`date`로 확인) KST 23:00은 `0 14 * * *`로 적습니다.
 
 ## 예시 재생
 
@@ -167,6 +197,22 @@ uv run python scripts/seed_inbox_demo.py --clear   # inbox_demo와 기록 지우
 
 화면의 알림함에서 사이드바 **사용자 ID**에 `inbox_demo`를 넣습니다. 근처 도서관 이름에 '(가상)'이 붙은 것은 가짜 값입니다.
 
+## 실시간 감지기 (정보나루 인증키 필요)
+
+재생 시나리오 대신 실제 정보나루 데이터에서 이벤트를 찾아 같은 처리 흐름(사전 필터 → 에이전트 판단)으로 보냅니다. `DATA4LIBRARY_API_KEY`와 `OPENAI_API_KEY`가 있어야 하고, `DATA4LIBRARY_MODE`는 `auto`나 `live`여야 합니다. 정보나루 데이터가 하루 1번 바뀌므로 하루 1번(아침) 실행하면 충분합니다.
+
+```bash
+uv run python -m nextbook.detectors demo
+```
+
+- 기본으로 찜한 책 대출 가능(대출 중 → 가능으로 바뀐 책)과 반납 기한만 감지합니다.
+- 신착은 `.env`의 `NEXTBOOK_LIVE_ARRIVALS=1`일 때만 감지합니다. 꺼져 있으면 신착 API를 부르지 않고 `신착 감지 꺼짐`을 출력합니다.
+  - 처음 보는 도서관은 이번 달·지난달 신착을 '이미 본 책'(기준선)으로만 기록하고 알리지 않습니다. 다음 실행부터 새로 나타난 책만 판단합니다.
+  - 최신순으로 받다가 이미 본 책이 나오면 멈춥니다. 한 달에 최대 `NEXTBOOK_ARRIVAL_MAX_PAGES`쪽(쪽당 10권, 기본 3)까지 받습니다.
+  - 관심 주제·키워드에 맞지 않는 신착은 LLM에 보내지 않습니다 (관심 설정이 비어 있으면 거르지 않음).
+  - LLM 판단은 하루 `NEXTBOOK_DAILY_JUDGE_LIMIT`권(기본 10)까지입니다. 넘친 책은 다음 날 먼저 판단합니다.
+- 판단에 실패하면 그 책은 다음 실행에서 다시 판단하고, 종료 코드 1을 돌려줍니다.
+
 ## 실행 기록 (records/)
 
 대회 제출용 실행 기록 5종은 `records/`에 둡니다. 목록과 토큰 합계 표는 `records/README.md`에 있습니다. (이 폴더가 없으면 아직 실제 모델로 기록을 만들기 전의 버전입니다.)
@@ -210,7 +256,7 @@ src/nextbook/           에이전트와 처리 흐름
   library_api.py          정보나루 클라이언트와 응답 캐시
   db.py *_store.py        DB 연결·마이그레이션, 프로필·이력·도서관 목록 저장소
   ui/                     화면 모듈과 테마 CSS
-sql/                    마이그레이션 (001_init.sql, 002_libraries.sql)
+sql/                    마이그레이션 (001_init.sql ~ 004_library_arrival_support.sql)
 data/profiles/          선호 프로필 (demo.json 예시, sample.json 검사용, 형식은 README.md)
 data/events/            재생용 이벤트 시나리오 (demo_basic.json)
 data/example_cache/     재현용 정보나루 응답 (커밋함, 책표지 URL 제외)
@@ -227,12 +273,12 @@ compose.yaml            재현용 PostgreSQL 18 + pgvector
 
 - **키 없이 재현할 수 있는 범위는 예시 데이터까지입니다.** 예시 캐시에는 전국 도서관 목록, 예시 책 7권의 상세·소장·대출 여부, 예시 도서관의 신착만 있습니다. 다른 책·다른 도서관을 조회하거나 도서 검색 화면을 쓰면 '조회 실패'로 나옵니다.
 - **예시 데이터는 2026-12-16 기준**입니다. 책·도서관 정보는 그날 정보나루의 실제 응답이지만, 찜한 책 대출 가능·반납 기한·인기 순위 변화·다 읽음 이벤트는 예시 프로필에 맞춰 만든 가상 상황이고 인기 순위 숫자는 실제가 아닙니다.
-- 신착 정보를 제공하지 않는 도서관은 실제로는 정보나루가 `libCodeErr`를 돌려주지만, 키 없이 재생하면 '캐시 없음'으로 나옵니다. 둘 다 '조회 실패'로 처리됩니다.
+- 신착 정보를 제공하지 않는 도서관은 실제로는 정보나루가 `libCodeErr`를 돌려주지만, 키 없이 재생하면 '캐시 없음'으로 나옵니다. 둘 다 '조회 실패'로 처리됩니다. 주 이용 도서관 화면은 등록할 때 신착 첫 쪽을 한 번 받아 보고(`libCodeErr`·`libTypeErr`) 안내와 '신착 없음' 표시를 합니다. 키가 없거나 캐시 모드이면 확인하지 않아 표시가 나오지 않습니다.
 - 대출 가능 여부는 정보나루 기준으로 **조회일 전날** 상태입니다.
 - **모델 판단은 실행마다 달라질 수 있습니다.** 시나리오의 `expected`와 다르게 판단할 수 있고, 실행 기록에서는 이를 고치지 않고 '불일치'로 표시합니다.
 - 보류 실행 기록(02)에 쓸 시나리오 `data/events/demo_hold.json`이 아직 없습니다. 예시 캐시만으로는 지어낸 사실 없이 보류가 자연스러운 이벤트를 만들 수 없어서입니다.
 - 실행 기록의 토큰 수는 모델 답변의 `usage_metadata` 합계입니다. 서브에이전트(task 도구) 안의 호출 토큰은 들어가지 않습니다.
-- 실시간 감지기는 정보나루 인증키가 있어야 하고, 신착 실시간 감지는 사전 조건(첫 실행 기준선, 관심 주제 필터, 하루 판단 상한)을 넣기 전이라 재생 시나리오로만 확인했습니다. 인기 순위 변화는 실시간 감지기가 없고 재생 시나리오에서만 씁니다.
+- 실시간 감지기는 정보나루 인증키가 있어야 합니다. 신착 감지(첫 실행 기준선, 관심 주제 필터, 하루 판단 상한)는 가짜 정보나루 응답과 가짜 판단으로만 점검했고, 실제 정보나루 응답·실제 모델·스케줄러(cron 등)로는 아직 실행하지 않았습니다. 같은 등록일 안에서 신착 순서가 날마다 바뀌면 이미 본 책에서 너무 일찍 멈출 수 있습니다. 인기 순위 변화는 실시간 감지기가 없고 재생 시나리오에서만 씁니다.
 - 화면의 '현재 위치로'는 브라우저 위치를 쓰므로 PC에서는 오차가 클 수 있습니다.
 - 크리스마스 선물 포장 테마는 12/1~12/25에만 고를 수 있습니다.
 

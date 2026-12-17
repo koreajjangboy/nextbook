@@ -46,6 +46,8 @@ REQUIRED_VARS = (
     # 시작·끝 모양(transform), 움직임(길이 + 속도 곡선), 진하기
     "--nb-press-mark", "--nb-press-place", "--nb-press-size",
     "--nb-press-from", "--nb-press-to", "--nb-press-motion", "--nb-press-opacity",
+    # 휴대폰 폭 상단 바 (U-7): 바탕(background 값, 맨 아래 층은 불투명한 색)과 아래 선(border 값)
+    "--nb-topbar", "--nb-topbar-line",
 )
 
 

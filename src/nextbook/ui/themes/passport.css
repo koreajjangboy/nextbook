@@ -22,6 +22,9 @@
   --nb-press-to: rotate(-10deg);
   --nb-press-motion: 0.22s cubic-bezier(0.5, 0, 0.5, 1.5);
   --nb-press-opacity: 0.7;
+  /* 휴대폰 상단 바 (U-7): 속지 한 줄 + 무늬 인쇄 선 */
+  --nb-topbar: var(--nb-paper);
+  --nb-topbar-line: 1px solid var(--nb-rule);
   --nb-gold: #c6a65c;
   --nb-font-body: "Pretendard", "Noto Sans KR", "Noto Sans CJK KR", "Malgun Gothic",
                   "Apple SD Gothic Neo", sans-serif;

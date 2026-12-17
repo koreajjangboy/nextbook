@@ -6,7 +6,7 @@
 - 번호 규칙: **M단계 Step N** = `Step M-N` (예: 1단계 Step 4 = `Step 1-4`)
 - 각 단계의 마지막 Step은 그 단계의 완료 확인입니다. 직접 실행해 확인한 뒤에만 `[x]`로 바꿉니다.
 
-## 현재 위치: **4단계 시작 전** (3단계는 12/17 실제 브라우저·실제 모델로 확인 완료)
+## 현재 위치: **사용성 개선 (12/17~12/18)**, 12/19부터 4단계 나머지·제출 작업 (3단계는 12/17 실제 브라우저·실제 모델로 확인 완료)
 
 ## 진행 현황
 
@@ -115,10 +115,10 @@
   - 12/16 확인: `bookExist`(`result.hasBook/loanAvailable`), `libSrchByBook`(`libs → lib`, `numFound`) 응답 구조 일치
   - 12/16 확인: `newArrivalBook` 응답 구조(`docs → doc`) 일치. 단, 정독도서관(111020)은 `libCodeErr`(신착 데이터 없는 도서관), 송파글마루도서관(111435)은 정상
   - [x] `newArrivalBook` 페이지: `pageNo`는 동작, `pageSize`는 무시되어 한 번에 10건 (12/16, 2번 호출로 확인). 등록일 최신순이라 필요한 만큼만 받음: 도구는 최근 30건(3쪽, 임시값). 한 도서관이 신착을 주지 않아도 다른 도서관은 계속 감지. 감지기의 '최근 3일' 기준은 시차 때문에 맞지 않음 → Step 4-3 '신착 실시간 감지 사전 조건'에서 고침
-  - [ ] 남은 일: 신착 데이터가 없는 도서관(`libCodeErr`)을 주 이용 도서관으로 고를 때 안내하기
+  - [x] 남은 일: 신착 데이터가 없는 도서관(`libCodeErr`)을 주 이용 도서관으로 고를 때 안내하기 → 일감 U-2 (12/17 완료)
   - 12/16 실제 호출: 도서관 목록 140번(지역별 방식, 폐기) + API 확인 9번 + Step 1-8 확인 약 25번 + 실수로 인한 목록 갱신 약 20~30번(아래)
   - 12/16 발견: 임시 DB 스키마는 도서관 목록이 비어 있어, 실제 데이터로 확인하면 도구 안에서 자동 갱신이 돎 → `library_store.copy_from()`으로 실제 목록을 복사해 씀
-  - [ ] 남은 일: 도구 호출 중 자동 갱신(약 17번 호출, 몇 분)이 일어나지 않게, 갱신은 스케줄러·명령으로만 하고 도구는 있는 목록을 쓰게 바꿀지 결정 (Step 4-3 스케줄러와 함께)
+  - [x] 남은 일: 도구 호출 중 자동 갱신(약 17번 호출, 몇 분)이 일어나지 않게, 갱신은 스케줄러·명령으로만 하고 도구는 있는 목록을 쓰게 바꿀지 결정 (Step 4-3 스케줄러와 함께) → 12/17 결정: 밤 11시(KST)에만 갱신, 일감 U-4 (12/17 완료: `--if-stale`)
   - 12/16 발견: 새로 나온 책은 `srchDtlList`의 주제분류(`class_no`)가 비어 있음 (예: 9791157068821). 신착 응답에는 있음(320.911) → 판단 때 이벤트의 `class_no`를 우선해야 함
   - [x] 제출용 예시 캐시: `data/example_cache/`에 커밋 (12/16 결정: 시연용으로 캐시를 남기는 것은 문제없음)
     - `scripts/export_example_cache.py`가 `data/cache/`에서 예시(demo 프로필·시나리오)에 필요한 응답만 골라 내보냄. 전국 도서관 목록 + 예시 책 7권의 상세·대출 여부·소장 도서관 + 두 도서관의 신착. 약 1.8MB
@@ -222,7 +222,7 @@
     - 확인하지 못한 것: 실제 브라우저에서 띄워 보기, 실제 DB의 판단 기록(재생 시나리오를 LLM으로 돌린 결과)으로 보기, '근처 다시 찾기'의 실제 정보나루 호출
     - 정할 것: 주 이용 도서관에 아예 소장한 곳이 없을 때(미소장)는 '근처에서 빌리기'를 보이지 않음 (요청대로 '대출 중'만). 이 경우에도 카드의 상태 한 줄·조회한 도서관에는 근처 결과가 나옴. 승인·거절 버튼은 Step 3-3
 - [x] **Step 3-3** 승인 / 거절 버튼과 거절 결과 반영
-  - [ ] 검토: 승인 흐름을 Deep Agents `interrupt_on`으로 바꾸기 (화면을 만들기 전에 결정, 내용은 [CONCEPT.md](CONCEPT.md) 2장 ⑤)
+  - [x] 검토: 승인 흐름을 Deep Agents `interrupt_on`으로 바꾸기 — 12/16 결정: 지금의 actions.py 방식 유지 (3단계 진행 상황 참고) (화면을 만들기 전에 결정, 내용은 [CONCEPT.md](CONCEPT.md) 2장 ⑤)
     - 지금은 직접 만든 흐름: 에이전트가 `proposed_action`으로 제안만 하고 [actions.py](src/nextbook/actions.py)가 승인 요청을 저장·실행
     - 바꾸려면: 예약 안내·메일 초안을 에이전트 도구로 만들고 `interrupt_on`에 등록 → 도구를 부르기 직전에 실행이 멈춤 → 승인·거절하면 `Command(resume=...)`로 이어서 실행
     - 필요한 것: `checkpointer`(멈춘 실행을 저장, 판단마다 `thread_id`), 거절 시 사전 필터용 거절 기록은 계속 `approvals`에 남기기
@@ -252,7 +252,7 @@
     - 확인하지 못한 것: 실제 모델이 바뀐 관심 주제를 보고 판단을 바꾸는지 (가짜 모델은 설정과 상관없이 같은 답을 냄), 실제 브라우저에서 저장 후 재생, 실제 DB(`public`)의 demo 프로필로 확인
     - 실제 모델로 확인할 명령 (OpenAI·LangSmith·정보나루 호출, 실행하지 않음): `uv run streamlit run app/streamlit_app.py`에서 demo 설정을 바꾸고 저장 → `uv run python -m nextbook.replay data/events/demo_basic.json --reset` (사전 필터만 보려면 `--no-llm`). 실제 DB의 demo 설정이 바뀌므로 확인 뒤 화면에서 되돌려야 함
 - 디자인: 책 테마 (시안 확정 12/15, 내용은 [CONCEPT.md](CONCEPT.md) 3장 ③)
-  - [ ] 테마 틀(표지 열기 애니메이션 + 테마별 CSS)과 A 중세 필사본 먼저
+  - [x] 테마 틀(표지 열기 애니메이션 + 테마별 CSS)과 A 중세 필사본 먼저 (12/16, 남은 문제는 일감 U-6·U-7)
     - WorkPlace 작업 결과 (12/16)
       - 만든 것: [ui/theme.py](src/nextbook/ui/theme.py)(테마 목록·CSS 합치기·표지 HTML), `ui/themes/base.css`(공통 뼈대), `ui/themes/manuscript.css`(A 중세 필사본), `.streamlit/config.toml`(체크박스·라디오·슬라이더 강조색과 펼침 목록 바탕), 검사 `scripts/check_theme.py`. 진입점 `app/streamlit_app.py`가 `page.run()` 전에 `theme.apply()`를 불러 두 페이지에 같은 테마를 씀
       - 구조: 테마마다 CSS 파일 하나만 바꿔 끼움. `base.css`는 색·글꼴·질감을 테마 변수 16개(`--nb-paper`, `--nb-hinge`, `--nb-open-angle` 등, `theme.REQUIRED_VARS`)로만 씀. 표지 HTML은 모든 테마가 같고(`nb-theme-<id>` 클래스만 다름), 화면 코드(settings·inbox)는 테마를 모름. 새 테마는 `themes/<id>.css` + `THEMES`에 한 줄
@@ -264,7 +264,7 @@
       - 실제 브라우저 확인(임시 스크립트, 커밋 안 함): 설치된 Edge(헤드리스, playwright)로 390×844 모바일 폭과 1280×900에서 임시 DB 스키마 + `seed_inbox_demo.py`와 같은 가짜 기록 + 가짜 승인 요청 1건으로 띄워 화면을 찍어 봄(키 비움, 외부 호출 없음). 표지 → 열림 → 선호 설정 전체, 알림함(묶음·승인 대기·카드·판단 기록·알리지 않은 책) 확인. '동작 줄이기'에서 표지 애니메이션 없음·1.6초 뒤 숨김 확인. 이때 고친 것: 종이가 첫 화면 높이에서 끊김(`flex-shrink: 0`), 입력 칸·태그가 흰 둥근 상자로 남음(Streamlit 1.68은 baseweb가 아니라 react-aria 구조라 선택자 교체), 표지 글자가 본문 잉크색으로 덮임, 미리보기 속 `#` 제목에도 장식 머리글자가 붙음(페이지 제목 `stHeading`으로만 한정), 미리보기 메일 본문이 가로로 넘침
       - 확인하지 못한 것: 실제 휴대폰(iOS Safari·Android Chrome)에서 보기, 나눔명조·Noto Serif KR이 없는 기기의 글꼴 모양, 사람이 직접 보고 판단한 디자인 품질(시안 캔버스와 비교 못 함 — 로그인이 필요한 주소), 실제 DB의 demo 데이터로 보기
       - 남은 문제·정할 것: `.streamlit/config.toml`의 강조색은 테마별로 바꿀 수 없어 A 기준 붉은색을 모든 테마가 같이 씀. 지도(folium, iframe 안)의 파란 반경 원·마커는 CSS가 닿지 않아 그대로. 모바일에서 Streamlit 상단 툴바(Deploy, 개발 실행에서만 보임)와 사이드바 열기 버튼이 스크롤한 글 위에 겹침. 테마 선택은 아직 없고 `st.session_state["ui_theme"]`로만 바뀜('내 책 고르기'는 다음 항목)
-  - [ ] C 한국 옛 책, D 독서 여권을 CSS 교체로 추가, 선호 설정에 '내 책 고르기'
+  - [x] C 한국 옛 책, D 독서 여권을 CSS 교체로 추가, 선호 설정에 '내 책 고르기' (12/16)
     - WorkPlace 작업 결과 (12/16)
       - 만든 것: `ui/themes/seonjang.css`(C 한국 옛 책), `ui/themes/passport.css`(D 독서 여권), [ui/theme.py](src/nextbook/ui/theme.py)의 `THEMES`에 두 줄 + `saved_theme()`·`use()`, 선호 설정 맨 위 '내 책 고르기'(라디오, 이름 + 한 줄 설명), 프로필 `ui_theme`(`manuscript`/`seonjang`/`passport`, 없으면 `manuscript`. `profile_store.UI_THEMES`로 검사, demo/sample·`data/profiles/README.md`에 추가), 검사 `scripts/check_theme.py`에 '내 책 고르기' 추가
       - 동작: 고르면 저장 전에도 바로 그 테마 CSS로 다시 그림(미리보기) → '저장'을 누르면 프로필 `ui_theme`에 남음. '불러오기'나 다른 페이지에 다녀오면 저장값으로 돌아감. 세션 처음에는 기본 사용자(demo) 프로필의 테마로 표지부터 그림. 알림함은 사이드바에서 보고 있는 사용자의 `ui_theme`을 따름. 화면 구조·표지 HTML은 그대로이고 CSS 파일만 바뀜. `get_user_profile` 도구 결과에도 `ui_theme`이 들어가지만 판단에는 쓰지 않음
@@ -276,7 +276,7 @@
       - 실제 브라우저 확인(임시 스크립트, 커밋 안 함): 설치된 Edge(헤드리스, playwright)로 390×844와 1280×900에서 임시 DB 스키마 + `seed_inbox_demo.py`와 같은 가짜 기록으로 띄워 찍어 봄(키 비움, localhost 밖 요청 차단 — 그래서 지도 타일은 빈칸). C·D 표지 → 열림(선장본은 오른쪽 축으로 열리는 중간 장면 확인) → 선호 설정 전체, 알림함(묶음·카드·근처에서 빌리기·알리지 않은 책). 이때 고친 것: 독서 여권 CSS가 통째로 빠짐(기계 판독 줄의 `<KOR` 같은 글자를 `st.html`의 HTML 정리가 태그로 보고 스타일 요소를 지움 → `\00003C`로 이스케이프, 검사 추가), 전자여권 표시가 '독서 여권' 글자와 겹침, 무늬 인쇄가 진함, 꿰맨 실이 마지막 구멍까지 닿지 않음, 라디오·체크박스가 붉은색으로 남음
       - 확인하지 못한 것: 실제 휴대폰(iOS Safari·Android Chrome), 고운바탕·나눔명조·나눔손글씨 붓·Pretendard·Noto Sans KR이 없는 기기의 글꼴 모양(표지 제첨 제목은 붓글씨 글꼴이 없으면 명조), 사람이 직접 보고 판단한 디자인 품질(시안 캔버스와 비교 못 함), 승인 요청 상자의 C·D 모양(예시 기록에 승인 요청이 없어 화면에서 못 봄, CSS만 씀), 수정 후 선장본 슬라이더 모양(독서 여권에서만 다시 찍음)
       - 남은 문제·정할 것: 이벤트 기간(오늘 포함 12/1~12/25)에는 이벤트 테마가 켜져 있으면 '내 책 고르기'를 바꿔도 선물 포장으로 보임(안내 문구 있음). 선물 포장 항목에 적힌 'passport.css가 없어 `check_theme.py` 실패'는 이번에 해결됨. 지도(iframe)의 파란 원·마커는 여전히 테마와 무관. 포커스 테두리 등 CSS가 닿지 않는 곳은 `config.toml`의 붉은색
-  - [ ] 크리스마스 이벤트 테마(선물 포장 책) — 시간이 남으면
+  - [x] 크리스마스 이벤트 테마(선물 포장 책) — 시간이 남으면 (12/16, 기간 뒤 복귀는 일감 U-8)
     - WorkPlace 작업 결과 (12/16)
       - 만든 것: `ui/themes/giftwrap.css`(선물 포장), [ui/theme.py](src/nextbook/ui/theme.py)에 `EVENT_THEMES`·`kst_today()`·`event_theme_for(day)`(기간 판단 함수 하나, 12/1~12/25)·`select_theme(고른 테마, 켜기, 날짜)`, 선호 설정 '내 책 고르기' 아래 체크박스 '이벤트 기간에는 이벤트 책으로 보기'(기본 켜짐, 바꾸면 저장 전에도 바로 입혀 봄), 프로필 `event_theme`(true/false, 없으면 true. `profile_store` 검사·`data/profiles/README.md`·demo/sample에 추가), 알림함도 그 사용자의 `event_theme`을 따름, 검사 `scripts/check_theme_select.py`
       - 구조: 이벤트 테마는 `THEMES`(사용자가 고르는 책, 프로필 `ui_theme` 값)와 따로 두어 `ui_theme`에 저장될 수 없음. 끄거나 기간이 끝나면 `ui_theme`의 책으로 보임. 표지 HTML·화면 구조는 다른 테마와 같고 CSS 파일만 다름
@@ -305,13 +305,256 @@
     - 12/17 지도를 주 이용 도서관 페이지로 옮김: 찾기 탭 '이름으로 검색' / '근처에서 찾기'(st.tabs on_change="rerun", 고른 탭만 그림). 근처에서 찾기 = 지도(빈 곳 클릭 → 기준점, 점 클릭 → 그 도서관 고름, 점은 bubbling 끔·반경 원은 interactive=False) + 가까운 순 목록(고른 도서관 맨 위 강조, 줄마다 등록/등록됨). 기준점·반경은 이 페이지 저장(LIBS)으로, 선호 설정은 관심 주제·제외 조건만. 실제 브라우저로는 아직 안 봄
     - 12/17 선호 설정 첫 방문이 늦던 문제: settings.py가 맨 위에서 folium(pandas까지 불러옴)·streamlit_folium·map_style을 불러와 첫 방문에 약 1초. '근처에서 찾기' 탭을 열 때만 불러오게 바꿔 첫 방문 1.04초 → 0.06초 (`scripts/time_settings_page.py`, 화면 없는 앱 테스트·실제 DB). 대신 근처에서 찾기 탭 첫 방문이 그만큼 걸림
     - 12/17 주 이용 도서관 순위 목록: 주소 뺌, 이름을 조금 크게(제목 글꼴 1.15rem, 순위는 작은 강조색), 이름을 누르면 도서관 홈페이지(새 탭, library_homepages 1시간 캐시), ↑ ↓ 삭제는 오른쪽 끝에 좁은 간격으로 같은 크기, 줄 사이 괘선. 이어서 버튼 셋을 줄바꿈 없이 한 줄에, 버튼 칸은 버튼 셋 너비만 쓰고 이름 칸이 나머지를 씀 (base.css `.st-key-s_lib_btns_`). 글자(↑ ↓ ×)는 숨기고 테마 그림(--nb-lib-up/down/del, 20px SVG)으로: 양피지는 펜촉 화살표·주서 엇갈린 획, 선장본은 먹 꺾쇠·붉은 낙관, 여권은 점선 도장 화살표·붉은 무효 도장, 선물 포장은 사탕 줄무늬 화살표·다홍 리본과 금색 매듭. 즐겨찾기 버튼처럼 테두리 없이 그림만, 마우스를 올리면 살짝 커지고 못 누르는 버튼은 흐리게. 삭제는 마우스를 올리면 '목록에서 삭제' 안내. 실제 브라우저로는 아직 안 봄
-    - [ ] 주소 검색으로 기준점 정하기: 방법 정리 후 결정 대기
+    - [ ] 주소 검색으로 기준점 정하기: 방법 정리 후 결정 대기 → 12/17 결정: 카카오 로컬 API, 일감 U-5
   - [x] 테마별 메뉴(사이드바) 꾸밈 (12/17, 크리스마스 테마 수준으로): 필사본은 가죽 표지 안쪽(금박 이중 테두리·귀퉁이 장식 쇠·'차례', 양피지 쪽지, 지금 페이지는 V자 책갈피 리본), 선장본은 능화문 치자색 표지(오른쪽 오침 붉은 실, 제첨 '차례', 한지 쪽지, 지금 페이지는 인주 칸), 독서 여권은 남색 표지(금색 바늘땀, '冊' 문장, 사증 쪽지, 지금 페이지는 비스듬한 입국 도장). 실제 브라우저로는 아직 안 봄
   - [x] 환경설정 알림 강도 (12/17): 제목을 '승인이 필요한 행동'과 같은 굵은 글씨로, 강도(조용·보통·적극)는 한 줄에. 설명은 라디오 caption으로 넘기고 평소에는 숨겼다가 마우스를 올리면(키보드는 focus-visible) 그 강도 아래 테마 종이 쪽지로 보임 (base.css `.st-key-s_alert`). 강도 셋은 줄 너비를 똑같이 셋으로 나눈 칸 가운데에 두어 한쪽으로 치우치지 않게(grid 같은 칸. 처음엔 라디오 기본 width="content"라 묶음이 글자 폭만큼이어서 안 퍼졌음 → width="stretch"), 승인이 필요한 행동 체크박스 셋도 같은 방식(`.st-key-s_appr_row`), 맨 오른쪽 '적극' 쪽지는 오른쪽 끝에 맞춤. 실제 브라우저로는 아직 안 봄
   - [x] 즐겨찾기 버튼 위치 (12/17): 버튼 칸을 버튼 폭(1.6rem)으로 고정하고 그림이 버튼을 꽉 채움 → 오른쪽 테두리와의 간격이 제목의 왼쪽 간격(카드 안쪽 여백)과 같고 높이는 제목 한 줄과 같음
-  - [x] 선호 설정에서 독서 목표 항목 뺌 (12/16). 프로필의 `goal`은 저장된 값 그대로 두고 판단에도 그대로 쓰임 → 판단에서도 뺄지 결정 필요
+  - [x] 선호 설정에서 독서 목표 항목 뺌 (12/16). 프로필의 `goal`은 저장된 값 그대로 두고 판단에도 그대로 쓰임 → 12/17 결정: 지금 단계에서는 독서 목표를 완전히 뺌, 일감 U-1
   - [x] 테마별 커서 (12/16): 테마 변수 `--nb-cursor`(32px SVG, 끝점 (2, 30)), 마우스 기기에서만, 입력 칸은 기본 커서
-  - [ ] 나중에: 테마별 클릭(탭) 효과 (지금은 모든 버튼 공통 눌림 효과만)
+  - [x] 나중에: 테마별 클릭(탭) 효과 (지금은 모든 버튼 공통 눌림 효과만) → 12/17 결정: 이번에 함, 일감 U-9 (12/17 적용)
+
+## 사용성 개선 (12/17 목 ~ 12/18 금) — WorkPlace 일감
+
+제출 작업(4단계 나머지·5단계)은 12/19(토)부터. 그 전까지 아래 일감으로 사용 측면을 고친다.
+
+**12/17 결정**
+- 독서 목표(`goal`): 지금 단계에서는 완전히 뺀다 (화면·프로필·판단·시나리오·문서)
+- 전국 도서관 목록 갱신: 쓰는 순간 자동 갱신하지 않고, 사용자가 쓰지 않는 밤 11시~12시(KST)에만 갱신
+- 기준점 주소 검색: 카카오 로컬 API로 넣음 (키가 없으면 기능을 숨기고 안내)
+- 테마: 강조색 테마별, 휴대폰 상단 겹침, 선물 포장 기간 뒤 복귀, 테마별 클릭 효과를 모두 이번에 함
+
+**모든 일감에 공통**
+- 정보나루 실제 호출은 최소로 (IP 등록 PC는 하루 30,000건이지만 확인용 호출도 횟수를 기록). 대량 조회(전국 도서관마다 호출 등) 금지
+- OpenAI 실제 모델 호출이 필요하면 먼저 몇 번 부를지 적고 사용자 확인 후 실행. 확인은 가짜 모델·가짜 정보나루 검사 스크립트를 먼저
+- 화면을 바꾸면 CLAUDE.md 규칙대로 테마 4종 적용, `scripts/shot_controls.py` 결과 '모두 테마 적용'. 실제 브라우저(내장 브라우저)로 직접 보고 확인
+- 실제 DB(`public`)의 demo 데이터는 바꾸지 않음. 확인은 임시 스키마(`NEXTBOOK_DB_SCHEMA`)에서
+- 기존 검사 스크립트(`scripts/check_*.py`) 중 관련된 것이 모두 통과해야 함. 결과는 이 문서의 해당 일감 아래 'WorkPlace 작업 결과'로 (만든 것 / 확인한 것 / 확인하지 못한 것 / 남은 점)
+- 같은 파일을 건드리는 일감은 동시에 하지 않음: `ui/settings.py`는 U-1·U-2·U-5·U-8, `judge.py`는 U-1·U-3, `themes/*.css`는 U-6·U-7·U-9
+
+**순서**: U-1 → U-3 (판단·카드, 실행 기록 전에 끝나야 함) → U-2 → U-4 → U-5 → U-6 → U-7 → U-8 → U-9. 마지막에 U-10
+
+- [x] **U-1** 독서 목표(`goal`) 완전히 빼기
+  - 범위: `profile_store.py`(필드 목록), `tools.py`(`get_user_profile` 결과), `judge.py`(프롬프트의 목표 관련 문장·'다 읽음' 판단 기준), `ui/settings.py`, `data/profiles/demo.json`·`sample.json`·`README.md`, `data/events/demo_basic.json`(다 읽음 이벤트의 `expected`·설명), 검사 스크립트(`check_judge`·`check_tools`·`check_db`·`check_settings_page`·`check_cards`·`check_inbox_page`·`check_approval_page`), `seed_inbox_demo.py`, `make_run_records.py`, `verify_step2.py`, `CONCEPT.md`·`README.md`·`docs/flowchart.mmd`의 목표 설명
+  - '다 읽음' 판단 기준을 목표 없이 다시 정함: 다 읽은 책과 관심 주제·키워드가 이어지는 책이 있으면 묶음, 아니면 침묵 (기준 문장을 plan에 적음)
+  - DB에 이미 저장된 프로필의 `goal`: 불러올 때 무시하고 저장할 때 빠지게 함 (예전 프로필을 불러와도 오류 없음). `public` demo는 다음 저장 때 자연히 빠짐 — 직접 지우지 않음
+  - 완료 기준: 코드·데이터·문서에서 `goal`·'독서 목표'가 남지 않음(`grep`으로 확인, plan.md 기록은 제외), 관련 검사 통과, `replay data/events/demo_basic.json --no-llm` 결과 그대로(7건, 침묵 1·넘김 6)
+  - 영향: Step 4-2 보류 후보 설명(ISBN 9788962627015, '목표 AI와 데이터')은 근거가 바뀜 → 남은 점에 적음
+  - **'다 읽음' 판단 기준 (12/17, `judge.py` 프롬프트 문장 그대로)**: "다 읽음(finished_reading)은 다 읽은 책이 선호 주제(KDC)·관심 키워드로 이어져 다음에 읽을 책을 권할 수 있으면 act(급하지 않음, 이번 주 묶음 대상), 선호 주제·관심 키워드와 이어지지 않으면 silent입니다." → 알림 강도 보통·조용이면 묶음, 적극이면 바로 개입(기존 알림 강도 규칙 그대로)
+  - WorkPlace 작업 결과 (12/17)
+    - 만든 것
+      - `profile_store.py`: 필수 필드에서 `goal` 뺌. `DROPPED_KEYS = ("goal",)`와 `without_dropped()`를 두고 `load_profile()`(DB 값·초기 데이터 파일 모두)은 돌려줄 때 빼고, `save_profile()`은 저장 전에 뺌. 초기 데이터 파일 읽기를 `read_seed()`(공개 함수, 쓰지 않는 필드 뺌)로 바꿈
+      - `tools.py`: DB가 없을 때도 `profile_store.read_seed()`를 써서 `get_user_profile` 결과에 예전 필드가 들어가지 않음. 도구 설명에서 독서 목표 → 관심 키워드
+      - `judge.py`: 프롬프트에서 목표 문장 모두 뺌(프로필 확인 항목, act·silent 기준, 예약 안내 기준), '다 읽음' 기준을 위 문장으로
+      - `ui/settings.py`: 화면 코드는 그대로(불러온 값 `s_base`를 이어 저장하므로 `load_profile`에서 빠지면 저장에서도 빠짐), 모듈 설명의 goal 문장만 뺌. 화면 모양은 바뀌지 않음
+      - 데이터: `demo.json`·`sample.json`에서 `goal` 뺌, `data/profiles/README.md` 표에서 행 뺌, `demo_basic.json` 다 읽음 `expected`를 "silent (404 자연과학 수필, 관심 주제 KDC 3·5 밖이고 제목에 관심 키워드 없음. 책소개에 '인공지능'이 나와 실제 모델은 묶음으로 볼 수 있음)"으로
+      - 검사 스크립트: `check_judge`·`check_cards`·`check_inbox_page`·`check_approval_page`·`check_db`·`check_tools`의 목표 문구를 관심 주제·키워드 문구로. `check_settings_page`는 독서 목표 화면 검사 대신 ① DB에 예전 필드가 남은 demo 프로필을 직접 넣고(save_profile을 거치지 않음) 불러오기에 오류 없이 빠지는지 ② 화면 저장 뒤 DB 원래 값에서도 빠지는지 확인. `check_tools`는 DB에 예전 필드를 남겨도 `get_user_profile` 결과에 없는지, DB 없을 때(초기 데이터 파일)도 같은지 확인. `check_theme_select`는 `_seed` → `read_seed`
+      - 기타 스크립트: `seed_inbox_demo.py` 다 읽음 가짜 판단 이유·근거를 관심 주제·키워드 기준으로, `make_run_records.py` 설정 요약에서 독서 목표 줄 뺌, `verify_step2.py` 사례 이름 2개
+      - 문서: `CONCEPT.md`(콘셉트 한 줄, 원칙 2곳, `get_user_profile`·`get_book_detail` 설명, 결정 표, 선호 설정 표의 독서 목표 행), `README.md` 첫 소개 문장, `docs/flowchart.mmd` 선호 설정 화살표
+    - 확인한 것
+      - 검사 통과 (모두 임시 스키마, 외부 호출 0번): `check_tools`, `check_judge`, `check_db`, `check_cards`, `check_settings_page`, `check_inbox_page`, `check_approval_page`, `check_theme_select`, `check_readme`, `check_run_records`, `check_compare`, `check_settings_effect`, `check_prefilter`, `check_actions`, `check_events`, `check_book_search`, `check_live_arrivals`, `check_nearby`. `seed_inbox_demo.py`·`make_run_records.py`·`verify_step2.py`는 문법 확인(py_compile)만
+      - 예시 재생 `--no-llm`: `check_readme.py`가 임시 스키마에서 실행한 결과 7건(사전 필터 침묵 1 + 넘김 6) 그대로, 다시 실행하면 중복 7, `--reset`이면 다시 7. public에서는 실행하지 않음
+      - grep(`goal|독서 목표`, plan.md 제외): 남은 곳은 `profile_store.py`의 `DROPPED_KEYS = ("goal",)` 한 줄뿐 (예전 프로필에서 빼려면 이름이 있어야 함). 검사 스크립트는 이 상수를 써서 이름을 직접 적지 않음
+      - 정보나루 실제 호출 0번, OpenAI 실제 호출 0번
+    - 확인하지 못한 것
+      - 실제 모델이 새 '다 읽음' 기준으로 `demo_basic.json`의 다 읽음(ISBN 9788962627015)을 침묵으로 보는지. 12/17 실제 모델은 책소개에 인공지능이 나와 목표와 관련 있다며 묶음으로 봤는데, 관심 키워드에도 '인공지능'이 있어 새 기준에서도 묶음이 나올 수 있음 (실제 확인은 1번 호출, 사용자 확인 후)
+      - public의 demo 프로필에 남은 `goal`: 지시대로 지우지 않음. 불러올 때는 빠지고 다음 저장 때 DB에서도 빠짐
+      - `.claude/preview/gift_app.html`(디자인 미리보기 목업)의 '올해 목표와도 맞아요.' 문구: 이 실행에서는 `.claude/` 아래 파일 편집 권한이 없어 못 고침. 앱 코드는 아님
+      - `CONCEPT.md` 1장의 대회 필수 조건·평가 기준 인용("사용자: 대상, 목표, 선호 1개 이상 정의", "목표, 선호, 이력 중 하나를 바꾸면")은 공모 요강 문구라 그대로 둠. 이 서비스는 대상·선호(관심 주제·제외 조건·알림 강도)로 조건을 채움
+    - 남은 점
+      - Step 4-2 보류 후보(ISBN 9788962627015)의 근거가 바뀜: 전에는 '책소개에 인공지능 + 목표 AI와 데이터'였지만 이제는 '책소개에 인공지능(관심 키워드)'뿐. 분류 404(자연과학)는 관심 주제 KDC 3·5 밖이라 관련성이 더 약해짐 → 보류 시나리오로 쓸지는 근거를 다시 보고 정함
+      - `demo_basic.json` 다 읽음 이벤트는 기대(침묵)와 실제 모델(묶음 가능)이 갈릴 수 있음. 12/19 실행 기록 전에 기대를 '침묵 또는 묶음'으로 넓힐지, 관심 주제·키워드와 확실히 이어지지 않는 책으로 바꿀지 정해야 함
+- [ ] **U-3** 카드와 이유 문장의 도서관이 서로 다른 문제
+  - 증상 (12/17 실제 모델): 인기 순위 알림의 이유 문장은 하늘도서관을 안내하는데 카드는 서울도서관 대출 가능. 2단계에는 찜한 책 카드가 '대출 가능'인데 이유는 '조회 실패로 확인 못 함'이던 어긋남도 있었음 (키 승인 뒤 다시 확인한 기록 없음)
+  - 먼저 원인 찾기: `logs/step3_real_model_1217_after_fix.json`과 판단 기록(`decisions`의 확인한 사실·호출한 도구), `cards.py`가 카드 도서관을 고르는 규칙을 비교. 실제 호출 없이
+  - 고칠 방향(원인을 보고 정함): 카드가 보여 주는 도서관과 이유 문장이 같은 사실에서 나오게 (예: 카드는 에이전트가 확인한 사실의 도서관을 우선, 또는 이유 문장에 카드 도서관 정보를 넘김). 이유 문장을 코드로 지어내지는 않음
+  - 완료 기준: 가짜 모델 검사로 '확인한 사실의 도서관 = 카드 도서관' 확인, `check_cards.py`·`check_judge.py` 통과. 실제 모델 확인은 인기 순위·찜한 책 2건만(사용자 확인 후)
+  - **찾은 원인 (12/17, 실제 호출 없이 기록만 비교)**
+    - 에이전트와 카드가 대출 여부를 **각자 따로, 서로 다른 순서로** 조회했음. 카드(`cards._where`)는 판단 결과의 reason·evidence만 받고, 에이전트가 도구로 확인한 결과는 받지 않았음
+    - 인기 순위 (`logs/step3_real_model_1217.json`, `popularity_change:9791164848652:2026-12`, 보통·적극 두 번 모두 같음): 호출한 도구는 `check_book_availability`(구로 1곳, 미소장) → `find_nearby_available`(하늘도서관 1.83km 대출 가능). 에이전트는 두 번째 주 이용 도서관(서울도서관 111314)을 확인하지 않고 바로 근처로 감. 카드 코드는 '주 이용 도서관 우선순위 순 → 못 빌리면 근처' 규칙이라 구로(미소장) → 서울도서관(대출 가능)에서 멈춤. 두 결과 다 사실이지만 고른 도서관이 다름. `_after_fix.json`에서는 이 이벤트가 침묵이라 카드가 없음
+    - 찜한 책 (2단계): 카드는 감지기가 확인한 상태(payload `loan_available`)를 다시 조회하지 않고 씀. 에이전트는 키가 없어 `check_book_availability`가 '조회 실패'였고 그대로 '확인 못 함'이라고 씀. 역시 근거가 서로 다름. `_after_fix.json`(키 있음)에서는 둘 다 구로 대출 가능으로 일치
+  - **고른 방향**: 카드는 에이전트가 확인한 사실의 도서관을 우선(예시 첫째 방법). 이유 문장을 카드에 맞추는 방식(카드를 먼저 만들어 넘김)은 침묵할 이벤트에도 정보나루를 불러야 하고, 판단 흐름을 바꿔야 해서 고르지 않음. 문장은 계속 모델이 쓰고 코드는 짓지 않음
+  - WorkPlace 작업 결과 (12/17)
+    - 만든 것
+      - `judge.py`: `checked_availability(messages, isbn13)` — 에이전트 메시지에서 이 책의 `check_book_availability`·`find_nearby_available` 도구 결과(JSON)만 모음 `{"main": {lib_code: {has_book, loan_available}}, "nearby": [...] 또는 None}`. '조회 실패' 문자열은 확인한 사실로 치지 않음. 카드에 넘기고 판단 기록 `detail.checked_availability`에도 남김(추출이 실패하면 None, 카드는 예전처럼 코드가 조회)
+      - `judge.py` 프롬프트: ① 주 이용 도서관을 우선순위 순서대로 확인하고 어디에서도 못 빌릴 때만 `find_nearby_available` ② 찜한 책 이벤트의 payload `loan_available`은 감지기가 방금 확인한 사실, 다시 조회가 실패해도 이를 근거로 ③ 도서관 안내는 도구로 확인한 결과 그대로(카드도 같은 결과로 만들어짐)
+      - `cards.py`: `build_card(..., checked=None)`. 에이전트가 빌릴 수 있는 곳을 확인했으면 그 사실만으로 `where`를 만들고(주 이용 도서관 순서 → 근처), 카드가 따로 다른 도서관을 찾지 않음. 못 찾았으면 기존 규칙대로 이어서 찾되 에이전트가 확인한 도서관·근처 결과는 다시 조회하지 않음(호출 절약). `where` 항목마다 `source`(agent·code·detector)를 남김
+      - 검사: `check_cards.py`에 가짜 모델이 실제로 도구를 부르는 4가지 경우 추가 — ① 12/17 사례 재현(주 이용 A 미소장 → 근처 대출 가능, 코드 순서였다면 주 이용 B): 카드 도서관 = 근처, B 조회 0번 ② 에이전트가 A·B 확인 → 카드 B, 정보나루 호출은 에이전트 2번뿐 ③ 에이전트 조회 실패 + 찜한 책 → 확인한 사실 없음, 카드는 감지기 상태 ④ 에이전트가 못 찾음 → 코드가 B만 더 조회. `check_judge.py`는 `checked_availability` 기록과 프롬프트 3규칙 확인
+    - 확인한 것
+      - 검사 통과 (모두 임시 스키마·가짜 모델·가짜 정보나루): `check_cards`, `check_judge`, `check_actions`, `check_run_records`, `check_settings_effect`, `check_live_arrivals`, `check_inbox_page`, `check_approval_page`
+      - 정보나루 실제 호출 0번, OpenAI 실제 호출 0번. 화면 코드는 바꾸지 않음(테마 검사 대상 아님)
+    - 확인하지 못한 것
+      - 실제 모델 확인 2건(인기 순위 `popularity_change:9791164848652:2026-12`, 찜한 책 `wishlist_available:111009:9788936434120`): 사용자 확인 전이라 실행하지 않음. 예상 호출: OpenAI 판단 2번(판단 1번당 모델 응답 여러 턴), 정보나루는 인기 순위 약 4~8번(도서 상세, bookExist 주 이용 2곳, 근처면 libSrchByBook·bookExist 몇 번) + 찜한 책 1~2번. 임시 스키마에서 실행
+      - 실제 모델이 새 프롬프트대로 서울도서관까지 확인하는지: 확인하면 이유·카드 모두 서울도서관, 확인 안 하고 근처로 가도 카드는 하늘도서관으로 이유와 같아짐
+    - 남은 점
+      - 에이전트가 빌릴 곳을 못 찾았는데 코드가 이어서 찾아 빌릴 곳을 찾으면(④와 반대 경우) 이유('빌릴 곳 없음')와 카드('대출 가능')가 다시 어긋날 수 있음. 프롬프트 ①로 줄였지만 코드로 막지는 않음 → 실제 모델 확인에서 보고 필요하면 이어서 찾지 않게 바꿈
+- [x] **U-2** 신착을 주지 않는 도서관 안내
+  - 주 이용 도서관을 등록할 때(이름 검색·근처에서 찾기 둘 다) 그 도서관이 신착을 주는지 한 번만 확인(`newArrivalBook` 1번, 당일 캐시). `libCodeErr`·`libTypeErr`이면 등록은 그대로 하고 "이 도서관은 정보나루에 신착 정보가 없어 신착 알림이 오지 않습니다" 안내, 순위 목록에도 작은 표시
+  - 확인 결과는 저장해서(예: `libraries`에 열 추가 또는 별도 표, `sql/004_*.sql`, `IF NOT EXISTS`) 다시 부르지 않음. 캐시 모드·키 없음이면 '확인 못 함'으로 두고 안내하지 않음
+  - 확인: demo의 구로(111009)·서울도서관(111314)은 안내가 나오고 신대방누리(111525)는 안 나옴. 기존 캐시 응답이 있으면 그걸로, 새 호출은 일감 전체 10번 이내
+  - 완료 기준: 가짜 정보나루로 세 경우(신착 있음·없음·조회 실패) 검사, 실제 브라우저에서 등록·안내 확인, `check_settings_page.py`·`check_library_store.py`·`check_readme.py` 통과(마이그레이션이 늘면 README도)
+  - WorkPlace 작업 결과 (12/17)
+    - 만든 것
+      - `sql/004_library_arrival_support.sql`: 별도 표 `library_arrival_support(lib_code PK, provides, basis, checked_at)`, `IF NOT EXISTS`. `libraries`에 열을 더하지 않은 이유: 목록 갱신(`sync`의 DELETE)·`copy_from`(`SELECT *`)이 `libraries`를 지우고 다시 넣어도 확인 결과가 남게. 확인한 결과(있음·없음)만 넣고 '확인 못 함'은 넣지 않아 다음 등록 때 다시 확인
+      - `library_api.arrival_support(lib_code)` → (결과, 근거): ① 이 도서관의 신착 응답이 캐시(실행 중·예시, 날짜·달·쪽 상관없이 — 오류 응답은 캐시에 쓰지 않으므로 있으면 신착 제공)에 있으면 호출 없이 True ② 캐시 모드·키 없음이면 None ③ 아니면 `newArrivalBook` 첫 쪽 1번(`new_arrivals` 첫 쪽과 같은 요청이라 당일 캐시 공유) → 성공 True, `libCodeErr`·`libTypeErr` False, 그 밖의 실패 None
+      - `library_store.check_arrival_support(lib_code)`(저장된 결과 → 없으면 위 확인 → 확인되면 저장), `arrival_support(codes)`(저장된 결과만 읽음, 호출 없음)
+      - `ui/settings.py`: `_register`(이름 검색 '등록'·근처에서 찾기 '등록' 공통)에서 확인, False이면 순위 목록 바로 아래 안내 "<도서관>: 이 도서관은 정보나루에 신착 정보가 없어 신착 알림이 오지 않습니다." (한 번 보이고 다음 동작에서 사라짐). 순위 목록 이름 뒤에 작은 '신착 없음' 표시(마우스를 올리면 같은 문장). 확인 못 함·DB 오류면 안내·표시 없이 등록만. 등록 관련 경고(이미 등록·20곳 초과)도 같은 자리(`s_reg_notice`)로 옮겨 근처에서 찾기 탭에서도 보이게 (전에는 이름 검색 탭에서만 보였음)
+      - `themes/base.css`: `.nb-lib-noarrival` (점선 테두리, `--nb-ink-soft` 색, 본문 글꼴 작게) — 테마 변수만 씀
+      - 검사: `check_library_store.py`에 `check_arrival_support`(가짜 정보나루: 있음 True·없음 `libCodeErr`/`libTypeErr` False·조회 실패(연결 오류) None, 한 곳에 1번, 저장 뒤 호출 0번, `libraries`를 지워도 결과 남음, 조회 실패는 다음에 다시 확인, 감지기가 받은 다른 달·쪽 캐시가 있으면 호출 0번, 캐시 모드·키 없음은 None이고 저장 안 함, 캐시 모드여도 저장된 결과는 씀). `check_settings_page.py`에 `check_arrival_notice`(가짜 확인 결과로 이름 검색: 구로 안내·표시, 신대방누리·조회 실패 없음 / 근처에서 찾기: 서울도서관 안내·표시 / 안내는 한 번, 표시는 남음 / 다시 등록해도 다시 확인 안 함, 조회 실패였던 곳은 다시 확인 / 새 세션에서도 표시). `shot_controls.py`의 임시 스키마에 확인 결과를 넣어 화면에 '신착 없음'이 나오게
+      - 문서: README 마이그레이션 파일·출력·테이블 설명·폴더 구조, 알려진 한계에 한 문장
+    - 확인한 것
+      - 검사 통과 (모두 임시 스키마): `check_library_store`, `check_settings_page`, `check_readme`(마이그레이션 출력 4개 파일), `check_db`, `check_live_arrivals`, `check_nearby`, `check_book_search`, `check_theme`, `check_theme_select`. `shot_controls.py` '모두 테마 적용', 주 이용 도서관 화면 4테마 스크린샷에서 '신착 없음' 표시가 테마 색으로 보임
+      - 실제 브라우저(Edge, Playwright, 임시 스키마에 public 도서관 목록만 복사, 실제 정보나루 키): 구로·서울도서관을 지우고 이름으로 검색해 다시 등록 → 둘 다 안내와 '신착 없음' (`libCodeErr`, `libTypeErr`), 신대방누리를 지우고 근처에서 찾기로 다시 등록 → 안내·표시 없음(저장된 신착 응답으로 확인, 호출 0번). 스크린샷 `logs/shots/u2_register_*.png`
+      - **정보나루 실제 호출: 이 일감 전체 2번** (`newArrivalBook` 111009 1번, 111314 1번. 호출을 세는 래퍼로 기록). 가짜 검사는 모두 0번. OpenAI 호출 0번. public DB는 읽기(도서관 목록 복사)만
+    - 확인하지 못한 것
+      - 사람이 직접 보는 내장 브라우저 확인은 이 실행 환경에서 할 수 없어 Playwright로 띄운 실제 Edge로 대신함 (클릭·스크린샷)
+      - 휴대폰 폭에서 이름이 긴 도서관 + '신착 없음'이 한 줄에 들어가는지 (이름 칸은 말줄임 없이 줄바꿈될 수 있음)
+    - 남은 점
+      - 이미 등록돼 있던 도서관(예: public demo의 구로·서울도서관)은 등록할 때만 확인하므로, 지웠다 다시 등록하기 전에는 '신착 없음'이 보이지 않음. 화면을 열 때 확인되지 않은 등록 도서관을 확인하는 방법도 있으나(도서관마다 1번, 저장 뒤 0번) 이번 범위(등록할 때)를 넘어 하지 않음
+      - 감지기(`detectors.py`)가 신착을 받다 `libCodeErr`를 만나도 이 표에 남기지 않음 (지금은 '조회 실패'로 건너뜀). 필요하면 감지기도 같은 표에 남기고 다음부터 그 도서관을 건너뛰게 할 수 있음
+  - WorkPlace 작업 결과 (12/17, 2차: 사용자 피드백)
+    - 피드백: ① 방금 등록한 정독도서관(111020)에 '신착 없음'이 안 보임 ② 이름으로 검색 결과도 근처에서 찾기처럼 목록에서 바로 '등록'
+    - 원인 ①: public에 마이그레이션 004를 돌리지 않아 `library_arrival_support` 표가 없었음 → 확인이 DB 오류로 조용히 '확인 못 함'. 또 표가 생겨도 이미 등록된 도서관은 다시 등록하기 전엔 확인하지 않았음(1차 '남은 점')
+    - 만든 것
+      - public에 `uv run python -m nextbook.db` 실행 (`IF NOT EXISTS`로 `library_arrival_support` 표만 새로 생김, demo 데이터는 그대로)
+      - `ui/settings.py`: 순위 목록을 그릴 때 확인 결과가 없는 등록 도서관은 세션마다 한 번 확인(`_arrival_marks`, 시도한 곳은 `s_arrival_tried`). 확인되면 저장돼 그다음부터 호출 0번. 표시만 하고 안내 문구는 등록할 때만. 확인 실패(DB 오류 포함)는 조용히 넘기되 원인을 stderr에 남김
+      - `ui/settings.py`: 이름으로 검색 결과를 고르기 칸 + 등록 버튼에서 근처에서 찾기와 같은 목록으로 (`lib_rows` 공통 함수, 줄마다 굵은 이름 · '서울 종로구'처럼 지역과 시·군·구, 오른쪽 '등록'/'등록됨'). 이미 등록된 도서관은 목록에서 빼지 않고 '등록됨'으로. 키 `s_name_list`·`s_name_row_*`·`s_name_add_*`·`s_name_done_*`. `_add`·`s_search_pick` 없앰
+      - `themes/base.css`: 근처 목록 규칙에 `s_name_*` 선택자를 함께 붙임 (같은 줄 높이·괘선·버튼 크기·'등록됨' 점선)
+      - 검사: `check_settings_page.py` 도서관 검색 부분을 목록 기준으로(이름 · 지역 구, '등록됨' 비활성, 목록에서 등록), `check_arrival_notice`에 '예전에 등록한 도서관은 화면을 열 때 한 번 확인해 표시, 안내는 없음, 다시 부르지 않음'과 '새 세션에서는 확인 못 한 곳만 한 번 다시' 추가. `shot_controls.py` PAGES에 `libraries_search`(이름 검색 목록) 추가
+    - 확인한 것
+      - 검사 통과: `check_settings_page`, `check_library_store`, `check_readme`, `check_theme`, `check_theme_select`. `shot_controls.py` '모두 테마 적용'(새 페이지 포함), 4테마 이름 검색 목록 스크린샷이 근처 목록과 같은 모양
+      - 실제 브라우저(Edge, 임시 스키마, 실제 키): 화면을 열자 확인 결과가 없던 구로·서울도서관에 '신착 없음'(안내 문구 없음), 이름 검색 '정독' → 목록 '정독도서관 · 서울 종로구 등록' → 누르면 4순위로 등록, 안내와 '신착 없음', 그 줄은 '등록됨'. 스크린샷 `logs/shots/u2_register_111020.png`
+      - **정보나루 실제 호출: 2차 3번** (111009, 111314, 111020 각 1번), U-2 전체 5번. OpenAI 0번
+    - 확인하지 못한 것
+      - 사용자가 띄워 둔 실제 앱(public)에서의 모습: 앱 코드가 바뀌었으므로 Streamlit을 다시 띄워야 반영됨. 다시 띄우면 정독도서관은 화면을 열 때 1번 확인되어 표시됨(예상 호출: public demo의 확인 안 된 도서관 수만큼, 신대방누리는 캐시로 0번)
+    - 남은 점
+      - 확인 결과가 없는 등록 도서관이 많으면(최대 20곳) 처음 화면을 열 때 그 수만큼 호출하고 그동안 화면이 늦게 뜸. 한 번 확인되면 저장되므로 다음부터는 0번
+- [x] **U-4** 도서관 목록은 밤 11시(KST)에만 갱신
+  - 지금: `library_store`의 검색·근처 찾기 등이 `ensure_fresh()`로 30일이 지났으면 그 자리에서 갱신(약 17번 호출, 몇 분)
+  - 바꿈: 화면·도구·감지기는 있는 목록을 그대로 쓰고 갱신하지 않음. 목록이 아예 비었을 때만 "도서관 목록이 없습니다. `uv run python -m nextbook.library_store`를 실행하세요" 안내(화면·도구 모두 오류 대신 안내)
+  - 밤 갱신 명령: `uv run python -m nextbook.library_store --if-stale` (30일이 지났을 때만 갱신, 아니면 아무것도 안 함, 결과를 `logs/library_sync.log`에 한 줄). 기존 `--cache`·인자 없음 동작은 그대로
+  - 등록 방법을 README에 적음: Windows 작업 스케줄러(매일 23:00) 등록 명령, macOS/Linux·EC2는 cron(`0 23 * * *`, 서버 시간대가 UTC면 `0 14 * * *`). Step 4-3 스케줄러 항목에도 함께 적음
+  - 갱신 중 앱이 읽어도 목록이 비거나 반쯤 바뀌지 않는지 확인 (`sync`가 한 트랜잭션인지)
+  - 완료 기준: 가짜 정보나루로 '30일 안 → 호출 0번', '30일 지남 → 갱신', '목록 비었을 때 화면·도구 안내', '--if-stale 로그' 검사. 실제 정보나루 호출 0번. `check_library_store.py`·`check_readme.py` 통과
+  - WorkPlace 작업 결과 (12/17)
+    - 만든 것
+      - `library_store.py`: `ensure_fresh()`를 없앰. 읽는 함수(`all_libraries`·`library_regions`·`library_homepages`·`find_libraries_by_name`)는 갱신하지 않고, 목록이 아예 비었을 때만 `LibraryListEmpty`(문구 `EMPTY_MESSAGE` = "도서관 목록이 없습니다. uv run python -m nextbook.library_store를 실행하세요"). `LibraryAPIError`를 이어받아, 따로 잡지 않는 곳(카드의 근처 찾기 등)은 지금처럼 '조회 실패'로 넘어감
+      - 밤 갱신 `--if-stale`(`sync_if_stale`): 비었거나 30일이 지났을 때만 `sync`, 아니면 호출 없이 끝. 결과를 `logs/library_sync.log`에 `YYYY-MM-DD HH:MM:SS KST  갱신|건너뜀|실패: …` 한 줄. 실패(정보나루·DB 연결·마이그레이션)면 이전 목록 그대로, 종료 코드 1. 키가 없거나 캐시 모드면 예전 자동 갱신처럼 저장된 응답으로. `--cache`·인자 없는 동작은 그대로
+      - 안내: 도구 `find_nearby_available`는 안내 문구를 그대로 돌려줌('조회 실패' 아님). 화면은 주 이용 도서관 '이름으로 검색'(검색 결과 자리)·'근처에서 찾기'(지도 위, 이때 '반경 안에 없음' 문구는 뺌), 알림함 '근처 다시 찾기'에서 오류 대신 안내. 도서 검색·즐겨찾기는 목록 없이도 동작(도서관마다 직접 조회, 홈페이지 링크만 없음)이라 그대로
+      - README '도서관 목록' 절: 자동 생성 설명을 고치고 '밤 갱신 (--if-stale, 선택)' 추가 — Windows 작업 스케줄러(PowerShell `Register-ScheduledTask`, 작업 폴더 지정이라 따옴표 문제 없음, 매일 23:00), macOS/Linux·EC2 cron `0 23 * * *`(UTC 서버면 `0 14 * * *`), 로그 예시. `check_readme.py`의 실행해야 생기는 경로에 `logs/library_sync.log` 추가
+      - 검사: `check_library_store.py`를 새 동작으로 다시 씀, `check_settings_page.py`에 `check_empty_list` 추가, `check_tools.py`에 빈 목록 안내 추가. `check_nearby.py`·`check_tools.py`는 빈 임시 스키마에서 자동 갱신에 기대던 부분을 `sync()` 직접 호출(가짜 정보나루)로 바꿈
+    - 확인한 것
+      - `check_library_store.py` 통과 (가짜 정보나루, 임시 스키마·임시 캐시·임시 로그 폴더): 빈 목록이면 읽는 함수 4개 모두 안내·호출 0번 / `--if-stale`(README와 같은 `python -m … --if-stale`을 runpy로) 빈 목록 → 153곳 저장(호출 2번) / 0일·29일 → '건너뜀' 호출 0번 / 30일 지나도 읽기는 호출 0번·이전 목록 / 31일 → 갱신(호출 10번, 빠진 도서관 삭제) / 키 없음 → 저장된 응답으로 호출 0번 / 호출 실패 + 캐시 있음 → 캐시로 대신 / 캐시도 없음 → '실패' 한 줄·종료 코드 1·이전 목록 유지(호출 6번에서 멈춤) / DB 연결 실패도 '실패' 한 줄·종료 코드 1. 실행마다 로그는 꼭 한 줄
+      - **갱신 중 읽기**: `sync`는 `db.connect()` 한 블록(트랜잭션 하나)에서 upsert와 삭제를 하고 끝에 커밋. 검사에서 삭제 직후·커밋 직전에 다른 연결(앱과 같은 방식)로 읽으면 이전 152곳·이전 이름, 커밋 뒤에는 151곳·새 이름 (PostgreSQL READ COMMITTED: 커밋 전 변경은 다른 연결에 보이지 않음)
+      - `check_settings_page.py` 통과: 목록이 빈 채로 이름 검색·근처에서 찾기·알림함 근처 다시 찾기가 안내만, 오류 없음, 외부 호출 0번
+      - 그 밖 통과: `check_readme`, `check_tools`, `check_nearby`, `check_cards`, `check_events`, `check_book_search`, `check_live_arrivals`, `check_inbox_page`, `check_db`, `check_judge`, `check_compare`, `check_run_records`, `check_actions`. `shot_controls.py` '모두 테마 적용'
+      - 실제 브라우저(Edge, Playwright, 빈 임시 스키마, 정보나루 키 비우고 캐시 모드): 테마 4종에서 이름 검색 '구로' → 안내, 근처에서 찾기 → 지도 위 안내 하나만, 오류 상자 0개. 스크린샷 `logs/shots/u4_empty_<theme>_<name|near>.png`
+      - **정보나루 실제 호출 0번, OpenAI 0번.** public DB는 건드리지 않음(모두 임시 스키마)
+    - 확인하지 못한 것
+      - 실제 스케줄러 등록과 23:00 실행: Windows 작업 스케줄러·cron에 등록하지 않음(사용자 PC·서버 설정을 바꾸는 일이라). README의 `Register-ScheduledTask` 명령도 실행해 보지 않음
+      - 실제 정보나루로 `--if-stale` 갱신(약 17번 호출): public 목록은 12/16 것이라 30일 안이므로 지금 돌리면 '건너뜀'
+    - 남은 점
+      - 작업 스케줄러는 기본으로 로그인해 있을 때만 돔. PC가 꺼져 있거나 로그아웃 상태면 그날은 건너뜀(30일 기준이라 다음 날 다시 시도). EC2 cron이 본 운영
+      - 갱신 중에는 `libraries` 행에 잠금이 걸려, 같은 때 `copy_from`이나 두 번째 갱신을 돌리면 끝날 때까지 기다림 (읽기는 막히지 않음)
+- [ ] **U-5** 주소로 기준점 정하기 (카카오 로컬 API)
+  - 사용자 준비: 카카오 개발자(developers.kakao.com)에서 앱을 만들고 REST API 키 발급, 앱 설정에서 카카오맵(로컬) 사용 설정. 키는 `.env`의 `KAKAO_REST_API_KEY` (`.env.example`에는 빈 칸과 설명)
+  - 주 이용 도서관 페이지 '근처에서 찾기' 지도 위에 주소·장소 검색 칸: 주소 검색(`/v2/local/search/address.json`) 결과가 없으면 키워드 장소 검색(`/v2/local/search/keyword.json`)으로. 결과 목록(최대 5개, 이름·주소)에서 고르면 기준점·이름이 그곳으로, 지도도 그곳으로 이동
+  - 키가 없으면 검색 칸 대신 "주소 검색은 카카오 API 키가 있어야 합니다" 한 줄 (심사자 환경에서도 앱이 깨지지 않음). 오류·결과 없음·호출 한도는 안내
+  - 입력한 주소는 카카오에만 보내고 로그·DB에 원문을 남기지 않음 (저장하는 건 고른 곳의 좌표와 이름뿐). 응답은 파일 캐시에 남기지 않음
+  - 완료 기준: 가짜 응답으로 검사(주소 있음·키워드로 찾음·결과 없음·키 없음·오류), 테마 4종 적용(`shot_controls.py`의 PAGES에 추가), 실제 키로 주소 2개(도로명·지번)와 장소 이름 1개 확인(키를 받은 뒤), README의 키 표에 추가
+- [x] **U-6** 강조색을 테마별로
+  - 지금: `.streamlit/config.toml`의 `primaryColor`(A 필사본 붉은색)가 CSS가 닿지 않는 곳(포커스 테두리 등)에 모든 테마로 남음
+  - 테마 4종 × 모든 페이지에서 그 붉은색이 남는 곳을 찾아(키보드 Tab 포커스, 체크박스·라디오·슬라이더·펼침 목록·탭 밑줄·진행 표시 등) 목록으로 적고, `base.css`에서 `--nb-accent`로 덮음
+  - CSS로 끝까지 못 덮는 곳은 이유와 함께 남은 점에 적음
+  - 완료 기준: 네 테마에서 포커스·선택 표시가 그 테마 강조색 (스크린샷 비교), `shot_controls.py` '모두 테마 적용'
+  - WorkPlace 작업 결과 (12/17)
+    - 찾는 방법: Streamlit을 명령줄 `--theme.primaryColor "#ff00ff"`(표시용 자홍, config.toml은 그대로)로 띄우면, 테마 CSS는 보라·자홍을 쓰지 않으므로(`check_theme.py`가 막음) 화면에 자홍 계열이 보이는 곳 = primaryColor가 남은 곳. 테마 4종 × 앱 9화면(`shot_controls.PAGES`) + 위젯 모음(앱에 아직 없는 슬라이더·토글·진행 표시·스피너·긴 글자 칸 등, 스피너가 도는 상태 따로)에서 ① 평소 모든 요소(::before·::after 포함) ② Tab 키로 포커스를 옮길 때마다 그 위젯 전체 ③ 마우스 올림(탭·체크박스·라디오·펼침 목록 제목·메뉴·버튼·입력 칸·슬라이더·링크) ④ 고르기 목록 펼침의 계산된 스타일을 잼
+    - **찾은 곳 (고치기 전, 테마 4종 모두 같음, 40곳을 묶으면 아래 8가지)**
+      1. 키보드 포커스 고리: 반투명 둥근 고리(`box-shadow 0 0 0 0.2rem`, primaryColor 50%). 버튼(주·보조, 모든 페이지: 저장·불러오기·새로 고침·근처 다시 찾기·검색·등록 등), 'Skip to main content' 링크(모든 페이지 첫 Tab), 펼침 목록 제목(알림함 판단 기록·알리지 않은 책), 탭(주 이용 도서관), 여러 개 고르기의 지우기 버튼(선호 설정 대주제), 본문 링크
+      2. 체크박스 포커스: 상자에 같은 고리 (환경설정 승인 행동 3개). 줄에는 노란 바탕(이건 primaryColor가 아니라 Streamlit 고정색)
+      3. 슬라이더 손잡이 포커스 고리 (위젯 모음: 슬라이더·고르기 슬라이더)
+      4. 탭 글자색(평소·마우스 올림·선택)과 선택한 탭 아래 막대 (주 이용 도서관 '이름으로 검색'·'근처에서 찾기')
+      5. 진행 표시 채운 부분 (위젯 모음)
+      6. 긴 글자 칸(text_area) 포커스 때 바깥 상자 테두리 (위젯 모음)
+      7. (primaryColor 아님, 같이 고침) 라디오·체크박스·토글 키보드 포커스의 노란 줄 바탕, 진행 표시 바탕(config.toml `secondaryBackgroundColor` = A 필사본 종이), 긴 글자 칸의 둥근 흰 상자, 'Skip to main content'의 흰 둥근 상자·기본 글꼴
+      8. 남지 않은 곳(이미 base.css가 덮음): 체크박스·라디오·토글 선택 색, 슬라이더 손잡이·값 글자, 글자 입력 칸 포커스 밑줄, 고르기 목록 펼침, 펼침 목록 제목 마우스 올림, 스피너(도는 상태에서 자홍 없음)
+    - 만든 것
+      - `themes/base.css` '포커스·선택 표시는 테마 강조색 (U-6)' 덩어리 (테마 변수만): 키보드 포커스는 `body :focus-visible:not(input):not(textarea)`에 각진 2px `--nb-accent` 테두리(outline) + 고리(box-shadow) 없앰. 글자 입력 칸은 빼고(밑줄이 강조색이 됨), 마우스로 누를 때는 보이지 않음. 탭은 목록이 넘침을 잘라 테두리를 안쪽(`outline-offset: -2px`)으로. 체크박스·토글·라디오는 react-aria가 줄에 붙이는 `data-focus-visible`로 노란 바탕을 없애고 상자·막대·동그라미에 강조색 테두리(Streamlit은 라디오·토글에는 노란 줄 바탕만 있고 테두리는 없었음). 슬라이더 손잡이도 `data-focus-visible`로. 탭 글자(평소 잉크, 마우스 올림·선택 강조색)·선택 막대 강조색. 진행 표시 채움 강조색·바탕 `--nb-paper-deep`·각진 모서리. 긴 글자 칸은 다른 입력 칸처럼 밑줄만, 포커스 때 강조색 밑줄. 고르기(selectbox) 포커스 밑줄도 다른 입력 칸과 같게. 'Skip to main content'는 테마 종이·잉크·글꼴·각진 모서리. 새 테마 변수는 필요 없었음(모두 `--nb-accent`·`--nb-ink`·`--nb-paper(-deep)`)
+      - `.streamlit/config.toml`: 값은 그대로, 설명 주석만 지금 상태로
+      - `scripts/check_accent.py` (새 검사): 위 '찾는 방법'을 그대로 돌림. 남은 곳이 있으면 목록·종료 코드 1, 없으면 'primaryColor 남은 곳 없음'. `--shots --label=before|after`는 실제 config.toml 색으로 Tab 포커스 모습을 종류별(버튼·주 버튼·체크박스·라디오·탭·펼침 목록·메뉴·링크·슬라이더·글자·숫자·고르기·여러 개 고르기·긴 글자)로 잘라 `logs/shots/accent_<label>_<theme>_<종류>.png`, before는 브라우저에서 U-6 덩어리만 빼고 찍음(고치기 전 base.css와 같음). `--compare`는 테마마다 before·after를 한 장 `logs/shots/accent_compare_<theme>.png`로. 알림함은 보는 사용자의 책을 따르므로 예시 사용자 inbox_demo의 테마도 같이 바꿈. `--dom`은 위젯 모음의 구조 출력(선택자 고르기용)
+      - `scripts/accent_gallery.py`: 검사용 위젯 모음 페이지(`?theme=<id>`). 앱 화면이 아니고 DB·외부 호출 없음. 앞으로 슬라이더·토글·진행 표시·긴 글자 칸을 앱에 넣어도 테마가 입혀져 있는지 미리 봄
+      - `scripts/check_theme.py`: 위 규칙(포커스 고리, 체크박스·라디오·토글, 슬라이더, 탭, 진행 표시, 긴 글자 칸)이 base.css에 있는지 정적 검사 추가
+    - 확인한 것
+      - `check_accent.py` 고치기 전: 테마 4종 모두 위 40곳(묶으면 1~6). 고친 뒤: 테마 4종 × 앱 9화면 + 위젯 모음·스피너 상태 전부 **'primaryColor 남은 곳 없음'** (알림함은 예시 사용자의 테마를 바꾸는 수정 뒤 4테마 다시 확인, 역시 없음)
+      - 스크린샷 비교 `logs/shots/accent_compare_<theme>.png` (테마 4종, 종류 14가지, 왼쪽 고치기 전·오른쪽 고친 뒤): 고치기 전에는 모든 테마에서 버튼·펼침 목록·체크박스·탭·슬라이더 포커스가 붉은 둥근 고리이고 탭 밑줄이 붉은색(여권 테마의 청록 화면에서 특히 뚜렷), 고친 뒤에는 네 테마 모두 그 테마 강조색(필사본 주서 붉은색 `#8c2a1b`, 선장본 인주 `#b23a22`, 여권 청록 `#24675f`, 선물 포장 리본 다홍 `#b52a22`)의 각진 테두리·밑줄
+      - `shot_controls.py` 테마 4종 '모두 테마 적용', `check_theme.py`(새 정적 검사 포함)·`check_theme_select.py` 통과
+      - 그 밖 통과: `check_settings_page`, `check_inbox_page`, `check_approval_page`, `check_book_search`, `check_nearby`, `check_library_store`, `check_live_arrivals`, `check_db`, `check_cards`, `check_judge`, `check_tools`, `check_events`, `check_actions`, `check_prefilter`, `check_settings_effect`, `check_run_records`, `check_compare`, `check_readme`
+      - **정보나루 실제 호출 0번, OpenAI 0번.** 모두 임시 스키마(public은 건드리지 않음)
+    - 확인하지 못한 것
+      - 사람이 직접 보는 내장 브라우저 확인: 이 실행 환경에서는 할 수 없어 Playwright로 띄운 실제 Edge(키보드 Tab·마우스 올림·스크린샷)로 대신함
+      - 마우스로 누른 뒤(:focus-visible이 아닌 포커스)의 모습은 따로 재지 않음. Streamlit 1.68은 마우스 포커스에 primaryColor를 쓰지 않음(Tab 검사에서 테두리·글자색이 걸리지 않음)
+      - 지도(folium) iframe 안: Streamlit 테마가 닿지 않는 별도 문서라 이 검사 대상이 아님(지도 버튼 모양은 `map_style.py`가 테마 변수로 그림)
+    - 남은 점
+      - CSS로 끝까지 못 덮은 곳: primaryColor가 남은 곳은 이번 검사 범위(앱 화면 + 위젯 모음)에서 없음. 다만 테마가 `clip-path`로 리본 모양을 낸 요소(선물 포장의 주 버튼 '저장', 필사본·선물 포장의 메뉴 항목)는 포커스 테두리(outline)가 모양 밖이라 잘려 보이지 않음(고치기 전 붉은 고리도 똑같이 잘려 안 보였음). 이 요소들은 포커스 때 바탕색이 바뀌는 것(선물 포장 주 버튼)이나 메뉴 위치로만 알 수 있음 → 테마별로 리본 안쪽에 표시(예: 글자 밑줄)를 넣는 일은 테마 CSS 일감(U-9 클릭 효과와 함께)으로 남김
+      - 탭 포커스 테두리를 안쪽으로 그려서 선택한 탭 글자 양 끝에 테두리가 살짝 겹침(스크린샷 tab 행). 읽는 데 문제는 없음
+      - 덮는 규칙은 **Streamlit 내부 구조(data-testid·react-aria data 속성·탭 막대가 탭 안 첫 div라는 점)**에 기대므로 Streamlit을 올리면 `check_accent.py`를 다시 돌려야 함
+      - 화면에 늘 그려지지 않는 것은 검사하지 못함: 실행 중 표시(오른쪽 위 Running 아이콘)·`st.toast`·`st.status`·날짜 고르기 달력 등. 앱이 지금 쓰지 않는 위젯이고, 쓰게 되면 위젯 모음에 넣어 `check_accent.py`로 확인
+      - 'Skip to main content' 글자는 Streamlit이 넣는 영어 문구라 CSS로 바꾸지 않음(가리고 ::after로 바꾸면 화면 낭독기가 두 문장을 읽음). 모양만 테마로
+      - primaryColor 말고 config.toml의 다른 A 필사본 값도 조금 남음: 꺼진 체크박스·라디오 동그라미와 토글 손잡이의 바탕(`backgroundColor` #efe2c4)·테두리(`textColor` 20%). 필사본·선장본·선물 포장은 종이색과 가까워 티가 거의 안 나고 여권(녹회색 종이)에서만 조금 누렇게 보임. 이번 일감(primaryColor) 밖이라 그대로 둠, 고치려면 같은 방식으로 `--nb-paper`·`--nb-ink-soft`로 덮으면 됨
+      - 사이드바(어두운 표지) 안의 포커스 테두리도 `--nb-accent`라, 여권(남색 표지 위 청록)처럼 표지와 강조색이 비슷한 어둡기인 테마에서는 메뉴 아래 버튼의 포커스가 덜 보임(여권 비교 스크린샷 button 행 '새로 고침'에서 확인, 선물 포장은 초록 표지 위 다홍이라 잘 보임). 메뉴 항목은 종이 쪽지 위라 잘 보임. 필요하면 사이드바만 `--nb-accent-ink`로 바꾸는 방안
+- [ ] **U-7** 휴대폰에서 상단 겹침
+  - 지금: 375px 폭에서 Streamlit 상단 바(사이드바 열기 버튼 등)가 스크롤한 글 위에 겹침 (`toolbarMode = "minimal"`로 Deploy·메뉴는 이미 숨김)
+  - 사이드바 열기 버튼은 남기되(메뉴로 가는 유일한 길) 글을 가리지 않게: 상단 바 바탕을 테마 종이색으로 하거나, 버튼만 작은 테마 그림으로 띄우는 등. 데스크톱 모양은 바뀌지 않게
+  - 완료 기준: 테마 4종 × 320·375·768px에서 스크롤 전후 스크린샷, 글이 가려지지 않고 메뉴를 열 수 있음
+- [ ] **U-8** 선물 포장 기간(12/1~12/25)이 끝나면 이전 책으로
+  - 선물 포장으로 바꿀 때 그 전 테마를 프로필에 함께 저장(예: `ui_theme_before_event`). 기간이 끝나면 그 테마로 보이고, 기간 뒤 다른 설정을 저장해도 `ui_theme`이 기본 책으로 덮이지 않게
+  - 이전 값이 없으면(처음부터 선물 포장) 기본 책. 기간 중 다시 다른 책을 고르면 이전 값은 지움
+  - 완료 기준: 날짜를 바꿔 넣는 검사(12/24·12/26·이듬해 12/1)로 보이는 테마와 저장값 확인, `check_theme.py`·`check_theme_select.py` 통과
+- [x] **U-9** 테마별 클릭(탭) 효과
+  - 지금: 모든 버튼이 같은 눌림 효과. 테마마다 어울리는 눌림을 CSS로 (예시 방향 — 필사본: 잉크 번짐, 선장본: 붉은 낙관 찍힘, 여권: 도장 쾅, 선물 포장: 리본 반짝). AI 티 나는 효과(네온·그라데이션 빛) 금지, CONCEPT.md 3장 ③ 따름
+  - 새 그림·값은 테마 변수로 만들어 네 CSS에 모두 채움(`theme.REQUIRED_VARS`), `prefers-reduced-motion`이면 효과 없음
+  - 완료 기준: 실제 브라우저에서 네 테마 버튼을 눌러 확인(가능하면 짧은 녹화), `check_theme.py`·`shot_controls.py` 통과
+  - WorkPlace 작업 결과 (12/17)
+    - 만든 것
+      - `themes/base.css` '테마별 클릭 효과 (U-9)': 모든 버튼(`stBaseButton-*`, 꺼진 버튼 제외)의 `::after`에 테마 그림을 겹침. 누르는 순간 바로 나타나 `@keyframes nb-press`로 시작 모양 → 끝 모양으로 움직이고(transition 없음, 짧게 탭해도 보임), 손을 떼면 0.5초 동안 흐려짐. 보조 버튼은 곱하기(multiply)로 종이에 스민 듯, 주 버튼은 누르면 바탕이 짙은 잉크라 그냥 겹침. 기존 내려앉음·안쪽 그림자는 그대로. 버튼에 `position: relative`를 더함(그림 자리 기준)
+      - 새 테마 변수 7개(`theme.REQUIRED_VARS`, 네 테마 CSS 모두 채움): `--nb-press-mark`(SVG data URI, 쉼표로 여러 장), `--nb-press-place`·`--nb-press-size`(그림 수만큼), `--nb-press-from`·`--nb-press-to`(transform), `--nb-press-motion`(길이 + 속도 곡선), `--nb-press-opacity`
+        - 필사본: 주서 붉은 잉크 방울(튄 방울 셋)이 가운데에서 0.2배 → 1배로 번짐, 0.34초, 진하기 0.42
+        - 선장본: 백문 사각 낙관(인주 바탕에 한지색 획)이 오른쪽 아래 귀퉁이에 1.2배로 떠 있다가 꾹 내려앉음, 0.16초 가속, 0.85. 처음엔 오른쪽 가운데 크게 두었더니 '불러오기'의 '기'를 가려서 작게(높이 56%) 귀퉁이로 옮김
+        - 여권: 청록 두 겹 둥근 도장(점선 고리·가운데 띠·방사 눈금)이 1.9배·-18도에서 -10도로 쾅 내려찍고 살짝 눌렸다 돌아옴(곡선이 목표를 넘는 cubic-bezier), 0.22초, 0.7
+        - 선물 포장: 버튼 양 끝에 금박(#b8913a)·다홍 네모별이 0.6배 → 1배로 톡 튀어나옴, 0.3초, 0.95. 빛 번짐 없는 납작한 별
+      - `prefers-reduced-motion: reduce`: `::after`를 `display: none` (효과 없음, 내려앉지 않는 기존 규칙도 그대로)
+      - `scripts/check_theme.py`: 클릭 효과 정적 검사 추가 (`::after` 그림·자리·크기·끝 모양이 테마 변수, 꺼진 버튼 제외, 동작 줄이기면 없음, 테마마다 그림이 SVG data URI이고 자리·크기 값이 그림 수만큼, drop-shadow·blur·그라데이션 없음)
+      - `scripts/shot_press.py` (새): 실제 Edge(Playwright)에서 테마 4종 × 환경설정의 보조 버튼 '불러오기'·주 버튼 '저장'을 마우스로 누른 채 누르기 전·누른 직후·누르고 있는 중·뗀 직후를 잘라 찍고(`logs/shots/press_<theme>_<보조|주>_<0before|1pressed|2held|3released>.png`), 테마마다 녹화 `logs/shots/press_<theme>.webm`. 누르는 중 `::after` 계산된 스타일(그림·진하기·애니메이션 이름·:active)을 재고, 뗀 뒤 사라짐, '동작 줄이기'(emulate_media)면 `display: none`을 확인. '저장'은 버튼 밖으로 끌어서 떼므로 저장되지 않음. 임시 스키마(shot_controls의 준비 그대로)
+      - `ui/theme.py` 설명·`CONCEPT.md` 3장 ③ 클릭 효과 줄을 지금 상태로
+    - 확인한 것
+      - `shot_press.py` 테마 4종 '클릭 효과 모두 확인': 누르는 중 `:active`·애니메이션 `nb-press`·테마 진하기(0.42/0.85/0.7/0.95), 뗀 뒤 0.7초에 opacity 0, 동작 줄이기면 `display: none`. 스크린샷을 직접 봄: 필사본은 글자 뒤로 붉은 잉크 번짐(글자 읽힘), 선장본은 글 끝 귀퉁이 낙관(주 버튼 짙은 바탕에서도 보임), 여권은 글자 위 반투명 청록 도장(글자 읽힘), 선물 포장 주 버튼(리본 모양)은 양 끝 금박·다홍 별
+      - `check_theme.py` 통과(변수 31개), `shot_controls.py` 테마 4종 **'모두 테마 적용'**
+      - `check_accent.py`: 첫 실행에서 '주 이용 도서관 근처에서 찾기' 탭 마우스 올림 1곳(테마 1종, primaryColor 고리)이 걸렸고, 그 화면만 다시 돌리니(`--page=libraries_near`) 테마 4종 모두 'primaryColor 남은 곳 없음'. 이번 변경은 버튼(`stBaseButton-*`)만 건드리고 탭(`stTab`)은 건드리지 않아, 탭 클릭 뒤 포커스 상태가 한 번 남은 검사 쪽 흔들림으로 봄(전체를 다시 돌리지는 않음)
+      - **정보나루 실제 호출 0번, OpenAI 0번.** 모두 임시 스키마(public은 건드리지 않음)
+    - 확인하지 못한 것
+      - 사람이 직접 보는 내장 브라우저 확인: 이 실행 환경에서는 할 수 없어 Playwright로 띄운 실제 Edge(마우스 누름·스크린샷·녹화)로 대신함. 녹화(webm)는 만들었지만 이 환경에서 재생해 보지는 못함(스크린샷 네 순간으로 움직임을 확인)
+      - 휴대폰 터치(탭) 때 `:active`: 데스크톱 마우스로만 확인. iOS Safari는 페이지에 터치 처리기가 없으면 `:active`가 붙지 않는데 Streamlit(React)이 터치 처리기를 달아 붙을 것으로 보이나 실제 기기로는 보지 못함
+      - 앱의 다른 버튼(알림함 승인·거절, 즐겨찾기·도서관 순위 같은 작은 그림 버튼, 사이드바 버튼): 같은 규칙이 모든 `stBaseButton-*`에 걸리지만 눌러 찍은 것은 환경설정 두 버튼뿐
+    - 남은 점
+      - CSS만으로는 아주 짧은 클릭(누름이 수십 ms)에서 움직임이 끝까지 보이지 않음: 누르는 동안만 `:active`라서, 누르는 즉시 그림이 나타나 뗀 뒤 0.5초 흐려지게 해 '찍힌 것'은 늘 보이지만 번짐·내려찍는 움직임은 잘림. 끝까지 보이게 하려면 JavaScript로 클래스를 붙여야 함(테마 틀은 JS를 쓰지 않는 원칙이라 하지 않음)
+      - 아주 좁은 버튼(32px '현재 위치로', 20px 그림 버튼)에서는 그림이 작게 찍힘. 선장본 낙관과 선물 포장 별은 버튼 높이 기준이라 좁은 버튼에서 글자와 조금 겹칠 수 있음
+      - 여권 도장은 글자 위에 겹침(진하기 0.7, 곱하기라 글자는 읽힘). 가리는 게 거슬리면 `--nb-press-place`를 오른쪽으로 옮기면 됨
+      - 동작 줄이기 규칙의 `animation: none`은 누름 규칙(선택자가 더 구체적)에 져서 계산값에는 `nb-press`가 남지만 `display: none`이라 그려지지 않음
+      - U-6이 남긴 '리본 모양(clip-path) 요소 포커스 표시'는 이번에 다루지 않음
+      - 순서상 U-7·U-8보다 먼저 함(같은 `themes/*.css`를 건드리는 U-7은 진행 중이 아님)
+    - 추가 변경 (12/17, 사용자 요청: 클릭할 때 커서도 움직이게, 버튼뿐 아니라 어디를 클릭해도 효과)
+      - 위 '만든 것'의 버튼 `::after` 방식을 없애고 바꿈 (버튼 `position: relative`도 뺌). 위 '남은 점'의 짧은 클릭에서 움직임이 잘리는 문제, 좁은 버튼에서 그림이 작게 찍히는 문제, 여권 도장이 버튼 글자를 덮는 문제는 이 방식으로 없어짐
+      - 어디든 클릭: 누른 좌표는 CSS로 알 수 없어 `theme.CLICK_JS`(작은 JavaScript, `st.html(..., unsafe_allow_javascript=True)`)를 `theme.apply()`가 페이지마다 넣음. `pointerdown`(마우스 왼쪽·터치·펜)마다 `.nb-click-mark`(48px, `position: fixed`, 클릭 통과)를 누른 좌표 가운데로 body에 붙이고, 사라지는 애니메이션이 끝나면(또는 2초 뒤) 지움. 다시 실행돼도 처리기는 창마다 한 번(`window.__nbClickMark`), 동작 줄이기면 붙이지 않음(CSS에서도 `display: none`), 밖으로 보내는 것 없음. 스크립트를 담은 칸은 `:has(.nb-click-js)`로 숨겨 자리를 차지하지 않음. 표지 애니메이션은 여전히 CSS만(테마 틀의 'JS 없음' 원칙에서 클릭 좌표만 예외)
+      - 움직임: `nb-press`(테마 시작 → 끝 모양) 뒤 0.45초부터 `nb-press-fade` 0.5초. 손을 일찍 떼도 끝까지 보임. 테마 변수는 그대로 7개, 선장본 낙관은 누른 자리 가운데(높이 70%), 선물 포장 별은 누른 자리 왼쪽 위·오른쪽 아래(72%)로 값만 바꿈. 버튼 위·빈 곳 어디서나 같은 그림이라 곱하기(multiply)는 빼고 그냥 겹침
+      - 커서: 누르는 동안(`body:active`, body 안 어디를 눌러도 됨) 같은 테마 커서 그림의 끝점을 (2, 30) → (5, 27)로 바꿔 그림이 왼쪽 아래로 3px 내려감(펜·붓·도장을 꾹 누르는 느낌). 새 그림 없음, 마우스 기기에서만, 글자 입력 칸은 누를 때도 글자 커서
+      - `check_theme.py`: 클릭 효과 정적 검사를 새 방식으로(`.nb-click-mark`가 테마 변수, 사라짐 애니메이션, 동작 줄이기면 없음, `CLICK_JS`가 pointerdown·창마다 한 번·동작 줄이기·외부 호출 없음, 스크립트 칸 숨김, 누르는 동안 커서), 허용 커서 값에 `5 27` 추가
+      - `shot_press.py`를 새로 씀: 테마 4종 × 네 곳(사이드바 보조 버튼 '불러오기', 주 버튼 '저장', 제목 글자, 책 페이지 밖 오른쪽 빈 곳)을 누르고 누르기 전·직후·누르는 중·뗀 직후를 누른 자리 둘레로 찍음 + 녹화
+      - 확인한 것: `shot_press.py` 테마 4종 × 네 곳 모두 통과 — 누른 좌표에 표시 1개(좌표 일치, 애니메이션 `nb-press, nb-press-fade`, 테마 진하기), 누르는 중 커서 끝점 `5 27`·뗀 뒤 `2 30`, 뗀 직후에도 표시가 남아 움직임이 이어짐, 1.5초 뒤 0개, 스크립트 칸 `display: none`, 동작 줄이기면 0개. 스크린샷을 직접 봄(선장본 제목 위 낙관, 여권 빈 책상 위 도장, 선물 포장 사이드바 버튼 둘레 별, 필사본 주 버튼 위 잉크). 처음 돌릴 때 '빈 곳' 좌표(40, 420)가 선물 포장에서는 사이드바 글자 칸이어서 커서가 글자 커서로 남았음(의도대로) → 빈 곳을 오른쪽 책상(1060, 420)으로 옮겨 다시 확인. `check_theme.py`·`check_theme_select.py` 통과, `shot_controls.py` 테마 4종 '모두 테마 적용'. 정보나루·OpenAI 호출 0번, 임시 스키마
+      - 확인하지 못한 것: 커서가 내려앉는 모습 자체는 스크린샷에 커서가 찍히지 않아 계산된 `cursor` 값으로만 확인. 실제 휴대폰 탭(터치에서는 커서가 없고 표시만 찍힘)과 지도(folium) iframe 안 클릭(다른 문서라 표시가 붙지 않음)은 보지 못함. 녹화(webm)는 재생해 보지 못함. 이 변경 뒤 `check_accent.py`는 다시 돌리지 않음(버튼 `::after`를 없앤 것과 body에 붙는 표시뿐이라 primaryColor와 관계없음)
+      - 남은 점: 글자를 끌어 고르거나 슬라이더를 끌 때도 처음 누른 자리에 표시가 찍힘. 아주 빠르게 여러 번 누르면 표시가 겹쳐 쌓였다가 각각 지워짐
+- [ ] **U-10** 실제로 써 보며 불편한 점 찾기 (U-1~U-9 뒤)
+  - 내장 브라우저로 처음 방문 → 표지 → 알림함 → 도서 검색 → 즐겨찾기 → 선호 설정 → 주 이용 도서관 → 환경설정을 사용자 입장에서 한 바퀴 (데스크톱·375px)
+  - 찾은 것을 목록으로 적고, 작게 고칠 수 있는 것은 고치고 나머지는 우선순위와 함께 남김
+  - 완료 기준: 찾은 것 목록과 고친 것·남긴 것이 이 문서에 있음
 
 ## 4단계 — 개인화 검증, 실행 기록, 재현성 (12/19 토)
 
@@ -369,7 +612,7 @@
   - 백업 (EBS 스냅샷 또는 `pg_dump`)
   - [ ] 스케줄러: 실시간 감지기를 하루 1번 아침(KST)에 실행 (EC2 cron 또는 systemd 타이머, `uv run python -m nextbook.detectors <user_id>`)
     - 정보나루 데이터가 하루 1번 갱신되므로 1번이면 충분
-    - 도서관 목록은 감지기가 쓸 때 30일이 지났으면 자동 갱신되므로 따로 등록하지 않음
+    - 도서관 목록 갱신도 함께 등록 (U-4, 12/17): `uv run python -m nextbook.library_store --if-stale`를 매일 23:00 KST. 30일이 지났을 때만 갱신, 결과는 `logs/library_sync.log`에 한 줄. EC2 cron은 서버 시간대가 UTC면 `0 14 * * *`(KST면 `0 23 * * *`), Windows는 작업 스케줄러(README '밤 갱신'). 화면·도구·감지기는 더는 그 자리에서 갱신하지 않음
     - 실행 결과와 오류는 `logs/`에 남김
     - 처음에는 찜한 책 대출 가능과 반납 기한만 감지. 신착 감지는 아래 사전 조건을 넣은 뒤에 켬
   - [ ] 신착 실시간 감지 켜기 전 사전 조건 (12/16 결정: 앱이 안정된 뒤에 켬, 개발 중에는 재생 시나리오로만 확인)
@@ -397,7 +640,10 @@
     - 확인하지 못한 것
       - 실제 정보나루 응답으로 실행 (호출 금지). 같은 등록일 안에서 순서가 날마다 바뀌면 이미 본 책에서 너무 일찍 멈출 수 있음 (실제 순서 안정성 미확인)
       - 실제 LLM 판단과 스케줄러(cron·systemd)에서의 실행
-    - 남은 점: 쪽수 상한을 넘은 오래된 새 책은 다음 실행에서 이미 본 책에서 멈추므로 받지 않음 (상한의 의도대로 버려짐). 관심 밖으로 거른 책은 판단 기록(decisions)에 남기지 않고 `seen_arrivals`에만 남음. `.env.example`·README에 새 환경 변수 3개를 아직 적지 않음
+    - 남은 점: 쪽수 상한을 넘은 오래된 새 책은 다음 실행에서 이미 본 책에서 멈추므로 받지 않음 (상한의 의도대로 버려짐). 관심 밖으로 거른 책은 판단 기록(decisions)에 남기지 않고 `seen_arrivals`에만 남음
+    - 문서화 (12/17): `.env.example`에 `NEXTBOOK_LIVE_ARRIVALS`(비움=꺼짐)·`NEXTBOOK_ARRIVAL_MAX_PAGES=3`·`NEXTBOOK_DAILY_JUDGE_LIMIT=10`과 설명 추가. README에 '실시간 감지기' 절 추가(실행 명령, 기본은 찜한 책·반납 기한만, 신착 켜기와 기준선·멈추기·관심 필터·하루 상한), 마이그레이션 파일·출력·테이블에 `003_seen_arrivals.sql`·`seen_arrivals` 반영, 알려진 한계 문장을 '가짜 응답·가짜 판단으로만 점검, 실제 실행은 아직'으로 고침
+      - `check_readme.py`: 절 순서에 '실시간 감지기' 추가. 마이그레이션 출력은 `sql/` 파일 목록으로 비교(전에는 앞 두 파일만 부분 비교해서 003이 빠진 README도 통과했음). 코드가 읽는 `NEXTBOOK_*` 변수 3개가 `.env.example`에 있고 값이 코드 기본값과 같으며 README에 설명이 있는지 검사. 통과
+      - 남은 점: 감지기 실행 결과를 `logs/`에 남기는 부분(스케줄러 항목)은 아직 없음
 - [ ] **Step 4-4** README (설치, 실행 방법, 예시 데이터, 정보나루 출처 표기)
   - 심사자 재현: Docker로 pgvector 포함 PostgreSQL 실행 → 마이그레이션 → 캐시 모드로 이벤트 재생
   - WorkPlace 작업 결과 (12/17)
