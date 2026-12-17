@@ -106,13 +106,14 @@ def check_detectors() -> None:
 
     arrivals = [{"isbn13": "9780000000040", "bookname": "신착 책", "class_no": "004"}]
     loan_state = {"available": False}
-    with mock.patch.object(library_api, "new_arrivals", return_value=arrivals), \
+    # 신착은 detect_all에 들어가지 않는다 (따로 처리, 기본 꺼짐: scripts/check_live_arrivals.py)
+    with mock.patch.object(library_api, "new_arrivals", side_effect=AssertionError("신착 API 호출")), \
          mock.patch.object(library_api, "book_exists", side_effect=lambda lib, isbn: {
              "lib_code": lib, "isbn13": isbn, "has_book": True,
              "loan_available": loan_state["available"], "basis": "조회일 전날의 대출 상태"}):
         events = detectors.detect_all("sample", today)
         types = sorted(e["type"] for e in events)
-        assert types == ["due_soon", "due_soon", "new_arrival"], types  # 찜한 책은 아직 대출 불가
+        assert types == ["due_soon", "due_soon"], types  # 찜한 책은 아직 대출 불가
         stages = sorted(e["payload"]["stage"] for e in events if e["type"] == "due_soon")
         assert stages == ["D-1", "D-3"], stages
         for e in events:
@@ -120,7 +121,7 @@ def check_detectors() -> None:
         assert all(e["source"] == "live" for e in events)
 
         report = replay.process(events, handler=lambda e: None)
-        assert len(report.handled) == 3
+        assert len(report.handled) == 2
         assert len(replay.process(detectors.detect_all("sample", today), lambda e: None).handled) == 0
 
         loan_state["available"] = True  # 찜한 책이 대출 가능해짐
@@ -137,21 +138,22 @@ def check_detectors() -> None:
         events = detectors.detect_all("sample", today)
         assert sorted(e["type"] for e in events) == ["due_soon", "due_soon"]
 
-    # 신착: 최근 3일(12/13~)만 보고, 신착을 주지 않는 도서관이 있어도 다른 도서관은 계속
+    # 신착: 신착을 주지 않는 도서관이 있어도 다른 도서관은 계속 (첫 실행이라 기준선)
     profile = ps.load_profile("sample")
     ps.save_profile({**profile, "libraries": [{"lib_code": "bad", "lib_name": "미제공"},
                                               {"lib_code": "111", "lib_name": "테스트"}]})
-    seen = {}
-    def fake_arrivals(lib_code, month=None, since=None, max_pages=3):
-        seen[lib_code] = since
+    seen = []
+    def fake_arrivals(lib_code, month=None, since=None, max_pages=None, stop_at=None):
+        seen.append((lib_code, month))
         if lib_code == "bad":
             raise library_api.LibraryAPIError("libCodeErr")
         return arrivals
     with mock.patch.object(library_api, "new_arrivals", side_effect=fake_arrivals):
-        events = detectors.detect_new_arrivals(ps.load_profile("sample"), "2026-12", today)
-    assert len(events) == 1 and seen == {"bad": "2026-12-13", "111": "2026-12-13"}, seen
+        summary = detectors.collect_new_arrivals(ps.load_profile("sample"), today)
+    assert summary == {"baseline": 1, "queued": 0, "failed": ["bad"]}, summary
+    assert seen == [("bad", "2026-12"), ("111", "2026-12"), ("111", "2026-11")], seen
     ps.save_profile(profile)
-    print("실시간 감지기 OK (신착 최근 3일, 찜한 책 대출 가능, D-3/D-1, API 실패 시 나머지 계속)")
+    print("실시간 감지기 OK (찜한 책 대출 가능, D-3/D-1, API 실패 시 나머지 계속, 신착은 따로)")
 
 
 if __name__ == "__main__":

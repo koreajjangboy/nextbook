@@ -74,7 +74,7 @@ def check_functions() -> None:
     assert theme.kst_today(datetime(2026, 12, 25, 15, 0)) == date(2026, 12, 26)  # 시간대 없으면 UTC
     print("kst_today OK (UTC 15:00 = KST 다음 날 0시 경계)")
 
-    base = profile_store._seed(USER)
+    base = profile_store.read_seed(USER)
     assert "event_theme" not in base, "예전 '이벤트 자동 켜기' 항목은 없앰"
     profile_store.validate_profile({**base, "ui_theme": GIFT})
     try:

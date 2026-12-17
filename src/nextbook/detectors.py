@@ -1,7 +1,8 @@
 """실시간 감지기: 정보나루와 프로필을 확인해 이벤트를 만든다.
 
 만든 이벤트는 재생기와 같은 처리 흐름(replay.process)을 거친다.
-- 신착 입고: 주 이용 도서관의 이번 달 신착 (newArrivalBook)
+- 신착 입고 (기본 꺼짐, NEXTBOOK_LIVE_ARRIVALS=1로 켬): 주 이용 도서관의 이번 달·지난달 신착
+  (newArrivalBook). 기준선, 이미 본 책에서 멈추기, 관심 필터, 하루 판단 상한과 다음 날 이월
 - 찜한 책 대출 가능: 도서관별 대출 가능 여부를 이전 상태와 비교 (bookExist)
 - 반납 기한 임박: 프로필의 대출 중인 책, 반납일 3일 전(D-3)과 1일 전(D-1)
 인기 순위 변화(popularity_change)는 재생 시나리오에서만 쓴다.
@@ -12,7 +13,7 @@
 import sys
 from datetime import date, timedelta
 
-from nextbook import history_store, library_api, profile_store
+from nextbook import config, history_store, library_api, profile_store
 from nextbook.events import make_event_id, now_iso, today_kst
 
 DUE_SOON_STAGES = (3, 1)  # 반납일 D-3, D-1에 한 번씩
@@ -34,35 +35,134 @@ def _book_from_entry(entry: dict) -> dict:
     return {"isbn13": entry["isbn13"], "bookname": entry.get("title") or entry["isbn13"]}
 
 
-ARRIVAL_LOOKBACK_DAYS = 3  # 하루 한 번 감지하므로, 며칠 놓쳐도 되도록 여유를 둔다
+# ---------------------------------------------------------------- 신착 (기본 꺼짐)
+# 켜기: NEXTBOOK_LIVE_ARRIVALS=1. 흐름은 두 단계다.
+# 1) collect_new_arrivals: 도서관마다 이번 달·지난달 신착을 최신순으로 받다가 이미 본 책이 나오면 멈추고,
+#    새 책을 '본 책'(seen_arrivals)에 대기(pending)로 넣는다. 처음 보는 도서관은 기준선(baseline)만 잡는다.
+#    등록일과 정보나루 반영 사이에 약 2주 시차가 있어 지난달 목록에도 새 책이 늦게 나타나므로 두 달을 본다.
+# 2) process_arrival_queue: 대기 중인 책을 오래된 것부터 꺼내 관심 필터 → 처리 흐름(사전 필터 → 판단).
+#    LLM 판단은 하루(KST) 상한까지, 나머지는 대기로 남아 다음 날 먼저 처리된다.
 
 
-def detect_new_arrivals(profile: dict, month: str | None = None,
-                        today: date | None = None) -> list[dict]:
-    """주 이용 도서관마다 최근 며칠 사이 등록된 신착 도서를 이벤트로 만든다.
+def arrival_months(today: date) -> list[str]:
+    """신착을 확인할 달: 이번 달과 지난달 (yyyy-mm)."""
+    last_month = today.replace(day=1) - timedelta(days=1)
+    return [today.strftime("%Y-%m"), last_month.strftime("%Y-%m")]
 
-    같은 책은 event_id가 같으므로 이미 처리했으면 처리 흐름에서 건너뛴다.
-    신착 정보를 주지 않는 도서관이 있어도 다른 도서관은 계속 본다.
+
+def collect_new_arrivals(profile: dict, today: date | None = None) -> dict:
+    """주 이용 도서관의 새 신착을 대기열에 넣는다. 신착 API만 부르고 LLM은 부르지 않는다.
+
+    - 처음 보는 도서관: 두 달 신착을 모두 기준선으로만 기록 (알리지 않음). 한 달이라도 받지 못하면
+      아무것도 기록하지 않아 다음 실행에서 다시 기준선을 잡는다.
+    - 본 적 있는 도서관: 달마다 이미 본 책이 나오면 멈춤. 한 달을 받다 실패하면 그 달은 기록하지 않아
+      다음 실행에서 처음부터 다시 받는다 (뒤쪽 책을 놓치지 않게).
+    - 신착 정보를 주지 않는 도서관이 있어도 다른 도서관은 계속 본다.
     """
     user_id = profile["user_id"]
-    since = ((today or today_kst()) - timedelta(days=ARRIVAL_LOOKBACK_DAYS)).isoformat()
-    events = []
-    for lib in profile["libraries"]:
-        lib_code = lib["lib_code"]
+    today = today or today_kst()
+    months = arrival_months(today)
+    summary = {"baseline": 0, "queued": 0, "failed": []}
+    for lib in profile.get("libraries", []):
+        lib_code, lib_name = lib["lib_code"], lib.get("lib_name")
+        label = lib_name or lib_code
         try:
-            books = library_api.new_arrivals(lib_code, month, since=since)
-        except library_api.LibraryAPIError as e:
-            print(f"  신착 감지 건너뜀 ({lib.get('lib_name') or lib_code}): {e}")
-            continue
-        for book in books:
-            if not book.get("isbn13"):
+            if not history_store.library_has_seen_arrivals(user_id, lib_code):
+                books = {m: library_api.new_arrivals(lib_code, m) for m in months}
+                n = history_store.add_seen_arrivals(user_id, lib_code, lib_name, books, "baseline", today)
+                summary["baseline"] += n
+                print(f"  신착 기준선 ({label}): {n}권을 본 책으로 기록, 알리지 않음")
                 continue
-            events.append(_event(
-                user_id, "new_arrival",
-                make_event_id("new_arrival", lib_code, book["isbn13"]),
-                {"lib_code": lib_code, "lib_name": lib.get("lib_name"), "book": book},
-            ))
-    return events
+            seen = history_store.seen_arrival_isbns(user_id, lib_code)
+            for month in months:
+                books = library_api.new_arrivals(
+                    lib_code, month, stop_at=lambda b: b.get("isbn13") in seen)
+                n = history_store.add_seen_arrivals(
+                    user_id, lib_code, lib_name, {month: books}, "pending", today)
+                seen |= {b["isbn13"] for b in books if b.get("isbn13")}
+                summary["queued"] += n
+        except library_api.LibraryAPIError as e:
+            summary["failed"].append(lib_code)
+            print(f"  신착 감지 건너뜀 ({label}): {e}")
+    return summary
+
+
+def _arrival_event(user_id: str, row: dict) -> dict:
+    book = {**row["book"], "isbn13": row["isbn13"]}
+    if not book.get("bookname"):
+        book["bookname"] = row["isbn13"]
+    return _event(
+        user_id, "new_arrival",
+        make_event_id("new_arrival", row["lib_code"], row["isbn13"]),
+        {"lib_code": row["lib_code"], "lib_name": row.get("lib_name"), "book": book},
+    )
+
+
+def process_arrival_queue(user_id: str, judge_handler, today: date | None = None,
+                          limit: int | None = None) -> dict:
+    """대기 중인 신착을 처리한다. judge_handler는 사전 필터를 통과한 이벤트를 판단하는 처리기(LLM).
+
+    - 관심 KDC·세부 KDC·키워드 어디에도 맞지 않으면 'filtered' (LLM에 보내지 않음, 상한에 세지 않음)
+    - 오늘(KST) LLM 판단 수가 상한(limit, 기본 config.daily_judge_limit)에 닿으면 나머지는 대기로 둠
+    - 처리 흐름이 예외 없이 끝난 책만 'done'. 실패하면 그 책과 남은 책은 대기로 남고 멈춘다
+    """
+    from nextbook import prefilter
+    from nextbook.replay import process
+
+    today = today or today_kst()
+    limit = config.daily_judge_limit() if limit is None else limit
+    profile = profile_store.load_profile(user_id) or {}
+    interests = profile.get("interests")
+    judged_today = history_store.arrivals_judged_on(user_id, today)
+    summary = {"filtered": 0, "done": 0, "judged": 0, "deferred": 0, "error": None}
+
+    reached = {"llm": False}
+
+    def counting_judge(event):
+        reached["llm"] = True
+        return judge_handler(event)
+
+    handler = prefilter.make_handler(counting_judge)
+    for row in history_store.pending_arrivals(user_id):
+        if not prefilter.matches_interests(row["book"], interests):
+            history_store.finish_arrival(user_id, row["lib_code"], row["isbn13"], "filtered", today)
+            summary["filtered"] += 1
+            continue
+        if summary["error"] or judged_today >= limit:
+            summary["deferred"] += 1  # 다음 실행(다음 날)에 먼저 처리
+            continue
+        reached["llm"] = False
+        try:
+            report = process([_arrival_event(user_id, row)], handler)
+        except Exception as e:  # 판단 실패: 완료로 표시하지 않고 대기로 남긴다
+            summary["error"] = f"{row['isbn13']}: {e}"
+            summary["deferred"] += 1
+            print(f"  신착 처리 실패, 대기로 남김 ({row['isbn13']}): {e}")
+            continue
+        if report.rejected:
+            summary["error"] = f"{row['isbn13']}: {report.rejected[0][1]}"
+            summary["deferred"] += 1
+            continue
+        history_store.finish_arrival(user_id, row["lib_code"], row["isbn13"], "done", today,
+                                     llm_judged=reached["llm"])
+        summary["done"] += 1
+        if reached["llm"]:
+            judged_today += 1
+            summary["judged"] += 1
+    return summary
+
+
+def run_new_arrivals(user_id: str, judge_handler, today: date | None = None) -> dict | None:
+    """신착 감지가 켜져 있으면 모으고 처리한다. 꺼져 있으면 신착 API를 부르지 않고 None."""
+    if not config.live_arrivals_enabled():
+        return None
+    profile = profile_store.load_profile(user_id)
+    if profile is None:
+        raise ValueError(f"프로필 없음: {user_id}")
+    today = today or today_kst()
+    collected = collect_new_arrivals(profile, today)
+    processed = process_arrival_queue(user_id, judge_handler, today)
+    return {**collected, **processed}
 
 
 def detect_wishlist_available(profile: dict, today: date | None = None) -> list[dict]:
@@ -130,13 +230,13 @@ def detect_due_soon(profile: dict, today: date | None = None) -> list[dict]:
 
 
 def detect_all(user_id: str = "sample", today: date | None = None) -> list[dict]:
-    """모든 감지기를 돌린다. 정보나루 호출이 실패한 감지기는 건너뛰고 나머지는 계속한다."""
+    """찜한 책 대출 가능과 반납 기한 감지기를 돌린다. 정보나루 호출이 실패한 감지기는 건너뛴다.
+    신착은 하루 판단 상한·대기열이 있어 따로 처리한다 (run_new_arrivals, 기본 꺼짐)."""
     profile = profile_store.load_profile(user_id)
     if profile is None:
         raise ValueError(f"프로필 없음: {user_id}")
     today = today or today_kst()
     runs = (
-        ("신착 입고", lambda: detect_new_arrivals(profile, today.strftime("%Y-%m"), today)),
         ("찜한 책 대출 가능", lambda: detect_wishlist_available(profile, today)),
         ("반납 기한", lambda: detect_due_soon(profile, today)),
     )
@@ -153,11 +253,24 @@ def main() -> None:
     from nextbook.replay import process
 
     user_id = sys.argv[1] if len(sys.argv) > 1 else "sample"
-    print(f"실시간 감지: user={user_id}, {today_kst().isoformat()} (KST)")
+    today = today_kst()
+    print(f"실시간 감지: user={user_id}, {today.isoformat()} (KST)")
     from nextbook import judge, prefilter
 
-    report = process(detect_all(user_id), handler=prefilter.make_handler(judge.make_handler()))
+    judge_handler = judge.make_handler()
+    report = process(detect_all(user_id, today), handler=prefilter.make_handler(judge_handler))
     print(report.summary())
+
+    arrivals = run_new_arrivals(user_id, judge_handler, today)
+    if arrivals is None:
+        print("신착 감지 꺼짐 (켜려면 NEXTBOOK_LIVE_ARRIVALS=1)")
+        return
+    print(f"신착: 기준선 {arrivals['baseline']}권, 새로 대기 {arrivals['queued']}권, "
+          f"관심 밖 {arrivals['filtered']}권, 처리 {arrivals['done']}권(LLM 판단 {arrivals['judged']}권), "
+          f"다음으로 이월 {arrivals['deferred']}권")
+    if arrivals["error"]:
+        print(f"신착 처리 실패: {arrivals['error']}")
+        sys.exit(1)
 
 
 if __name__ == "__main__":

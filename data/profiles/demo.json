@@ -55,12 +55,6 @@
       "수험서"
     ]
   },
-  "goal": {
-    "start": "2027-01-01",
-    "end": "2027-12-31",
-    "target_count": 12,
-    "topic": "AI와 데이터"
-  },
   "alert_level": "normal",
   "approval_required": [
     "reservation_guide",

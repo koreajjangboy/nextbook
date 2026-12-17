@@ -22,6 +22,7 @@ SCHEMA = f"check_{uuid.uuid4().hex[:8]}"
 os.environ["NEXTBOOK_DB_SCHEMA"] = SCHEMA
 
 import requests  # noqa: E402
+from psycopg.types.json import Jsonb  # noqa: E402
 from streamlit.testing.v1 import AppTest  # noqa: E402
 
 from nextbook import db, library_api, profile_store  # noqa: E402
@@ -54,6 +55,25 @@ def seed_libraries() -> None:
             conn.execute(
                 "INSERT INTO libraries (lib_code, lib_name, address, region, synced_at) VALUES (%s, %s, %s, %s, now())",
                 (code, name, address, region))
+
+
+def seed_old_profile() -> None:
+    """예전에 저장된 프로필처럼, 지금은 쓰지 않는 필드가 남은 demo 프로필을 DB에 직접 넣는다 (save_profile을 거치지 않음)."""
+    demo = json.loads((PROFILE_DIR / f"{USER}.json").read_text(encoding="utf-8"))
+    old = {**demo, **{key: {"start": "2027-01-01", "end": "2027-12-31", "target_count": 12, "topic": "예전 값"}
+                      for key in profile_store.DROPPED_KEYS}}
+    with db.connect() as conn:
+        conn.execute("INSERT INTO profiles (user_id, data) VALUES (%s, %s)", (USER, Jsonb(old)))
+    assert set(raw_profile(USER)) - set(demo) == set(profile_store.DROPPED_KEYS)
+    loaded = profile_store.load_profile(USER)
+    assert loaded == demo, "불러올 때 쓰지 않는 필드는 빠지고 나머지는 그대로"
+    print(f"예전 프로필 불러오기 OK (DB에 남은 {list(profile_store.DROPPED_KEYS)}는 무시, 오류 없음)")
+
+
+def raw_profile(user_id: str) -> dict:
+    """load_profile을 거치지 않은 DB 저장값 그대로."""
+    with db.connect() as conn:
+        return conn.execute("SELECT data FROM profiles WHERE user_id = %s", (user_id,)).fetchone()["data"]
 
 
 def new_app(page: str = "settings_page.py") -> AppTest:
@@ -124,8 +144,8 @@ def check_load(at: AppTest) -> dict:
     assert [w.key for w in at.main.multiselect] == ["s_kdc", "s_ex_kdc"], "제외할 독자 대상은 뺌"
     assert at.multiselect(key="s_kdc").options[0] == "총류", "대주제는 이름으로 고름"
     assert any("제목·소개" in c.value for c in at.caption), "제외 키워드 아래 짧은 안내"
-    assert "독서 목표" not in [h.value for h in at.header], "독서 목표는 화면에서 뺌"
-    assert not [x for x in at.date_input if x.key and x.key.startswith("s_goal")]
+    assert not at.date_input, "날짜 입력 칸 없음"
+    assert set(at.session_state["s_base"]) == set(demo), "예전에 저장된 쓰지 않는 필드는 불러올 때 빠짐"
     assert at.session_state["s_use_point"]
     assert not [c for c in at.checkbox if c.key == "s_use_point"], "'기준점 사용' 체크박스는 뺌"
     assert not [n for n in at.number_input if n.key in ("s_lat", "s_lon")], "위도·경도 칸은 뺌"
@@ -134,7 +154,7 @@ def check_load(at: AppTest) -> dict:
     assert abs(at.session_state["s_lat"] - 37.48525) < 1e-9
     assert at.session_state["s_label"] == "구로디지털단지역" and at.session_state["s_radius"] == 3
     assert "근처 도서관" not in [h.value for h in at.header], "지도는 주 이용 도서관 페이지(근처에서 찾기)로 옮김"
-    print("처음 열면 demo 프로필 불러오기 OK (도서관 3곳, 주제, 제외, 기준점, 독서 목표 없음)")
+    print("처음 열면 demo 프로필 불러오기 OK (도서관 3곳, 주제, 제외, 기준점, 예전 필드는 빠짐)")
     return demo
 
 
@@ -146,32 +166,34 @@ def check_libraries(at: AppTest) -> None:
     at.text_input(key="s_search_q").set_value("가상")
     run(at.button(key="s_search").click())
     assert len(at.session_state["s_search_results"]) == 2
-    assert not at.button(key="s_add").disabled, "20곳 전에는 등록 가능"
+    # 검색 결과는 근처에서 찾기와 같은 목록: 줄마다 이름 · 지역 구, 오른쪽 '등록' (고르기 칸 없음)
+    assert not at.selectbox, "고르기 칸 대신 목록"
+    assert any("검색 결과 2곳" in c.value for c in at.caption)
+    rows = [m.value for m in at.markdown if "nb-near-name" in m.value]
+    assert len(rows) == 2 and "가상 둘째 도서관" in rows[0] and "· 경기 가상시" in rows[0], rows
+    assert "가상 첫째 도서관" in rows[1] and "· 서울 가상구" in rows[1], rows
+    assert at.button(key="s_name_add_900001").label == "등록" and not at.button(key="s_name_add_900001").disabled, \
+        "20곳 전에는 등록 가능"
     # 삭제 → 2곳, 우선순위가 다시 매겨짐
     run(at.button(key="s_del_111314").click())
     assert lib_codes(at) == ["111009", "111525"]
     assert [x["priority"] for x in at.session_state["s_libs"]] == [1, 2]
-    # 이미 등록된 도서관은 검색 결과에서 고를 수 없음
+    # 이미 등록된 도서관은 목록에 '등록됨'(누를 수 없음)으로
     at.text_input(key="s_search_q").set_value("신대방 누리")  # 띄어쓰기 무시
     run(at.button(key="s_search").click())
     assert len(at.session_state["s_search_results"]) == 1
-    assert not [b for b in at.button if b.key == "s_add"], "고를 도서관이 없으면 등록 버튼 없음"
-    assert not [x for x in at.selectbox if x.key == "s_search_pick"]
-    assert any("모두 이미 등록" in x.value for x in at.info)
+    done = at.button(key="s_name_done_111525")
+    assert done.label == "등록됨" and done.disabled
+    assert not [b for b in at.button if b.key == "s_name_add_111525"]
     assert lib_codes(at) == ["111009", "111525"]
-    # 검색 결과에서 골라 등록 → 3순위
+    # 목록에서 '등록' → 3순위, 그 줄은 '등록됨'으로
     at.text_input(key="s_search_q").set_value("가상")
     run(at.button(key="s_search").click())
-    pick = [r["lib_code"] for r in at.session_state["s_search_results"]].index("900002")
-    at.selectbox(key="s_search_pick").set_value(pick)  # 가상 둘째 도서관
-    run(at.button(key="s_add").click())
+    run(at.button(key="s_name_add_900002").click())  # 가상 둘째 도서관
     assert lib_codes(at) == ["111009", "111525", "900002"], lib_codes(at)
-    assert not at.button(key="s_add").disabled, "3곳이어도 20곳 전이면 등록 가능"
-    # 방금 등록한 도서관은 목록에서 빠지고 남은 것이 골라져 있음
-    options = at.selectbox(key="s_search_pick").options
-    assert len(options) == 1 and "가상 첫째" in options[0], options
-    assert at.selectbox(key="s_search_pick").label == "검색 결과 1곳"
-    assert at.session_state["s_search_pick"] == [r["lib_code"] for r in at.session_state["s_search_results"]].index("900001")
+    assert at.button(key="s_name_done_900002").disabled
+    assert not at.button(key="s_name_add_900001").disabled, "3곳이어도 20곳 전이면 등록 가능"
+    assert settings.place_text({"region": None, "address": None}) == "주소 없음"
     # 우선순위 바꾸기: 신대방누리를 1순위로
     run(at.button(key="s_up_111525").click())
     assert lib_codes(at) == ["111525", "111009", "900002"]
@@ -183,7 +205,7 @@ def check_libraries(at: AppTest) -> None:
     # 검색 버튼 없이 엔터만 쳐도 검색 (검색어 입력 → 다시 실행)
     run(at.text_input(key="s_search_q").set_value("구로"))
     assert [r["lib_code"] for r in at.session_state["s_search_results"]] == ["111009"], "엔터로 검색"
-    print("도서관 검색·등록 OK (최대 20곳, 등록된 도서관은 검색 결과에서 뺌, 삭제, 우선순위 변경)")
+    print("도서관 검색·등록 OK (근처 찾기와 같은 목록, 최대 20곳, 등록된 도서관은 '등록됨', 삭제, 우선순위 변경)")
     run(at.button(key="s_save").click())
     assert not at.error, [e.value for e in at.error]
     assert at.button(key="s_save").label == "완료"
@@ -317,13 +339,13 @@ def check_save_and_reload(at: AppTest, demo: dict) -> None:
         "interests": {"kdc": ["0", "3"], "dtl_kdc": demo["interests"]["dtl_kdc"], "keywords": ["인공지능", "머신 러닝"]},
         # 제외할 독자 대상도 화면에서 뺐으므로 저장된 값 그대로
         "exclude": {"add_code": demo["exclude"]["add_code"], "dtl_kdc": ["8"], "keywords": []},
-        "goal": demo["goal"],  # 독서 목표는 화면에 없으므로 저장된 값 그대로
         "alert_level": "active",
         "approval_required": ["reservation_guide", "kakao_message"],
     }
     assert saved == expected, json.dumps(saved, ensure_ascii=False, indent=1)
     assert set(saved) == set(demo), "프로필 키 구성이 demo.json과 같아야 함 (jsonb라 순서는 보존되지 않음)"
-    for key in ("interests", "exclude", "goal", "home_point"):
+    assert set(raw_profile(USER)) == set(demo), "DB에 남아 있던 예전 필드는 저장할 때 빠짐"
+    for key in ("interests", "exclude", "home_point"):
         assert set(saved[key]) == set(demo[key]), key
     assert set(saved["libraries"][2]) == set(demo["libraries"][0])
     assert saved["read_books"] == demo["read_books"] and saved["loans"] == demo["loans"], "화면 밖 항목 유지"
@@ -438,6 +460,119 @@ def check_gps_button() -> None:
     print("현재 위치 버튼 OK (응답을 기다리는 안내 표시)")
 
 
+def check_arrival_notice() -> None:
+    """U-2: 등록할 때 신착 제공 여부를 한 번 확인. 없음(구로 libCodeErr·서울도서관 libTypeErr)이면 안내와 '신착 없음' 표시,
+    있음(신대방누리)·확인 못 함(조회 실패)이면 안내 없음. 이름 검색·근처에서 찾기 둘 다. 가짜 정보나루 확인 결과를 씀."""
+    answers = {"111009": (False, "libCodeErr"), "111314": (False, "libTypeErr"),
+               "111525": (True, "response"), "900001": (None, "newArrivalBook 호출 실패, 캐시 없음: 연결 실패"),
+               "900002": (False, "libCodeErr")}
+    asked: list[str] = []
+
+    def fake_support(code):
+        asked.append(code)
+        return answers[code]
+
+    with db.connect() as conn:  # 근처에서 찾기 목록에 보이게 서울도서관만 위치를 줌
+        conn.execute("DELETE FROM library_arrival_support")
+        conn.execute("UPDATE libraries SET latitude = 37.5101, longitude = 127.0201 WHERE lib_code = '111314'")
+    settings._libraries_within.clear()
+    before = profile_store.load_profile(USER)
+    # 확인 기능(또는 표)이 생기기 전에 등록해 둔 도서관 (12/17 정독도서관처럼 확인 결과가 없음)
+    old = {"lib_code": "900002", "lib_name": "가상 둘째 도서관", "address": "경기도 가상시 2", "priority": 1}
+    profile_store.save_profile({**before, "home_point": {"lat": 37.51, "lon": 127.02, "label": "회사"},
+                                "libraries": [old]})
+
+    def marked(at: AppTest) -> list[str]:
+        rows = [m.value for m in at.markdown if "nb-lib-name" in m.value]
+        return [lib_codes(at)[i] for i, r in enumerate(rows) if "nb-lib-noarrival" in r]
+
+    def notices(at: AppTest) -> list[str]:
+        return [x.value for x in at.info if settings.NO_ARRIVALS in x.value]
+
+    with mock.patch.object(library_api, "arrival_support", fake_support):
+        at = new_app("libraries_page.py")
+        # 확인 결과가 없는 등록 도서관: 화면을 열 때 한 번 확인해 표시 (안내 문구는 등록할 때만)
+        assert lib_codes(at) == ["900002"] and marked(at) == ["900002"] and not notices(at), marked(at)
+        assert asked == ["900002"], asked
+        run(at)
+        assert asked == ["900002"], "확인한 뒤에는 다시 부르지 않음"
+        run(at.button(key="s_del_900002").click())
+        assert lib_codes(at) == [] and marked(at) == []
+        # 이름으로 검색 → 구로 등록: 신착 없음 안내와 표시, 등록은 그대로
+        run(at.text_input(key="s_search_q").set_value("구로"))
+        run(at.button(key="s_name_add_111009").click())
+        assert lib_codes(at) == ["111009"], "신착이 없어도 등록은 함"
+        assert len(notices(at)) == 1 and "구로" in notices(at)[0], [x.value for x in at.info]
+        assert marked(at) == ["111009"]
+        # 신대방누리(신착 있음): 안내·표시 없음
+        run(at.text_input(key="s_search_q").set_value("신대방"))
+        run(at.button(key="s_name_add_111525").click())
+        assert lib_codes(at) == ["111009", "111525"] and not notices(at) and marked(at) == ["111009"]
+        # 조회 실패(확인 못 함): 안내·표시 없음, 저장하지 않음. 화면을 다시 그려도 이 세션에서는 다시 시도하지 않음
+        run(at.text_input(key="s_search_q").set_value("가상 첫째"))
+        run(at.button(key="s_name_add_900001").click())
+        assert lib_codes(at)[-1] == "900001" and not notices(at) and marked(at) == ["111009"]
+        # 근처에서 찾기 → 서울도서관 등록: 신착 없음 안내(순위 목록 아래라 이 탭에서도 보임)
+        at.session_state["s_lib_tab"] = settings.LIB_TABS[1]
+        run(at)
+        run(at.button(key="s_near_add_111314").click())
+        assert lib_codes(at)[-1] == "111314" and len(notices(at)) == 1, [x.value for x in at.info]
+        assert marked(at) == ["111009", "111314"]
+        # 안내는 한 번만 보이고, 표시는 남음
+        run(at)
+        assert not notices(at) and marked(at) == ["111009", "111314"]
+        assert asked == ["900002", "111009", "111525", "900001", "111314"], asked
+        # 지웠다 다시 등록해도 저장된 결과로 (다시 확인하지 않음). 조회 실패였던 곳은 등록할 때 다시 확인
+        run(at.button(key="s_del_111009").click())
+        at.session_state["s_lib_tab"] = settings.LIB_TABS[0]
+        run(at)
+        run(at.text_input(key="s_search_q").set_value("구로"))
+        run(at.button(key="s_name_add_111009").click())
+        assert len(notices(at)) == 1 and "111009" in marked(at)
+        run(at.button(key="s_del_900001").click())
+        run(at.text_input(key="s_search_q").set_value("가상 첫째"))
+        run(at.button(key="s_name_add_900001").click())
+        assert asked == ["900002", "111009", "111525", "900001", "111314", "900001"], asked
+        # 새 세션: 저장된 표시는 호출 없이 보이고, 확인 못 한 곳(900001)만 한 번 다시 확인
+        run(at.button(key="s_save").click())
+        fresh = new_app("libraries_page.py")
+        assert set(marked(fresh)) == {"111009", "111314"} and not notices(fresh)
+        assert asked[6:] == ["900001"], asked
+        run(fresh)
+        assert len(asked) == 7
+    profile_store.save_profile(before)
+    print("신착 없는 도서관 안내 OK (구로·서울도서관은 안내와 '신착 없음', 신대방누리·확인 못 함은 없음, "
+          "이름 검색·근처에서 찾기 둘 다, 같은 도서관은 다시 확인하지 않음, 예전에 등록한 도서관은 화면을 열 때 한 번 확인)")
+
+
+def check_empty_list() -> None:
+    """U-4: 도서관 목록이 비었으면 화면은 갱신하지 않고(호출 0번) 오류 대신 만드는 명령을 안내한다.
+    주 이용 도서관(이름 검색·근처에서 찾기)과 알림함 '근처 다시 찾기'. 마지막 검사라 목록을 비워도 됨."""
+    from nextbook import library_store
+    from nextbook.ui import inbox
+    with db.connect() as conn:
+        conn.execute("DELETE FROM libraries")
+    settings._libraries_within.clear()
+    settings._homepages_cached.clear()
+    msg = library_store.EMPTY_MESSAGE
+    at = new_app("libraries_page.py")
+    assert lib_codes(at), "등록된 도서관 순위 목록은 그대로 보임 (홈페이지 링크만 없음)"
+    run(at.text_input(key="s_search_q").set_value("구로"))
+    assert at.session_state["s_search_results"] is None
+    assert [x.value for x in at.info if x.value == msg] == [msg], [x.value for x in at.info]
+    assert not at.error, [e.value for e in at.error]
+    at.session_state["s_lib_tab"] = settings.LIB_TABS[1]
+    run(at)
+    assert msg in [x.value for x in at.info] and not at.error, ([x.value for x in at.info], [e.value for e in at.error])
+    assert not [x for x in at.info if "반경 안에" in x.value], "목록이 없을 때 '반경 안에 없음'은 보이지 않음"
+    state: dict = {}
+    profile = {"home_point": {"lat": 37.5, "lon": 127.0, "label": "회사"}, "nearby_radius_km": 3, "libraries": []}
+    with mock.patch.object(inbox.st, "session_state", state):
+        inbox._search_nearby(1, "9780000000001", profile)
+    assert state["i_nearby"][1] == msg, state
+    print(f"빈 도서관 목록 안내 OK (이름 검색·근처에서 찾기·알림함 근처 다시 찾기 모두 '{msg}', 오류 없음, 호출 0번)")
+
+
 def main() -> None:
     seed_libraries()
     with mock.patch.object(library_api, "DATA4LIBRARY_API_KEY", ""), \
@@ -445,6 +580,7 @@ def main() -> None:
          mock.patch.object(requests, "get", no_http), \
          mock.patch.object(requests, "post", no_http):
         check_helpers()
+        seed_old_profile()
         at = new_app()
         demo = check_load(at)
         check_libraries(at)
@@ -453,6 +589,8 @@ def main() -> None:
         check_errors_and_point_off()
         check_unknown_user()
         check_gps_button()
+        check_arrival_notice()
+        check_empty_list()
     assert not http_calls, http_calls
     print("외부 호출 0번")
     print("모두 통과")

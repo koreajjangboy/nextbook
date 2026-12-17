@@ -13,6 +13,14 @@
   --nb-rule: #7a6e5d;            /* 판에 새긴 선 */
   --nb-accent: #b23a22;          /* 인주 */
   --nb-accent-ink: #f6efe0;
+  /* 클릭 효과 (U-9): 누른 자리에 붉은 낙관(백문 사각 인장)을 꾹 눌러 찍음 (조금 크게 떠 있다가 내려앉음) */
+  --nb-press-mark: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='40' height='40' viewBox='0 0 40 40'%3E%3Cpath d='M5 6 L35 5 L34.5 35 L5.5 34.5 Z' fill='%23b23a22'/%3E%3Cpath d='M9 9 H31 V31 H9 Z M13 14 H27 M13 20 H27 M13 26 H27 M20 11 V29' fill='none' stroke='%23f0e9d8' stroke-width='1.7'/%3E%3C/svg%3E");
+  --nb-press-place: 50% 50%;
+  --nb-press-size: auto 70%;
+  --nb-press-from: scale(1.2) rotate(-5deg);
+  --nb-press-to: rotate(-2deg);
+  --nb-press-motion: 0.16s cubic-bezier(0.5, 0, 0.75, 0);
+  --nb-press-opacity: 0.85;
   --nb-thread: #9a2e20;          /* 표지를 꿰맨 붉은 실 */
   --nb-font-body: "Gowun Batang", "Nanum Myeongjo", "Noto Serif KR", "Noto Serif CJK KR",
                   "Batang", "AppleMyungjo", serif;

@@ -2,9 +2,15 @@
 
 도서관 목록은 거의 바뀌지 않는데, 정보나루에서 전체를 받으려면 수십 번 호출해야 한다.
 그래서 한 번 받아 DB에 두고, 이름 검색·근처 도서관 찾기·지역 매핑은 DB에서 처리한다.
-- 목록이 비어 있거나 마지막 갱신이 SYNC_DAYS보다 오래되면 처음 쓸 때 자동으로 갱신한다.
+- 화면·도구·감지기는 있는 목록을 그대로 쓰고 갱신하지 않는다 (U-4, 12/17: 갱신 중 몇 분 멈추지 않게).
+  목록이 아예 비었으면 LibraryListEmpty(안내 문구)를 낸다.
+- 밤 갱신: uv run python -m nextbook.library_store --if-stale  (스케줄러로 매일 23:00 KST.
+  SYNC_DAYS가 지났을 때만 갱신, 결과를 logs/library_sync.log에 한 줄)
 - 직접 갱신: uv run python -m nextbook.library_store  (전국 목록 100건씩, 약 17번 호출)
+- 갱신(sync)은 트랜잭션 하나라, 도중에 앱이 읽어도 커밋 전의 이전 목록이 그대로 보인다.
 - 지역 코드는 주소의 시·도 이름으로 정한다. 정보나루의 지역별 조회는 빈 응답이 잦아 쓰지 않는다.
+- 도서관이 신착 정보를 주는지(U-2)는 주 이용 도서관을 등록할 때 한 번 확인해 library_arrival_support 표에 남긴다
+  (check_arrival_support). 목록 갱신과 상관없이 남고, 확인 못 한 경우는 남기지 않는다.
 """
 
 import json
@@ -14,8 +20,20 @@ from datetime import datetime, timedelta, timezone
 from psycopg.types.json import Jsonb
 
 from nextbook import db, library_api
+from nextbook.config import LOG_DIR
 
 SYNC_DAYS = 30
+SYNC_LOG = LOG_DIR / "library_sync.log"
+KST = timezone(timedelta(hours=9))
+EMPTY_MESSAGE = "도서관 목록이 없습니다. uv run python -m nextbook.library_store를 실행하세요"
+
+
+class LibraryListEmpty(library_api.LibraryAPIError):
+    """libraries 표가 비어 있을 때. 화면·도구는 오류 대신 이 안내(EMPTY_MESSAGE)를 보여 준다.
+    LibraryAPIError를 이어받아, 이것을 따로 잡지 않는 곳(카드 등)도 '조회 실패'처럼 넘어간다."""
+
+    def __init__(self):
+        super().__init__(EMPTY_MESSAGE)
 
 
 def _coord(value) -> float | None:
@@ -137,44 +155,72 @@ def sync(cache_only: bool = False) -> int:
     return len(libs)
 
 
-def ensure_fresh() -> None:
-    """목록이 비었거나 오래됐으면 갱신한다. 갱신에 실패해도 이전 목록이 있으면 그대로 쓴다."""
-    synced = last_synced()
-    if synced and datetime.now(timezone.utc) - synced < timedelta(days=SYNC_DAYS):
-        return
-    # 키가 없거나 캐시 모드면 호출하지 않고 저장된 응답(예시 캐시 포함)으로 만든다 (심사자 재현)
-    offline = not library_api.DATA4LIBRARY_API_KEY or library_api.MODE == "cache"
-    how = "저장된 응답으로" if offline else "약 17번 호출"
-    print(f"[도서관 목록] {'처음 만드는 중' if synced is None else '30일이 지나 갱신하는 중'} ({how})",
-          file=sys.stderr)
+def is_stale(synced: datetime | None) -> bool:
+    """목록이 비었거나 마지막 갱신에서 SYNC_DAYS가 지났는지."""
+    return synced is None or datetime.now(timezone.utc) - synced >= timedelta(days=SYNC_DAYS)
+
+
+def _log(line: str) -> None:
+    """logs/library_sync.log에 'YYYY-MM-DD HH:MM:SS KST  결과' 한 줄을 덧붙이고 화면에도 찍는다."""
+    text = f"{datetime.now(KST):%Y-%m-%d %H:%M:%S} KST  {line}"
+    SYNC_LOG.parent.mkdir(parents=True, exist_ok=True)
+    with SYNC_LOG.open("a", encoding="utf-8") as f:
+        f.write(text + "\n")
+    print(text)
+
+
+def sync_if_stale() -> bool:
+    """밤 갱신(--if-stale): 비었거나 SYNC_DAYS가 지났을 때만 갱신하고 결과를 로그에 한 줄 남긴다.
+    30일 안이면 정보나루를 부르지 않는다. 실패하면 이전 목록을 그대로 두고 False (종료 코드 1).
+    키가 없거나 캐시 모드면 호출하지 않고 저장된 응답(예시 캐시 포함)으로 만든다 (심사자 재현)."""
     try:
-        print(f"[도서관 목록] {sync(cache_only=offline)}곳 저장", file=sys.stderr)
-    except library_api.LibraryAPIError as e:
-        if synced is None:
-            raise
-        print(f"[도서관 목록] 갱신 실패, {synced:%Y-%m-%d} 목록을 그대로 씀: {e}", file=sys.stderr)
+        synced = last_synced()
+    except Exception as e:  # DB 연결 실패 등. 스케줄러에서 조용히 실패하지 않게 로그를 남김
+        _log(f"실패: 도서관 목록을 읽지 못함 ({type(e).__name__}: {e})")
+        return False
+    if not is_stale(synced):
+        days = (datetime.now(timezone.utc) - synced).days
+        _log(f"건너뜀: 마지막 갱신 {synced.astimezone(KST):%Y-%m-%d} ({days}일 전, {SYNC_DAYS}일 안)")
+        return True
+    offline = not library_api.DATA4LIBRARY_API_KEY or library_api.MODE == "cache"
+    why = "목록 없음" if synced is None else f"마지막 갱신 {synced.astimezone(KST):%Y-%m-%d}"
+    how = "저장된 응답으로" if offline else "정보나루 호출"
+    try:
+        count = sync(cache_only=offline)
+    except Exception as e:  # LibraryAPIError, DB 오류 등. sync는 한 트랜잭션이라 이전 목록이 그대로 남음
+        _log(f"실패: {why}, {how}, 이전 목록 유지 ({type(e).__name__}: {e})")
+        return False
+    _log(f"갱신: {why} → {count}곳 저장 ({how})")
+    return True
+
+
+def _require_list(conn) -> None:
+    """목록이 아예 비었으면 LibraryListEmpty. 갱신하지 않는다 (밤 갱신은 sync_if_stale)."""
+    if not conn.execute("SELECT EXISTS (SELECT 1 FROM libraries) AS has").fetchone()["has"]:
+        raise LibraryListEmpty()
 
 
 def copy_from(schema: str = "public") -> int:
     """다른 스키마(기본: 실제 데이터)의 도서관 목록을 지금 스키마로 복사한다. 복사한 수를 돌려준다.
-    임시 스키마(NEXTBOOK_DB_SCHEMA)에서 실제 데이터로 확인할 때, 빈 목록 때문에 갱신(실제 호출)이 돌지 않게 쓴다."""
+    임시 스키마(NEXTBOOK_DB_SCHEMA)에서 실제 데이터로 확인할 때, 빈 목록('도서관 목록이 없습니다')이 되지 않게 쓴다."""
     with db.connect() as conn:
         conn.execute("DELETE FROM libraries")
         return conn.execute(f'INSERT INTO libraries SELECT * FROM "{schema}".libraries').rowcount
 
 
 def all_libraries() -> list[dict]:
-    """정보공개 도서관 전체 (위도·경도, 지역 코드 포함)."""
-    ensure_fresh()
+    """정보공개 도서관 전체 (위도·경도, 지역 코드 포함). 비었으면 LibraryListEmpty."""
     with db.connect() as conn:
         rows = conn.execute("SELECT * FROM libraries ORDER BY lib_code").fetchall()
+    if not rows:
+        raise LibraryListEmpty()
     return [_as_api(r) for r in rows]
 
 
 def library_regions() -> dict[str, int]:
-    """도서관 코드 → 광역 지역 코드."""
-    ensure_fresh()
+    """도서관 코드 → 광역 지역 코드. 목록이 비었으면 LibraryListEmpty."""
     with db.connect() as conn:
+        _require_list(conn)
         rows = conn.execute("SELECT lib_code, region FROM libraries WHERE region IS NOT NULL").fetchall()
     return {r["lib_code"]: r["region"] for r in rows}
 
@@ -184,8 +230,8 @@ def library_homepages(codes: list[str]) -> dict[str, str]:
     'www.…'처럼 앞의 http가 빠진 주소는 http://를 붙이고, 주소 모양이 아니면 뺀다."""
     if not codes:
         return {}
-    ensure_fresh()
     with db.connect() as conn:
+        _require_list(conn)
         rows = conn.execute("SELECT lib_code, homepage FROM libraries WHERE lib_code = ANY(%s)",
                             (list(codes),)).fetchall()
     out = {}
@@ -203,8 +249,8 @@ def find_libraries_by_name(name: str, limit: int = 20) -> list[dict]:
     needle = "".join(name.split())
     if not needle:
         return []
-    ensure_fresh()
     with db.connect() as conn:
+        _require_list(conn)
         rows = conn.execute(
             """SELECT lib_code, lib_name, address, region FROM libraries
                WHERE replace(lib_name, ' ', '') ILIKE %s
@@ -215,6 +261,43 @@ def find_libraries_by_name(name: str, limit: int = 20) -> list[dict]:
              "region": library_api.REGION_CODES.get(r["region"])} for r in rows]
 
 
-if __name__ == "__main__":  # uv run python -m nextbook.library_store [--cache]
+def arrival_support(codes: list[str]) -> dict[str, bool]:
+    """저장해 둔 신착 제공 여부 (도서관 코드 → True/False). 확인 못 한 도서관은 빠진다. 호출하지 않는다."""
+    if not codes:
+        return {}
+    with db.connect() as conn:
+        rows = conn.execute("SELECT lib_code, provides FROM library_arrival_support WHERE lib_code = ANY(%s)",
+                            (list(codes),)).fetchall()
+    return {r["lib_code"]: r["provides"] for r in rows}
+
+
+def check_arrival_support(lib_code: str) -> bool | None:
+    """이 도서관이 신착 정보를 주는지. 저장된 결과가 있으면 그것을, 없으면 한 번 확인해 저장한다.
+    확인 못 하면(캐시 모드·키 없음·조회 실패) None을 돌려주고 저장하지 않는다 (다음에 다시 확인)."""
+    code = str(lib_code)
+    known = arrival_support([code])
+    if code in known:
+        return known[code]
+    provides, basis = library_api.arrival_support(code)
+    if provides is None:
+        print(f"[신착 제공 확인] {code}: 확인 못 함 ({basis})", file=sys.stderr)
+        return None
+    with db.connect() as conn:
+        conn.execute(
+            """INSERT INTO library_arrival_support (lib_code, provides, basis) VALUES (%s, %s, %s)
+               ON CONFLICT (lib_code) DO UPDATE SET provides = EXCLUDED.provides, basis = EXCLUDED.basis,
+                                                    checked_at = now()""",
+            (code, provides, basis))
+    return provides
+
+
+if __name__ == "__main__":  # uv run python -m nextbook.library_store [--cache | --if-stale]
+    if "--if-stale" in sys.argv:  # 밤 갱신 (스케줄러): 30일이 지났을 때만. 무슨 일이 있어도 로그 한 줄
+        try:
+            db.migrate()
+        except Exception as e:
+            _log(f"실패: DB 준비 못 함 ({type(e).__name__}: {e})")
+            sys.exit(1)
+        sys.exit(0 if sync_if_stale() else 1)
     db.migrate()
     print(f"도서관 {sync(cache_only='--cache' in sys.argv)}곳 저장")

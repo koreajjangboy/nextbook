@@ -316,6 +316,19 @@
 ## 4단계 — 개인화 검증, 실행 기록, 재현성 (12/19 토)
 
 - [ ] **Step 4-1** 개인화 비교 시나리오 (설정 1개만 바꾸고 같은 이벤트 재실행)
+  - WorkPlace 작업 결과 (12/17)
+    - 만든 것: `scripts/compare_personalization.py`, 검사 `scripts/check_compare.py`
+      - `demo_basic.json` 7건을 기준(`demo.json` 그대로)과 설정 1개만 바꾼 세 경우로 각각 재생(재생기와 같은 흐름: `replay.process` → 사전 필터 → 에이전트 판단): (가) 관심 주제에서 사회과학(KDC 3) 제거 + 화면처럼 세부 주제 31·32도 함께 제거, (나) 알림 강도 normal → active, (다) 제외 키워드에 '자본주의' 추가
+      - 경우마다 새 임시 스키마(`compare_*`)에서 재생하고 끝나면(오류가 나도) 지움. 실제 모델 실행일 때만 public의 도서관 목록을 임시 스키마로 복사(읽기만)
+      - 결과: 이벤트별 '기준 판단 → 바뀐 판단', 기준·바뀐 이유, 달라진 곳(사전 필터 / 알림 강도 규칙 / 에이전트 판단)을 마크다운 표와 JSON으로 `--out`(기본 `logs/`)에 `compare_personalization_<fake|real>_<시각>.md/.json`으로 저장
+      - 기본은 실제 모델(`LLM_MODEL`, OpenAI·정보나루 호출, LangSmith는 .env 설정대로), `--fake`는 GenericFakeChatModel(이벤트 종류마다 정해진 답, 설정을 보지 않음). 가짜 모델 결과에는 '개인화는 이 결과로 확인되지 않음' 주의 문구와 `model_personalization_verified: false`를 넣음
+    - 확인한 것: `scripts/check_compare.py` 통과 (가짜 모델·가짜 정보나루, requests 차단, LangSmith 추적 끔, 외부 호출 0번)
+      - 경우마다 바뀐 설정이 정확히 1개: (가) `interests.kdc`·`interests.dtl_kdc`뿐이고 선호 설정 화면 저장(`settings._apply_prefs`)으로 만든 프로필과 같음, (나) `alert_level`뿐, (다) `exclude.keywords`뿐. 두 설정을 한꺼번에 바꾸면 재생 전에 거부
+      - 네 경우가 서로 다른 임시 스키마에서 재생되고(재생 시점에 존재), 끝난 뒤 모두 없음. 재생 중 오류가 나도 지워지고 `NEXTBOOK_DB_SCHEMA`가 원래대로
+      - public의 demo 프로필(`updated_at` 포함)·판단 기록·처리 기록·승인 요청·대출 상태와 `data/profiles/demo.json` 파일이 실행 전과 같음
+      - 가짜 모델 결과: (가) 차이 0건, (나) 묶음 → 개입 4건(신착 2·인기 순위·다 읽음, 알림 강도 규칙), (다) 자본주의 신착 묶음 → 사전 필터 침묵 1건. 에이전트가 `get_user_profile`로 받은 프로필 = 각 경우에 저장한 프로필
+    - 확인하지 못한 것: 실제 모델로 실행(`uv run python scripts/compare_personalization.py`)한 결과. 가짜 모델은 설정과 상관없이 같은 답을 내므로, 위 결과는 사전 필터·알림 강도 규칙(코드)과 설정 전달만 보여 주고 모델이 바뀐 관심 주제를 보고 판단을 바꾸는지(개인화)는 확인하지 못함. 특히 (가)는 실제 모델로만 차이가 생길 수 있음
+    - 남은 점: 실제 모델 판단은 실행마다 달라질 수 있어 한 번의 결과로 개인화를 단정하기 어려움 (여러 번 돌릴지 결정 필요). 실제 모델 실행은 경우 4개 × 에이전트 판단 5~6건 ≈ 23번 판단과 카드용 정보나루 조회가 생김
 - [ ] **Step 4-2** 실행 기록 5건 이상 저장
   - [ ] 개입 (추천)
   - [ ] 보류
@@ -323,6 +336,31 @@
   - [ ] 승인 거절
   - [ ] 설정 변경 후 재판단
   - [ ] LangSmith에서 실행별 토큰 사용량 집계
+  - WorkPlace 작업 결과 (12/17): 실행 기록을 만드는 도구 (실제 기록은 아직 없음)
+    - 만든 것
+      - `judge.py`: 판단 기록 `detail.tokens` = 모델 답변(AIMessage) `usage_metadata`의 합 `{input, output, total}`, 값이 없거나 집계가 실패하면 `null`. 판단 결과와 나머지 기록에는 영향 없음
+      - `scripts/make_run_records.py`: 5종을 기록마다 새 임시 스키마(`compare_*`)에서 실행하고 `records/`에 JSON·MD로 하나씩 저장, `records/README.md`(기록 목록·토큰 합계 표) 자동 생성. 이벤트는 `demo_basic.json`, 프로필은 `demo.json`
+        - 01 개입: 찜한 책 대출 가능(`wishlist_available:111009:9788936434120`) → act
+        - 02 보류: `data/events/demo_hold.json`의 이벤트 → hold (파일이 없으면 실행하지 않고 '불일치')
+        - 03 침묵: 이미 읽은 책의 신착(ISBN 9791169095501) → 사전 필터 already_read, 모델 호출 없음
+        - 04 승인 거절: 01과 같은 이벤트 → 승인 요청(pending) → '이 행동만' 거절 → 같은 이벤트 재판단 뒤 같은 행동의 대기 요청 0건 + 코드로 같은 행동을 직접 제안해 skipped 확인
+        - 05 설정 변경: `compare_personalization.py`의 (다) 제외 키워드 추가를 재사용, 신착(ISBN 9791193482155)이 기준 설정에서 알림 → 바꾼 설정에서 사전 필터 excluded
+        - 기록 항목: 입력 이벤트, 설정 요약, 판단, 이유, 확인한 사실, 호출한 도구, 최종 행동(알림·제안·승인 요청 상태), 모델, 토큰, LangSmith 실행 id, 실행·판단 시각. 위치 좌표와 책표지 URL은 뺌
+        - 의도와 다른 판단은 고치지 않고 '불일치'로 표시, 종료 코드 1. `--only 02 04`로 일부만 다시 실행 가능(README는 폴더의 기록 전체로 다시 만듦)
+        - `--fake`는 `logs/run_records_fake_<시각>/`에만 저장, `--out records/`는 거부
+      - 검사 `scripts/check_run_records.py`
+    - 확인한 것: `check_run_records.py` 통과 (가짜 모델·가짜 정보나루, requests 차단, LangSmith 추적 끔, 외부 호출 0번)
+      - 토큰: usage 합산, 없으면 null, 집계 실패도 null, 세 경우 판단·나머지 기록이 같음
+      - `--fake` 5종 생성(보류는 검사용 임시 시나리오), 필수 항목, 기록별 토큰 합계 = 단계 합, README 전체 합계 = 기록 합계의 합(가짜 판단 5번)
+      - 좌표·책표지 URL 없음, 불일치 표시와 종료 코드 1, 보류 시나리오 없음 → 불일치, `--fake`가 records/에 쓰지 않음, 임시 스키마 삭제, public demo 데이터·records/·demo.json 그대로
+      - 기존 `check_judge.py`, `check_compare.py`, `check_actions.py` 통과
+    - 확인하지 못한 것
+      - 실제 모델로 실행(`uv run python scripts/make_run_records.py`)한 기록과 실제 `usage_metadata` 값. LangSmith 화면의 토큰 수와 같은지도 확인하지 않음. 서브에이전트(task 도구) 안의 호출 토큰은 합계에 들어가지 않음
+      - 04는 실제 모델이 1차 판단에서 외부 행동을 제안하지 않으면 '불일치'가 됨 (모델에 달림)
+    - 남은 점: **보류 시나리오(`demo_hold.json`)를 만들지 않음.** 예시 캐시만으로는 지어낸 사실 없이 보류가 자연스러운 이벤트를 만들 수 없음
+      - 관련은 있지만(책소개에 인공지능, 목표 'AI와 데이터') 지금 못 빌리는 책은 ISBN 9788962627015 하나뿐: 상세 있음, 구로도서관 소장·대출 중, 서울도서관·신대방누리도서관 미소장. 그런데 이 책은 신착 목록에 없고 인기 순위 응답도 캐시에 없어서, 신착이나 인기 순위 이벤트로 쓰면 그 사실을 지어내야 함 (`demo_basic.json`에서는 '다 읽음' 이벤트로 씀)
+      - 실제 신착(신대방누리도서관 `newArrivalBook`)에서 관심 주제에 맞는 책(예: 9791175230279, 9791193378755)은 상세(`srchDtlList`)와 소장·대출 여부(`bookExist`) 응답이 캐시에 없음
+      - 필요한 데이터 (둘 중 하나): (1) 신착 중 관심 주제에 맞는 책의 `srchDtlList`와 세 주 이용 도서관의 `bookExist`를 실제로 받아 예시 캐시에 추가하고, 세 곳 모두 대출 중·미소장인 책을 고름 (2) ISBN 9788962627015를 가상 인기 순위 이벤트(`demo_basic.json`처럼 '가상 순위'로 표시)로 쓰는 것을 허용
 - [ ] **Step 4-3** EC2 배포 (앱과 DB를 한 대에 운영)
   - EC2 생성, Elastic IP, 보안 그룹 (22는 본인 IP만, 8501은 필요한 범위만, 5432는 외부에 열지 않음)
   - PostgreSQL 18(PGDG 저장소)과 `postgresql-18-pgvector` 설치, `uv run python -m nextbook.db`로 마이그레이션 (`sql/` 파일 전부)
@@ -340,8 +378,48 @@
     - 이미 본 책에서 멈추기: 최신순으로 받다가 처리한 책이 나오면 멈춤. 지금의 '최근 3일' 기준은 등록일과 정보나루 반영 사이 시차(약 2주, 12/16 송파글마루 기준) 때문에 신착을 거의 못 찾으므로 이것으로 바꿈
     - 하루 판단 상한: 신착 LLM 판단은 하루 N권까지, 나머지는 다음 날로
     - 기준값(도서관당 쪽수 상한, 하루 판단 권수)은 사용자가 정함. 지금 코드의 `max_pages=3`은 임시값
+    - WorkPlace 작업 결과 (12/17)
+      - 만든 것: `sql/003_seen_arrivals.sql`(표 `seen_arrivals`, 사용자·도서관·ISBN별, 상태 baseline/pending/filtered/done, `IF NOT EXISTS`), `config.py`의 `live_arrivals_enabled()`·`arrival_max_pages()`·`daily_judge_limit()`(환경 변수 `NEXTBOOK_LIVE_ARRIVALS` 기본 꺼짐, `NEXTBOOK_ARRIVAL_MAX_PAGES` 기본 3, `NEXTBOOK_DAILY_JUDGE_LIMIT` 기본 10), `detectors.py`의 `collect_new_arrivals`·`process_arrival_queue`·`run_new_arrivals`, `library_api.new_arrivals(stop_at=…)`, `prefilter.matches_interests`, `history_store`의 본 책·대기열 함수, 검사 `scripts/check_live_arrivals.py`
+      - 흐름: `detect_all`은 찜한 책·반납 기한만 (신착 API를 부르지 않음). 켜져 있으면 감지기 `main`이 이어서 신착을 처리. '최근 3일'(`ARRIVAL_LOOKBACK_DAYS`)은 없앰
+      - 받기: 이번 달·지난달을 최신순으로 받다가 이미 본 책(상태 무관)이 나오면 멈춤, 한 달 최대 3쪽. 처음 보는 도서관은 두 달 모두 기준선만 기록 (한 달이라도 실패하면 아무것도 기록하지 않음). 본 적 있는 도서관은 달 단위로 한 트랜잭션: 받다 실패하면 그 달은 기록하지 않아 다음 실행에서 처음부터 다시 받음
+      - 처리: 대기 중인 책을 대기에 들어간 날(KST) 오래된 순으로. 관심 KDC(첫 자리)·세부 KDC(앞 두 자리)·키워드(제목·소개·분류명) 어디에도 안 맞으면 filtered (LLM 0번, 상한에 세지 않음, 판단 기록 없음). 관심 설정이 비면 거르지 않음. 통과한 책은 기존 처리 흐름(사전 필터 → 판단). LLM까지 간 책만 그날 상한에 셈, 상한을 넘으면 pending으로 남아 다음 날 먼저 처리
+      - 실패: 처리 흐름이 예외 없이 끝난 책만 done. 판단이 실패하면 그 책과 남은 책은 pending으로 남고 감지기는 종료 코드 1. 처리 흐름은 끝났는데 done 표시 전에 멈추면 다음 실행에서 중복 판단 없이(처리한 이벤트로 건너뜀) done
+    - 확인한 것: `scripts/check_live_arrivals.py` 통과 (정보나루는 `library_api.call`을 가짜로, `requests.get/post`는 차단, LLM 판단은 가짜 처리기. 임시 스키마)
+      - 기본 꺼짐: 신착 API 호출 0번, 기록 없음. 설정 기본값 3쪽·10권, 환경 변수로 바뀜, 잘못된 값은 오류
+      - 기준선: 처음 보는 도서관의 두 달 20권을 baseline으로만 기록, 판단 0번. 한 달이 실패하면 기록하지 않고 다음 실행에서 다시 기준선
+      - 멈추기: 새 책 2권 + 이미 본 책 → 1쪽에서 멈춤. 새 책이 35권이면 3쪽(30권)까지만
+      - 월 경계: 지난달 목록에 늦게 나타난 책도 감지, 1월 2일에는 2027-01과 2026-12를 봄
+      - 관심 필터: 문학(813)·분류 없음은 거름, 키워드가 맞는 문학·004·331은 판단. 비어 있으면 거르지 않음. 재생 경로의 `prefilter.check`는 관심 밖 책도 그대로 넘김
+      - 상한과 이월: 상한 2권 → 2권 판단·3권 대기, 같은 날 다시 실행해도 0권, 다음 날은 새 책보다 어제 넘친 책을 먼저
+      - 실패 후 재시도: 판단 실패한 책은 pending·처리 기록 없음 → 다음 실행에서 판단. 2쪽에서 받기 실패 → 그 달 기록 없음 → 다음 실행에서 12권 모두
+      - 마이그레이션 두 번 실행해도 기록 유지
+      - 기존 `check_events.py`(신착 부분을 새 흐름에 맞게 고침: `detect_all`이 신착 API를 부르지 않는지, 신착 미제공 도서관이 있어도 다른 도서관은 기준선), `check_prefilter.py`, `check_db.py`, `check_library_store.py` 통과
+    - 확인하지 못한 것
+      - 실제 정보나루 응답으로 실행 (호출 금지). 같은 등록일 안에서 순서가 날마다 바뀌면 이미 본 책에서 너무 일찍 멈출 수 있음 (실제 순서 안정성 미확인)
+      - 실제 LLM 판단과 스케줄러(cron·systemd)에서의 실행
+    - 남은 점: 쪽수 상한을 넘은 오래된 새 책은 다음 실행에서 이미 본 책에서 멈추므로 받지 않음 (상한의 의도대로 버려짐). 관심 밖으로 거른 책은 판단 기록(decisions)에 남기지 않고 `seen_arrivals`에만 남음. `.env.example`·README에 새 환경 변수 3개를 아직 적지 않음
 - [ ] **Step 4-4** README (설치, 실행 방법, 예시 데이터, 정보나루 출처 표기)
   - 심사자 재현: Docker로 pgvector 포함 PostgreSQL 실행 → 마이그레이션 → 캐시 모드로 이벤트 재생
+  - WorkPlace 작업 결과 (12/17)
+    - 만든 것: `compose.yaml`(`pgvector/pgvector:pg18`, `127.0.0.1:55432` → 5432, 볼륨 `nextbook_pgdata:/var/lib/postgresql`, pg_isready 상태 확인), `.env.example` 정리, `README.md` 새로 씀, 검사 `scripts/check_readme.py`
+      - 포트 55432: 이미 설치된 PostgreSQL의 5432·5433을 피함. 볼륨: PostgreSQL 18 이미지는 데이터 폴더가 `/var/lib/postgresql/18/docker`, VOLUME이 `/var/lib/postgresql`로 바뀌어서 그 위치에 붙임
+      - `.env.example`: Docker용 `DATABASE_URL=postgresql://nextbook:nextbook@127.0.0.1:55432/nextbook`(직접 설치·EC2 형식은 주석), `DATA4LIBRARY_MODE=cache`와 cache/auto/live 설명. 키 칸(OpenAI·LangSmith·정보나루)은 비우고 `LANGSMITH_TRACING=false`로 바꿈: 예시 문자열(`your_..._here`)이 남으면 키가 있는 것으로 보고 정보나루·LangSmith 호출을 시도하기 때문. 개발 PC의 `.env`는 건드리지 않음
+      - README 순서: 소개(키 없이 되는 것 / 키가 필요한 것 표) → 준비물 → 설치 → Docker DB → 마이그레이션 → 도서관 목록(`--cache`) → 예시 재생(`--no-llm`, OpenAI 키가 있을 때 `--reset`, LangSmith 끄기) → 화면 실행(`seed_inbox_demo.py`로 키 없이 알림함 채우기 포함) → 실행 기록(records/) → 폴더 구조 → 알려진 한계 → 데이터 출처. 명령은 PowerShell·macOS/Linux를 나눠 적고(복사, uv 설치, 환경 변수), 같은 명령은 하나로. '화면 (준비 중)' 등 옛 내용 고침
+      - 데이터 출처: 도서관 정보나루, 예시 캐시는 2026-12-16 응답, 책표지 URL(`bookImageURL`)은 예시 캐시에서 모두 뺐다는 사실, 지도 © OpenStreetMap contributors
+    - 확인한 것: `scripts/check_readme.py` 통과 (정보나루·OpenAI·LangSmith 호출 0번: requests 차단, 키 비움, 캐시 모드, LangSmith 추적 끔. DB는 개발 PC의 `.env` DB에 임시 스키마를 만들고 끝나면 지움)
+      - README 제목 순서가 요청과 같음, '준비 중' 없음
+      - README의 `uv run python -m …`·`scripts/….py` 명령 16개: 코드가 있고 직접 실행할 수 있으며 붙인 옵션(`--no-llm`, `--reset`, `--cache`, `--fake`, `--only`, `--clear`)을 받음. 명령 안의 파일(`data/events/demo_basic.json`, `app/streamlit_app.py`)과 README에 적은 경로·폴더 구조가 있음 (`records/`, `data/events/demo_hold.json`은 실행해야 생기는 것으로 따로 둠)
+      - compose.yaml과 `.env.example`의 사용자·비밀번호·DB·포트가 같고 README에도 같은 주소. 호스트는 127.0.0.1, 포트는 5432·5433 아님, 볼륨은 `/var/lib/postgresql`
+      - 예시 캐시 155개 파일에 `bookImageURL`·`authKey` 없음, 받은 날짜는 모두 2026-12-16
+      - README의 키 없는 절차를 같은 모듈의 `__main__`으로 그대로 실행: 마이그레이션 출력 `마이그레이션 완료: 001_init.sql, 002_libraries.sql`, `library_store --cache` → 1,641곳(실행 중 캐시는 빈 임시 폴더라 예시 캐시만 씀), `replay … --no-llm` → 사전 필터 침묵(already_read) 1건 + 넘김 6건, `처리 7건, 중복 건너뜀 0건, 형식 오류 0건` → 다시 실행하면 `처리 0건, 중복 건너뜀 7건` → `--reset`이면 다시 7건. README에 적은 출력 문구와 같음
+      - `nextbook.cards [user_id]`, `nextbook.actions list [user_id]` 인자 형식은 코드를 읽어 대조
+    - 확인하지 못한 것
+      - **Docker 실행**: `docker compose up -d`로 컨테이너를 띄우지 않음. pg18 이미지의 볼륨 경로·pgvector 확장 생성·55432 접속은 문서와 이미지 설명으로만 맞춤. 위 검사도 Docker DB가 아니라 개발 PC의 로컬 PostgreSQL에서 돎
+      - 새 컴퓨터(새 가상환경)에서 README대로 처음부터 따라 하기, macOS/Linux 명령 실행 (Windows에서 검사 스크립트만 실행) → Step 4-5
+      - 화면을 키 없이 띄우는 것은 이번에 브라우저로 보지 않음 (기존 AppTest 검사와 3단계 브라우저 확인에 기댐)
+      - OpenAI 키가 있을 때의 에이전트 판단(`--reset` 재생), LangSmith 추적을 켰을 때, LangSmith를 `true`로 두고 키가 없을 때 실제로 어떤 오류가 나는지
+      - 정보나루 이용약관의 출처 표기 문구: 이용약관 페이지를 보지 않아(호출 금지) 정확한 문구가 아니라 '도서관 정보나루 + 주소'로만 적음. 약관 문구는 Step 5-1 설명서 전에 확인 필요
+    - 남은 점: `records/`가 아직 없어 README의 실행 기록 절은 "폴더가 없으면 만들기 전 버전"이라고 적어 둠 (Step 4-2). 보류 시나리오 `demo_hold.json`이 없다는 것도 알려진 한계에 적음
 - [ ] **Step 4-5** 완료 확인: 새 가상환경에서 README대로 처음부터 재현 가능
 
 ## 5단계 — 설명서와 데모 영상 (12/20 일)

@@ -41,7 +41,7 @@ def main() -> None:
 
     # 판단 기록과 알림 횟수
     isbn = "9780000000002"
-    d1 = hs.record_decision("sample", "new_arrival", "act", "목표 주제와 일치", isbn13=isbn, event_id="e1")
+    d1 = hs.record_decision("sample", "new_arrival", "act", "관심 주제와 일치", isbn13=isbn, event_id="e1")
     hs.record_decision("sample", "new_arrival", "digest", "급하지 않음", isbn13=isbn, event_id="e2")
     hs.record_decision("sample", "new_arrival", "silent", "이미 알림", isbn13=isbn, event_id="e3")
     assert hs.notification_count("sample", isbn) == 2

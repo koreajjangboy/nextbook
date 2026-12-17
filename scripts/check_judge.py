@@ -37,7 +37,7 @@ def fake_agent(decision: str, urgent: bool, reason: str):
                                            "id": f"c{next(_seq)}"}]),
         AIMessage(content="", tool_calls=[{"name": "Judgment", "id": f"c{next(_seq)}", "args": {
             "decision": decision, "urgent": urgent, "reason": reason,
-            "evidence": ["선호 주제 KDC 0에 해당", "독서 목표 'AI와 데이터'와 일치"]}}]),
+            "evidence": ["선호 주제 KDC 0에 해당", "관심 키워드 '데이터'와 일치"]}}]),
     ])
     return judge.build_judge_agent(model=FakeToolModel(messages=msgs))
 
@@ -103,7 +103,12 @@ def main() -> None:
     assert d["stage"] == "agent" and d["agent_decision"] == "hold"
     assert d["tools_called"] == ["get_user_profile"], d["tools_called"]
     assert len(d["evidence"]) == 2 and d["langsmith_run_id"] == o_hold.run_id
-    print("판단 기록 OK (근거, 확인한 사실, 호출한 도구, 알림 강도, LangSmith 실행 id)")
+    assert d["checked_availability"] == {"main": {}, "nearby": None}, d  # 대출 조회 도구를 안 불렀음
+    # U-3: 카드와 이유 문장이 같은 조회 결과에서 나오도록 프롬프트가 조회 순서·감지기 사실·같은 결과 사용을 안내
+    for rule in ("우선순위 순서대로", "주 이용 도서관 어디에서도 빌릴 수 없을 때만 find_nearby_available",
+                 "payload loan_available은 감지기가 방금 확인한 사실", "알림 카드도 같은 조회 결과로"):
+        assert rule in judge.JUDGE_PROMPT, rule
+    print("판단 기록 OK (근거, 확인한 사실, 호출한 도구, 확인한 대출 사실, 알림 강도, LangSmith 실행 id)")
 
     # 3. 처리 흐름: 사전 필터에 걸린 이벤트는 에이전트를 부르지 않음
     calls: list[str] = []

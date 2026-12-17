@@ -1,43 +1,243 @@
 # 다음책 (NextBook) — 도서관 독서 비서 에이전트
 
-도서관 정보나루 데이터를 바탕으로 사용자의 선호와 목표에 맞을 때만 책을 알려주는 이벤트 기반 개인 에이전트입니다. (LangChain Deep Agents)
+도서관 정보나루 데이터를 바탕으로, 사용자의 선호와 독서 목표에 맞을 때만 책을 알려 주는 이벤트 기반 개인 에이전트입니다. (LangChain Deep Agents)
 
-- 대회 정보와 콘셉트: [CONCEPT.md](CONCEPT.md)
-- 개발 일정과 진행 상황: [plan.md](plan.md)
+- 이벤트(신착 입고, 찜한 책 대출 가능, 반납 기한, 인기 순위 변화, 다 읽음)가 들어오면 **사전 필터(코드)** 가 이미 읽은 책·제외 조건·거절한 책·반복 알림을 먼저 걸러 침묵시키고, 남은 이벤트만 **에이전트(LLM)** 가 읽기 전용 도구로 근거를 모아 개입 / 묶음 / 보류 / 침묵을 정합니다.
+- 알리기로 한 책은 도서관·대출 가능 여부·추천 이유가 담긴 카드로 알림함에 쌓이고, 예약 안내·메일 초안 같은 외부 행동은 **사용자가 승인한 뒤에만** 실행됩니다.
+- 대회 정보와 콘셉트: [CONCEPT.md](CONCEPT.md) / 개발 일정과 진행 상황: [plan.md](plan.md)
+
+### 키 없이 되는 것과 키가 필요한 것
+
+| 하는 일 | 필요한 것 |
+|---|---|
+| DB 준비, 도서관 목록 만들기(`--cache`), 예시 시나리오 재생(`--no-llm`), 화면 | Docker(또는 PostgreSQL 18 + pgvector)만. **API 키 없음** |
+| 에이전트 판단(`--no-llm` 없이 재생), 실행 기록 만들기, 개인화 비교 | `OPENAI_API_KEY` |
+| 판단 과정 추적 | `LANGSMITH_API_KEY` (없으면 `LANGSMITH_TRACING=false`) |
+| 새 책·다른 도서관 조회, 도서 검색 화면, 실시간 감지기 | `DATA4LIBRARY_API_KEY` (도서관 정보나루 인증키) |
+
+키 없이 재현할 때 정보나루 응답은 저장소에 커밋된 예시 캐시(`data/example_cache/`)에서 읽습니다. 네트워크 호출은 하지 않습니다.
+
+## 준비물
+
+- **Git**
+- **[uv](https://docs.astral.sh/uv/)** — Python 3.14와 패키지를 설치합니다. 컴퓨터에 Python 3.14가 없으면 `uv sync`가 받아 옵니다.
+- **Docker** (Docker Desktop 또는 Docker Engine + Compose v2) — pgvector가 들어 있는 PostgreSQL 18을 띄웁니다. 이미 PostgreSQL 18과 pgvector를 설치해 두었다면 Docker 없이 그 DB를 써도 됩니다.
+- (선택) OpenAI API 키, LangSmith API 키, 도서관 정보나루 인증키 — 위 표 참고
+
+uv 설치:
+
+```powershell
+# Windows PowerShell
+powershell -ExecutionPolicy ByPass -c "irm https://astral.sh/uv/install.ps1 | iex"
+```
+
+```bash
+# macOS / Linux
+curl -LsSf https://astral.sh/uv/install.sh | sh
+```
 
 ## 설치
 
-[uv](https://docs.astral.sh/uv/)와 Python 3.14가 필요합니다.
+저장소를 받은 폴더(이 README가 있는 곳)에서 실행합니다. 아래 명령은 모두 이 폴더 기준입니다.
 
 ```powershell
+# Windows PowerShell
 uv sync
-Copy-Item .env.example .env   # 이후 .env에 API 키 입력
+Copy-Item .env.example .env
 ```
 
-## 실행
+```bash
+# macOS / Linux
+uv sync
+cp .env.example .env
+```
+
+`.env.example`의 기본값은 **키 없이 재현하는 설정**입니다. 그대로 복사하면 됩니다.
+
+- `DATABASE_URL=postgresql://nextbook:nextbook@127.0.0.1:55432/nextbook` — 아래 Docker DB 주소
+- `DATA4LIBRARY_MODE=cache` — 정보나루를 호출하지 않고 저장된 응답(`data/cache/` → 없으면 `data/example_cache/`)만 씀
+- `LANGSMITH_TRACING=false` — LangSmith 추적 끔
+- `OPENAI_API_KEY`, `LANGSMITH_API_KEY`, `DATA4LIBRARY_API_KEY` — 비어 있음. 키가 있으면 `.env`에 채웁니다. 예시 문자열 같은 가짜 값을 넣으면 키가 있는 것으로 보고 호출을 시도하므로, 쓰지 않는 키는 비워 두세요.
+
+API 키는 `.env`에만 넣습니다. `.env`는 `.gitignore`에 있어 커밋되지 않습니다.
+
+## Docker DB
+
+[compose.yaml](compose.yaml)이 pgvector가 들어 있는 PostgreSQL 18(`pgvector/pgvector:pg18`)을 띄웁니다. 명령은 Windows PowerShell과 macOS/Linux가 같습니다.
+
+```bash
+docker compose up -d     # 시작 (처음에는 이미지를 받음)
+docker compose ps        # STATUS가 healthy가 될 때까지 기다림
+```
+
+- 접속 주소: `127.0.0.1:55432`, 사용자·비밀번호·DB 이름 모두 `nextbook` (로컬 재현용). `.env.example`의 `DATABASE_URL`과 같습니다.
+- 호스트 포트는 **55432**입니다. 이미 설치된 PostgreSQL이 흔히 쓰는 5432·5433과 겹치지 않게 했고, `127.0.0.1`에만 열어 다른 컴퓨터에서는 접속할 수 없습니다. 55432도 쓰고 있다면 `compose.yaml`의 `"127.0.0.1:55432:5432"` 앞쪽 숫자와 `.env`의 `DATABASE_URL` 포트를 함께 바꿉니다.
+- 데이터는 Docker 볼륨 `nextbook_pgdata`에 남습니다. PostgreSQL 18 이미지는 데이터 폴더가 `/var/lib/postgresql/18/docker`로 바뀌어서 볼륨을 `/var/lib/postgresql`에 붙였습니다 (예전 방식인 `/var/lib/postgresql/data`에 붙이면 안 됨).
+- 멈추기: `docker compose down` / 데이터까지 지우고 처음부터: `docker compose down -v`
+
+> Docker 없이 직접 설치한 PostgreSQL 18 + pgvector를 쓸 때는 `nextbook` DB를 만들고, `.env`의 `DATABASE_URL`을 그 DB 주소로 바꾼 뒤 다음 단계로 갑니다. 마이그레이션이 `CREATE EXTENSION vector`를 실행하므로 확장을 만들 권한이 있는 사용자여야 합니다.
+
+## 마이그레이션
+
+`sql/` 폴더의 파일(`001_init.sql`, `002_libraries.sql`)을 이름 순서대로 실행해 테이블을 만듭니다. 여러 번 실행해도 안전합니다.
+
+```bash
+uv run python -m nextbook.db
+```
+
+성공하면 `마이그레이션 완료: 001_init.sql, 002_libraries.sql`이 출력됩니다.
+
+만들어지는 테이블: `profiles`(선호 프로필), `decisions`(판단 기록), `approvals`(승인 요청), `processed_events`(이미 처리한 이벤트), `availability_snapshots`(찜한 책 대출 상태), `libraries`(전국 도서관 목록). pgvector 확장도 이때 켜집니다.
+
+## 도서관 목록 (--cache)
+
+주 이용 도서관 검색, 근처 도서관 찾기, 지도에 쓰는 전국 도서관 목록을 DB `libraries` 테이블에 넣습니다. `--cache`는 정보나루를 호출하지 않고 저장된 응답(예시 캐시에 커밋된 전국 목록)만으로 만듭니다.
+
+```bash
+uv run python -m nextbook.library_store --cache
+```
+
+성공하면 `도서관 1641곳 저장`이 출력됩니다 (예시 캐시는 2026-12-16에 받은 목록). 이 명령은 마이그레이션도 함께 실행합니다.
+
+- `--cache` 없이 실행하면 정보나루에서 전국 목록을 새로 받습니다 (인증키 필요, 약 17번 호출).
+- 목록이 비어 있으면 화면이나 도구가 처음 쓸 때 자동으로 만듭니다. 이때 키가 없거나 `DATA4LIBRARY_MODE=cache`이면 `--cache`와 같이 호출 없이 만들고, 키가 있고 `auto`이면 정보나루를 호출합니다. 그래서 미리 `--cache`로 만들어 두는 것을 권합니다.
+
+## 예시 재생
+
+예시 사용자 `demo`([data/profiles/demo.json](data/profiles/demo.json))와 이벤트 5종 7건([data/events/demo_basic.json](data/events/demo_basic.json))으로 처리 흐름을 재생합니다. 프로필이 DB에 없으면 이 파일로 자동으로 만듭니다.
+
+### 키 없이: 사전 필터까지 (`--no-llm`)
+
+```bash
+uv run python -m nextbook.replay data/events/demo_basic.json --no-llm
+```
+
+- 7건을 시간 순서대로 처리합니다. 이미 읽은 책의 신착 1건은 사전 필터에서 `침묵 (already_read)`로 기록되고, 나머지 6건은 LLM에 넘길 이벤트로 한 줄씩 출력됩니다. LLM·정보나루 호출은 없습니다.
+- 마지막 줄: `처리 7건, 중복 건너뜀 0건, 형식 오류 0건`
+- 같은 명령을 다시 실행하면 `처리 0건, 중복 건너뜀 7건` — 이미 처리한 이벤트는 두 번 처리하지 않습니다. 처음부터 다시 하려면 `--reset`을 붙입니다.
+
+### OpenAI 키가 있으면: 에이전트 판단
+
+`.env`에 `OPENAI_API_KEY`를 채운 뒤 `--no-llm` 없이 재생합니다. 위에서 `--no-llm`으로 이미 처리했으므로 `--reset`을 붙입니다.
+
+```bash
+uv run python -m nextbook.replay data/events/demo_basic.json --reset
+```
+
+- 사전 필터를 통과한 6건을 에이전트(`LLM_MODEL`, 기본 `openai:gpt-6-luna`)가 판단합니다. 의도한 결정은 시나리오 파일의 `expected`에 적혀 있습니다. 모델 판단은 실행마다 조금 달라질 수 있습니다.
+- `DATA4LIBRARY_MODE=cache`이면 에이전트 도구의 정보나루 조회도 예시 캐시에서 읽습니다.
+- 판단 결과 확인: `uv run python -m nextbook.cards demo`(이번 주 묶음), `uv run python -m nextbook.actions list demo`(승인 대기 중인 외부 행동). 화면의 알림함에서도 볼 수 있습니다.
+
+### LangSmith 추적 켜고 끄기
+
+- 키가 있으면 `.env`에서 `LANGSMITH_TRACING=true`, `LANGSMITH_API_KEY`를 채웁니다. `LANGSMITH_ENDPOINT`는 계정 지역에 맞춥니다 (기본값은 아시아 `https://apac.api.smith.langchain.com`, 미국은 `https://api.smith.langchain.com`).
+- **키가 없으면** `.env`에서 `LANGSMITH_TRACING=false`로 둡니다 (`.env.example` 기본값). 한 번만 끄고 싶으면 실행하기 전에 환경 변수로 덮어씁니다. 환경 변수가 `.env`보다 우선합니다.
 
 ```powershell
-uv run nextbook                             # 예시 이벤트로 에이전트 실행
-uv run python -m nextbook.detectors sample  # 실시간 감지기로 이벤트 만들기
-uv run python -m nextbook.replay data/events/<시나리오>.json  # 저장된 이벤트 재생
-uv run python -m nextbook.db                # DB 테이블 만들기·갱신 (마이그레이션)
-uv run python -m nextbook.replay data/events/demo_basic.json --no-llm  # 예시 시나리오 (키 없이도 예시 캐시로 동작)
-uv run python -m nextbook.library_store     # 도서관 목록 갱신 (월 1회 자동, 약 17번 호출. --cache: 받아 둔 응답으로만)
-uv run streamlit run app/streamlit_app.py   # 화면 (준비 중)
+# Windows PowerShell (지금 창에서만)
+$env:LANGSMITH_TRACING = "false"
+uv run python -m nextbook.replay data/events/demo_basic.json --reset
+```
+
+```bash
+# macOS / Linux (이 명령에만)
+LANGSMITH_TRACING=false uv run python -m nextbook.replay data/events/demo_basic.json --reset
+```
+
+## 화면 실행
+
+```bash
+uv run streamlit run app/streamlit_app.py
+```
+
+브라우저에서 `http://localhost:8501`이 열립니다 (자동으로 열리지 않으면 직접 엽니다). 끝내려면 터미널에서 `Ctrl+C`. **키 없이** 동작합니다.
+
+메뉴: 알림함(첫 화면) · 도서 검색 · 즐겨찾기 · 선호 설정 · 주 이용 도서관 · 환경설정. 처음에는 책 표지 화면이 열리고, 기본 사용자는 `demo`입니다.
+
+- **선호 설정 / 주 이용 도서관 / 환경설정**: 관심 주제·제외 조건, 주 이용 도서관(이름 검색·지도에서 근처 찾기), 알림 강도·승인이 필요한 행동, 화면 테마를 바꾸고 저장합니다. 저장한 설정은 다음 판단부터 반영됩니다.
+- **알림함**: 이번 주 묶음, 승인 대기(승인·이 행동만 거절·이 책 관심 없음), 알림 카드, 알리지 않은 책(보류·침묵)과 판단 기록을 보여 줍니다. `--no-llm`만 재생했다면 `demo`의 알림함에는 사전 필터 침묵 1건만 있습니다.
+- **도서 검색**: 정보나루 도서 검색을 쓰므로 인증키가 있어야 결과가 나옵니다 (캐시 모드에서는 '조회 실패').
+
+알림함을 키 없이 채워서 보고 싶으면 예시 판단 기록을 넣습니다. 사용자 `inbox_demo`(`demo`와 같은 설정)에 시나리오 7건을 가짜 판단(시나리오의 `expected`대로)과 가짜 소장 정보로 넣습니다. LLM·정보나루는 호출하지 않고, `demo`의 기록은 건드리지 않습니다.
+
+```bash
+uv run python scripts/seed_inbox_demo.py           # 넣기 (다시 실행하면 새로 만듦)
+uv run python scripts/seed_inbox_demo.py --clear   # inbox_demo와 기록 지우기
+```
+
+화면의 알림함에서 사이드바 **사용자 ID**에 `inbox_demo`를 넣습니다. 근처 도서관 이름에 '(가상)'이 붙은 것은 가짜 값입니다.
+
+## 실행 기록 (records/)
+
+대회 제출용 실행 기록 5종은 `records/`에 둡니다. 목록과 토큰 합계 표는 `records/README.md`에 있습니다. (이 폴더가 없으면 아직 실제 모델로 기록을 만들기 전의 버전입니다.)
+
+| 번호 | 기록 | 의도한 판단 |
+|---|---|---|
+| 01 | 개입 (추천) | 찜한 책 대출 가능 → 바로 알림 |
+| 02 | 보류 | 관련은 있지만 지금 빌릴 수 없는 책 → 보류 (`data/events/demo_hold.json` 필요) |
+| 03 | 침묵 (이미 읽은 책) | 사전 필터 `already_read`, 모델 호출 없음 |
+| 04 | 승인 거절 | 외부 행동 제안 → 승인 요청 → '이 행동만' 거절 → 같은 행동을 다시 요청하지 않음 |
+| 05 | 설정 변경 후 재판단 | 제외 키워드 1개 추가 → 같은 신착이 알림에서 사전 필터 침묵으로 |
+
+기록마다 입력 이벤트, 설정 요약, 판단, 이유, 확인한 사실, 호출한 도구, 최종 행동, 모델, 토큰, LangSmith 실행 id, 실행 시각이 JSON과 마크다운으로 남습니다. 위치 좌표와 책표지 URL은 기록에서 뺍니다. 기록마다 임시 DB 스키마에서 실행하고 끝나면 지우므로 `demo`의 데이터는 바뀌지 않습니다.
+
+```bash
+uv run python scripts/make_run_records.py                # 실제 모델 → records/ (OPENAI_API_KEY 필요)
+uv run python scripts/make_run_records.py --only 02 04   # 일부만 다시
+uv run python scripts/make_run_records.py --fake         # 키 없이 가짜 모델 → logs/run_records_fake_<시각>/
+```
+
+- `--fake`는 기록 형식과 흐름을 점검하는 용도입니다. 판단은 정해 둔 답이고 `records/`에는 쓰지 않습니다.
+- 의도와 다른 판단은 고치지 않고 '불일치'로 표시하며 종료 코드 1을 돌려줍니다. 보류 시나리오(`data/events/demo_hold.json`)가 없으면 02는 실행하지 않고 '불일치'로 남습니다.
+
+설정 1개만 바꿔 같은 이벤트를 다시 판단하는 개인화 비교도 같은 방식입니다 (결과는 `logs/`에 마크다운·JSON).
+
+```bash
+uv run python scripts/compare_personalization.py          # 실제 모델 (OPENAI_API_KEY 필요)
+uv run python scripts/compare_personalization.py --fake   # 키 없이 가짜 모델 (설정을 보지 않으므로 개인화 확인용은 아님)
 ```
 
 ## 폴더 구조
 
 ```
-src/nextbook/        에이전트 코드 (config, tools, agent)
-app/                 Streamlit 화면
-data/profiles/       사용자 선호 프로필 (예시: sample.json)
-data/events/         재생용 이벤트
-data/cache/          API 응답 캐시 (커밋 안 함)
-data/example_cache/  시연·재현용 예시 캐시 (커밋함, 책표지 URL 제외)
-logs/                실행 기록
+app/                    Streamlit 화면 (진입점 streamlit_app.py와 페이지 파일)
+src/nextbook/           에이전트와 처리 흐름
+  events.py replay.py     이벤트 형식, 시나리오 재생기
+  detectors.py            실시간 감지기 (정보나루 인증키 필요)
+  prefilter.py            사전 필터 (코드로 침묵)
+  judge.py agent.py       에이전트 판단 (Deep Agents), tools.py 읽기 전용 도구
+  cards.py actions.py     추천 카드·이번 주 묶음, 외부 행동 승인
+  library_api.py          정보나루 클라이언트와 응답 캐시
+  db.py *_store.py        DB 연결·마이그레이션, 프로필·이력·도서관 목록 저장소
+  ui/                     화면 모듈과 테마 CSS
+sql/                    마이그레이션 (001_init.sql, 002_libraries.sql)
+data/profiles/          선호 프로필 (demo.json 예시, sample.json 검사용, 형식은 README.md)
+data/events/            재생용 이벤트 시나리오 (demo_basic.json)
+data/example_cache/     재현용 정보나루 응답 (커밋함, 책표지 URL 제외)
+data/cache/             실행 중 생기는 정보나루 응답 캐시 (커밋 안 함)
+scripts/                점검(check_*.py), 실행 기록·개인화 비교, 예시 데이터 스크립트
+records/                제출용 실행 기록 (make_run_records.py가 만듦)
+logs/                   실행 중 생기는 로그·결과물 (커밋 안 함)
+docs/                   흐름도, UML
+compose.yaml            재현용 PostgreSQL 18 + pgvector
+.env.example            환경 변수 예시 (복사해서 .env로)
 ```
+
+## 알려진 한계
+
+- **키 없이 재현할 수 있는 범위는 예시 데이터까지입니다.** 예시 캐시에는 전국 도서관 목록, 예시 책 7권의 상세·소장·대출 여부, 예시 도서관의 신착만 있습니다. 다른 책·다른 도서관을 조회하거나 도서 검색 화면을 쓰면 '조회 실패'로 나옵니다.
+- **예시 데이터는 2026-12-16 기준**입니다. 책·도서관 정보는 그날 정보나루의 실제 응답이지만, 찜한 책 대출 가능·반납 기한·인기 순위 변화·다 읽음 이벤트는 예시 프로필에 맞춰 만든 가상 상황이고 인기 순위 숫자는 실제가 아닙니다.
+- 신착 정보를 제공하지 않는 도서관은 실제로는 정보나루가 `libCodeErr`를 돌려주지만, 키 없이 재생하면 '캐시 없음'으로 나옵니다. 둘 다 '조회 실패'로 처리됩니다.
+- 대출 가능 여부는 정보나루 기준으로 **조회일 전날** 상태입니다.
+- **모델 판단은 실행마다 달라질 수 있습니다.** 시나리오의 `expected`와 다르게 판단할 수 있고, 실행 기록에서는 이를 고치지 않고 '불일치'로 표시합니다.
+- 보류 실행 기록(02)에 쓸 시나리오 `data/events/demo_hold.json`이 아직 없습니다. 예시 캐시만으로는 지어낸 사실 없이 보류가 자연스러운 이벤트를 만들 수 없어서입니다.
+- 실행 기록의 토큰 수는 모델 답변의 `usage_metadata` 합계입니다. 서브에이전트(task 도구) 안의 호출 토큰은 들어가지 않습니다.
+- 실시간 감지기는 정보나루 인증키가 있어야 하고, 신착 실시간 감지는 사전 조건(첫 실행 기준선, 관심 주제 필터, 하루 판단 상한)을 넣기 전이라 재생 시나리오로만 확인했습니다. 인기 순위 변화는 실시간 감지기가 없고 재생 시나리오에서만 씁니다.
+- 화면의 '현재 위치로'는 브라우저 위치를 쓰므로 PC에서는 오차가 클 수 있습니다.
+- 크리스마스 선물 포장 테마는 12/1~12/25에만 고를 수 있습니다.
 
 ## 데이터 출처
 
-도서 정보: 도서관 정보나루 (https://www.data4library.kr)
+- 도서·도서관 데이터: **도서관 정보나루** Open API (https://www.data4library.kr) — 정보공개 도서관 조회, 도서 소장여부·대출가능여부, 신착도서, 도서 소장 도서관, 도서 상세, 도서 검색
+- `data/example_cache/`의 예시 응답은 2026-12-16에 정보나루에서 받은 것입니다. **책표지 URL(`bookImageURL`)은 저장·재배포하지 않도록 예시 캐시에서 모두 뺐습니다.** 책표지는 비영리 화면 표시에만 쓸 수 있고 AI 입력에는 쓸 수 없어서, 클라이언트도 응답을 정리할 때 기본으로 지웁니다. 인증키는 캐시에 저장하지 않습니다.
+- 지도: © OpenStreetMap contributors (Leaflet)

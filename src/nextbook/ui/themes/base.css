@@ -276,6 +276,20 @@
   font-weight: 700;
   color: var(--nb-ink);
 }
+/* 신착 정보를 주지 않는 도서관: 이름 뒤 작은 표시 (U-2). 테마 잉크·괘선 색으로 옅게, 마우스를 올리면 이유(title) */
+[data-testid="stMainBlockContainer"] .nb-lib-noarrival {
+  display: inline-block;
+  margin-left: 0.4rem;
+  padding: 0 0.35rem;
+  border: 1px dashed var(--nb-ink-soft);
+  font-family: var(--nb-font-body);
+  font-size: 0.72rem;
+  font-weight: 400;
+  line-height: 1.5;
+  color: var(--nb-ink-soft);
+  vertical-align: middle;
+  white-space: nowrap;
+}
 [data-testid="stMainBlockContainer"] a.nb-lib-home {
   color: var(--nb-ink);
   text-decoration: underline dotted var(--nb-ink-soft);
@@ -316,9 +330,11 @@
 [class*="st-key-s_lib_row_"] [data-testid^="stBaseButton-"]:not(:disabled):hover { transform: scale(1.15); }
 [class*="st-key-s_lib_row_"] [data-testid^="stBaseButton-"]:disabled { opacity: 0.25; }
 
-/* 근처에서 찾기 목록: 줄마다 아래 괘선, 지도·목록에서 고른 도서관은 맨 위에 강조색 선과 짙은 종이 */
+/* 근처에서 찾기 목록과 이름으로 검색 목록 (같은 모양, 키 s_near_* / s_name_*, settings.lib_rows):
+   줄마다 아래 괘선, 지도·목록에서 고른 도서관은 맨 위에 강조색 선과 짙은 종이 */
 /* 모든 줄은 같은 높이(2.6rem, 괘선 포함)로 고정하고 내용은 세로 가운데. 넘치는 것은 잘라 괘선을 넘지 않게 */
 [class*="st-key-s_near_row_"],
+[class*="st-key-s_name_row_"],
 [class*="st-key-s_near_pick_"] {
   box-sizing: border-box;
   height: 2.6rem;
@@ -331,19 +347,26 @@
 }
 /* 줄 사이 틈 없이 괘선만 (목록 상자 자신도 stVerticalBlock이라 함께 지정) */
 .st-key-s_near_list,
-.st-key-s_near_list [data-testid="stVerticalBlock"] { gap: 0 !important; }
+.st-key-s_near_list [data-testid="stVerticalBlock"],
+.st-key-s_name_list,
+.st-key-s_name_list [data-testid="stVerticalBlock"] { gap: 0 !important; }
 /* 줄 안 두 칸: 이름 칸은 남는 너비 전부, 버튼 칸은 고정 너비라 모든 줄의 버튼 오른쪽 끝이 일렬 (모바일에서도 한 줄) */
 [class*="st-key-s_near_row_"] [data-testid="stHorizontalBlock"],
+[class*="st-key-s_name_row_"] [data-testid="stHorizontalBlock"],
 [class*="st-key-s_near_pick_"] [data-testid="stHorizontalBlock"] { flex-wrap: nowrap; align-items: center; gap: 0.5rem; }
 [class*="st-key-s_near_row_"] [data-testid="stColumn"],
+[class*="st-key-s_name_row_"] [data-testid="stColumn"],
 [class*="st-key-s_near_pick_"] [data-testid="stColumn"] { flex: 1 1 0 !important; min-width: 0 !important; width: auto !important; }
 [class*="st-key-s_near_row_"] [data-testid="stColumn"]:last-child,
+[class*="st-key-s_name_row_"] [data-testid="stColumn"]:last-child,
 [class*="st-key-s_near_pick_"] [data-testid="stColumn"]:last-child { flex: 0 0 4.6rem !important; }
 /* 이름: Streamlit은 문단 아래 여백(1rem)을 상자의 음수 아래 여백(-1rem)으로 상쇄한다.
    문단 여백만 0으로 두면 상자가 1rem만큼 쪼그라들어 글자가 괘선 아래로 삐져나왔으므로 둘 다 0으로 */
 [class*="st-key-s_near_row_"] [data-testid="stMarkdownContainer"],
+[class*="st-key-s_name_row_"] [data-testid="stMarkdownContainer"],
 [class*="st-key-s_near_pick_"] [data-testid="stMarkdownContainer"] { margin: 0 !important; }
 [class*="st-key-s_near_row_"] [data-testid="stMarkdownContainer"] p,
+[class*="st-key-s_name_row_"] [data-testid="stMarkdownContainer"] p,
 [class*="st-key-s_near_pick_"] [data-testid="stMarkdownContainer"] p {
   display: flex;
   align-items: baseline;
@@ -356,6 +379,7 @@
 .nb-near-dist { flex: none; white-space: pre; color: var(--nb-ink-soft); }
 /* '등록'·'등록됨' 버튼: 같은 크기(버튼 칸 너비 × 1.8rem), 글자는 한 줄 */
 [class*="st-key-s_near_row_"] [data-testid^="stBaseButton-"],
+[class*="st-key-s_name_row_"] [data-testid^="stBaseButton-"],
 [class*="st-key-s_near_pick_"] [data-testid^="stBaseButton-"] {
   box-sizing: border-box;
   width: 100%;
@@ -365,15 +389,18 @@
   line-height: 1;
 }
 [class*="st-key-s_near_row_"] [data-testid^="stBaseButton-"] *,
+[class*="st-key-s_name_row_"] [data-testid^="stBaseButton-"] *,
 [class*="st-key-s_near_pick_"] [data-testid^="stBaseButton-"] * { white-space: nowrap !important; font-size: 0.85rem; line-height: 1; }
 /* '등록됨': 이미 등록된 도서관. 점선 테두리·흐린 잉크 글자로 '등록'과 구분 (크기·자리는 같게) */
-[class*="st-key-s_near_done_"] [data-testid^="stBaseButton-"]:disabled {
+[class*="st-key-s_near_done_"] [data-testid^="stBaseButton-"]:disabled,
+[class*="st-key-s_name_done_"] [data-testid^="stBaseButton-"]:disabled {
   border: 1px dashed var(--nb-ink-soft) !important;
   background: transparent !important;
   box-shadow: none !important;
   opacity: 1;
 }
-[class*="st-key-s_near_done_"] [data-testid^="stBaseButton-"]:disabled p { color: var(--nb-ink-soft) !important; opacity: 0.85; }
+[class*="st-key-s_near_done_"] [data-testid^="stBaseButton-"]:disabled p,
+[class*="st-key-s_name_done_"] [data-testid^="stBaseButton-"]:disabled p { color: var(--nb-ink-soft) !important; opacity: 0.85; }
 [class*="st-key-s_near_pick_"] { border-left: 3px solid var(--nb-accent); background: var(--nb-paper-deep); }
 
 /* 근처에서 찾기 지도 테두리: 잉크색 선 + 한 칸 띄운 괘선 (액자처럼 두 겹) */
@@ -436,6 +463,36 @@
   border-color: var(--nb-ink);
   box-shadow: inset 0 3px 6px rgba(0, 0, 0, 0.45) !important;
 }
+/* 테마별 클릭 효과 (U-9): 화면 어디를 누르든(버튼·글·빈 곳) 누른 자리에 테마 표시가 찍힘(필사본 잉크 번짐,
+   선장본 낙관, 여권 도장, 선물 포장 리본 반짝). 누른 자리는 CSS로 알 수 없어 theme.CLICK_JS가 누를 때마다
+   .nb-click-mark 하나를 그 좌표에 붙이고, 움직임이 끝나면 지움. 그림·자리·크기·움직임은 모두 테마 변수(--nb-press-*).
+   손을 일찍 떼도 움직임은 끝까지 보이고, 그 뒤 서서히 흐려짐. 빛·번쩍임 없는 납작한 그림.
+   동작 줄이기면 아예 없음 (CLICK_JS가 붙이지 않고, 아래 @media에서도 숨김) */
+.nb-click-mark {
+  position: fixed;
+  width: 48px;
+  height: 48px;
+  margin: -24px 0 0 -24px;  /* left·top(누른 좌표)이 가운데 */
+  pointer-events: none;
+  z-index: 2147483647;
+  /* 그림을 여러 장(쉼표 목록) 둘 수 있도록 낱낱 속성으로 */
+  background-image: var(--nb-press-mark);
+  background-position: var(--nb-press-place);
+  background-size: var(--nb-press-size);
+  background-repeat: no-repeat;
+  opacity: 0;
+  animation: nb-press var(--nb-press-motion) both, nb-press-fade 0.5s ease-out 0.45s forwards;
+}
+@keyframes nb-press {
+  0%   { opacity: 0; transform: var(--nb-press-from); }
+  100% { opacity: var(--nb-press-opacity); transform: var(--nb-press-to); }
+}
+@keyframes nb-press-fade {
+  0%   { opacity: var(--nb-press-opacity); }
+  100% { opacity: 0; }
+}
+/* CLICK_JS를 담은 st.html 칸은 자리를 차지하지 않게 */
+[data-testid="stElementContainer"]:has(.nb-click-js) { display: none; }
 /* 테마 커서: 끝점(2, 30)이 가리키는 곳. 페이지의 모든 요소에 같은 그림 (Streamlit의 손가락 커서 대신).
    메뉴 링크 안의 글자·아이콘처럼 안쪽 요소에도 Streamlit이 손가락 커서를 따로 걸어 두어서,
    바깥 요소에만 걸면 그 위를 지날 때 손가락이 잠깐씩 보였다 → 모든 요소(*)에 !important로.
@@ -443,9 +500,16 @@
 @media (hover: hover) and (pointer: fine) {
   body,
   body * { cursor: var(--nb-cursor) 2 30, auto !important; }
+  /* 누르는 동안 커서가 왼쪽 아래로 3px 내려가 펜·붓·도장을 종이에 꾹 누르는 느낌 (그림은 그대로, 끝점만 옮김).
+     body 안 어디를 눌러도 body가 :active가 되므로 모든 요소에 */
+  body:active,
+  body:active * { cursor: var(--nb-cursor) 5 27, auto !important; }
   body input,
   body textarea,
-  body [contenteditable="true"] { cursor: text !important; }
+  body [contenteditable="true"],
+  body:active input,
+  body:active textarea,
+  body:active [contenteditable="true"] { cursor: text !important; }
 }
 
 /* 도서 검색: 상태 글자는 테마의 두 색(--nb-ok 대출 가능, --nb-busy 대출 중)으로 찍은 작은 도장 */
@@ -575,6 +639,66 @@ body textarea,
 [data-testid="stSliderThumbValue"] p { color: var(--nb-accent) !important; }
 /* 채워진 막대는 Streamlit이 퍼센트 그라데이션을 직접 넣어 색만 바꿀 수 없음 → 잉크로 그은 한 줄 */
 [data-testid="stSlider"] [role="group"] > div > div:first-child { background: var(--nb-ink-soft) !important; }
+
+/* ---- 포커스·선택 표시는 테마 강조색 (U-6) ----
+   config.toml의 primaryColor는 하나뿐(A 필사본 붉은색)이라, Streamlit이 그 색으로 그리는 곳을 모두 테마 강조색으로 덮는다.
+   찾는 법과 목록: scripts/check_accent.py (primaryColor를 표시용 자홍으로 띄워 화면에 남는 색을 잼) */
+/* 키보드 포커스 고리: Streamlit은 primaryColor의 반투명 둥근 고리(box-shadow 0 0 0 0.2rem)를 그린다
+   (버튼·링크·펼침 목록 제목·탭·여러 개 고르기의 지우기 버튼·'Skip to main content' 링크).
+   고리를 없애고 각진 강조색 테두리(outline)로. 글자 입력 칸은 포커스 때 밑줄이 강조색이 되므로 뺀다.
+   마우스로 누를 때는 :focus-visible이 아니라 보이지 않음 */
+body :focus-visible:not(input):not(textarea) {
+  outline: 2px solid var(--nb-accent) !important;
+  outline-offset: 2px !important;
+  box-shadow: none !important;
+}
+[data-testid="stExpander"] summary { border-radius: 0 !important; }
+/* 탭 목록은 넘치는 부분을 잘라 바깥 테두리가 오른쪽 한 줄만 보였음 → 탭 안쪽에 */
+[data-testid="stTab"]:focus-visible { outline-offset: -2px !important; }
+/* 체크박스·토글·라디오: 포커스는 숨은 input에 있고, react-aria가 보이는 줄(label)에 data-focus-visible을 붙인다.
+   Streamlit은 줄에 노란 바탕, 체크박스 상자에 primaryColor 고리를 그림 → 바탕 없이 상자(토글은 막대·라디오는 동그라미)에 강조색 테두리 */
+[data-testid="stCheckbox"] label[data-focus-visible="true"],
+[data-testid="stRadioOption"][data-focus-visible="true"] { background: transparent !important; }
+[data-testid="stCheckbox"] label[data-focus-visible="true"] > div:not([data-testid]),
+[data-testid="stRadioOption"][data-focus-visible="true"] > div > div:first-child {
+  outline: 2px solid var(--nb-accent) !important;
+  outline-offset: 2px;
+  box-shadow: none !important;
+}
+/* 슬라이더 손잡이: 포커스 고리가 손잡이 요소의 box-shadow (data-focus-visible) */
+[data-testid="stSlider"] [role="group"] div[data-focus-visible="true"] {
+  outline: 2px solid var(--nb-accent) !important;
+  outline-offset: 2px;
+  box-shadow: none !important;
+}
+/* 탭: 글자색(평소·마우스 올림·선택)과 선택한 탭 아래 막대가 primaryColor */
+[data-testid="stTab"],
+[data-testid="stTab"]:hover { color: var(--nb-ink) !important; }
+[data-testid="stTab"]:hover p,
+[data-testid="stTab"][data-selected="true"],
+[data-testid="stTab"][data-selected="true"] p { color: var(--nb-accent) !important; }
+[data-testid="stTab"] > div:not([data-testid]) { background-color: var(--nb-accent) !important; }
+/* 진행 표시: 채운 부분이 primaryColor, 바탕은 config.toml의 secondaryBackgroundColor(A 필사본 종이) */
+[data-testid="stProgressBarTrack"] { background-color: var(--nb-paper-deep) !important; border-radius: 0 !important; }
+[data-testid="stProgressBarTrack"] > div { background-color: var(--nb-accent) !important; border-radius: 0 !important; }
+/* 긴 글자 칸(text_area): 바깥 상자가 둥근 흰 상자에 포커스 때 primaryColor 테두리 → 다른 입력 칸처럼 밑줄만 */
+[data-testid="stTextAreaRootElement"] {
+  background: transparent !important;
+  border: none !important;
+  border-radius: 0 !important;
+}
+[data-testid="stTextAreaRootElement"]:focus-within textarea,
+[data-testid="stSelectbox"] .react-aria-ComboBox > [role="group"]:focus-within {
+  border-bottom: 2px solid var(--nb-accent) !important;
+}
+/* 'Skip to main content' 링크(첫 Tab에만 보임): Streamlit 기본 흰 둥근 상자 대신 테마 종이 쪽지 */
+[data-testid="stSkipToContent"] {
+  background: var(--nb-paper) !important;
+  color: var(--nb-ink) !important;
+  border: 1px solid var(--nb-ink-soft) !important;
+  border-radius: 0 !important;
+  font-family: var(--nb-font-body) !important;
+}
 
 /* 접는 목록 */
 [data-testid="stExpander"] details {
@@ -728,4 +852,6 @@ body textarea,
   /* 버튼은 내려앉지 않고 안쪽 그림자·색만 바뀜 */
   [data-testid^="stBaseButton-"] { transition: none; }
   [data-testid^="stBaseButton-"]:not(:disabled):active { transform: none; }
+  /* 테마별 클릭 효과도 없음 */
+  .nb-click-mark { display: none; }
 }

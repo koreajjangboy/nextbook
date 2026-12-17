@@ -18,10 +18,12 @@ SCHEMA = f"check_{uuid.uuid4().hex[:8]}"
 os.environ["NEXTBOOK_DB_SCHEMA"] = SCHEMA
 
 import requests  # noqa: E402
+from psycopg.types.json import Jsonb  # noqa: E402
 
 TEST_CACHE = Path(tempfile.mkdtemp(prefix="nextbook_cache_"))  # 가짜 응답은 진짜 캐시(data/cache)에 쓰지 않음
 
-from nextbook import db, history_store as hs, library_api, profile_store as ps, tools  # noqa: E402
+from nextbook import db, history_store as hs, library_api, library_store, profile_store as ps, tools  # noqa: E402
+from nextbook.db import DatabaseNotConfigured  # noqa: E402
 
 ISBN = "9780000000060"
 
@@ -58,6 +60,15 @@ def main() -> None:
     profile = ps.load_profile("sample")
     ps.save_profile({**profile, "read_books": [{"isbn13": ISBN, "title": "테스트 책"}],
                      "home_point": {"lat": 37.5, "lon": 127.03, "label": "테스트"}})
+    # 예전에 저장된 프로필처럼 지금은 쓰지 않는 필드를 DB에 직접 남겨 둔다 (도구 결과에는 빠져야 함)
+    old = {key: {"topic": "예전 값"} for key in ps.DROPPED_KEYS}
+    with db.connect() as conn:
+        conn.execute("UPDATE profiles SET data = data || %s WHERE user_id = 'sample'", (Jsonb(old),))
+    tool_profile = json.loads(call(tools.get_user_profile))
+    assert not set(ps.DROPPED_KEYS) & set(tool_profile), tool_profile.keys()
+    with mock.patch.object(ps, "connect", side_effect=DatabaseNotConfigured("DB 없음")):
+        assert set(json.loads(call(tools.get_user_profile))) == set(ps.read_seed("sample")), "DB 없을 때는 초기 데이터 파일"
+    print(f"get_user_profile OK (예전 필드 {list(ps.DROPPED_KEYS)}는 DB에 있어도 결과에서 빠짐)")
 
     with mock.patch.object(library_api, "DATA4LIBRARY_API_KEY", "TEST"), \
          mock.patch.object(requests, "get", fake_get), \
@@ -69,6 +80,9 @@ def main() -> None:
         assert detail["class_no"] == "005" and "bookImageURL" not in detail  # 표지 URL은 AI 입력 금지
         arrivals = json.loads(call(tools.get_new_arrivals, lib_code="111"))
         assert arrivals[0]["isbn13"] == ISBN and "bookImageURL" not in arrivals[0]
+        # 도서관 목록이 비었으면 갱신하지 않고 만드는 명령을 안내 (U-4)
+        assert call(tools.find_nearby_available, isbn13=ISBN) == library_store.EMPTY_MESSAGE
+        library_store.sync()  # 밤 갱신 명령처럼 먼저 만든다 (가짜 목록)
         assert json.loads(call(tools.find_nearby_available, isbn13=ISBN))["holding"][0]["lib_code"] == "111"
     print("정보나루 도구 5종 OK (표지 URL 제외 확인)")
 
@@ -76,7 +90,7 @@ def main() -> None:
     assert empty["notification_count"] == 0 and empty["dismissed"] is False and empty["rejected_actions"] == []
     assert empty["in_read_books"] is True and empty["in_wishlist"] is False
 
-    d = hs.record_decision("sample", "new_arrival", "act", "목표와 일치", isbn13=ISBN, event_id="e1")
+    d = hs.record_decision("sample", "new_arrival", "act", "관심 주제와 일치", isbn13=ISBN, event_id="e1")
     hs.record_decision("sample", "new_arrival", "silent", "이미 알림", isbn13=ISBN, event_id="e2")
     a = hs.request_approval("sample", "reservation_guide", isbn13=ISBN, decision_id=d)
     hs.decide_approval(a, approved=False, note="바쁨")

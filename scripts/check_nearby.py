@@ -21,7 +21,7 @@ import requests  # noqa: E402
 
 TEST_CACHE = Path(tempfile.mkdtemp(prefix="nextbook_cache_"))  # 가짜 응답은 진짜 캐시(data/cache)에 쓰지 않음
 
-from nextbook import db, library_api, nearby, profile_store as ps, tools  # noqa: E402
+from nextbook import db, library_api, library_store, nearby, profile_store as ps, tools  # noqa: E402
 
 ISBN = "9780000000050"
 CENTER = (37.4979, 127.0276)  # 기준점 (예: 강남역 부근)
@@ -89,6 +89,8 @@ def check_nearby() -> None:
          mock.patch.object(requests, "get", fake_get), \
          mock.patch.object(library_api, "CACHE_DIR", TEST_CACHE), \
          mock.patch.object(library_api, "EXAMPLE_CACHE_DIR", TEST_CACHE / "_example"):
+        # 쓰는 순간 자동으로 만들지 않으므로(U-4) 밤 갱신 명령처럼 먼저 만든다 (가짜 목록)
+        assert library_store.sync() == len(LIBS)
         r = nearby.find_nearby_available(ISBN, *CENTER, radius_km=2)
         assert [x["lib_code"] for x in r["holding"]] == ["A", "B"], r["holding"]
         assert r["holding"][0]["loan_available"] is True and r["available_count"] == 1

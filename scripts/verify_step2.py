@@ -35,14 +35,14 @@ FINISHED = {"isbn13": "9791100000007", "bookname": "처음 만나는 머신러�
 
 # (설명, 이벤트 종류, 책, 추가 payload, 의도한 최종 결정들, 단계)
 CASES = [
-    ("신착: 목표와 맞는 AI 책", "new_arrival", AI_BOOK, {}, {"digest"}, "agent"),
+    ("신착: 관심 키워드와 맞는 AI 책", "new_arrival", AI_BOOK, {}, {"digest"}, "agent"),
     ("신착: 관심 밖 장편소설", "new_arrival", NOVEL, {}, {"silent"}, "agent"),
     ("신착: 이미 읽은 책", "new_arrival", READ, {}, {"silent"}, "prefilter"),
     ("찜한 책 대출 가능", "wishlist_available", WISH, {"loan_available": True}, {"act"}, "agent"),
     ("반납 기한 D-3", "due_soon", LOAN, {"due_date": "2026-12-18", "days_left": 3}, {"act"}, "agent"),
     ("인기 순위 급상승 (관심 주제)", "popularity_change", POPULAR,
      {"rank": 3, "previous_rank": 41, "basis": "2026-12 인기대출"}, {"act", "digest"}, "agent"),
-    ("다 읽음 (목표 관련)", "finished_reading", FINISHED, {"finished_on": "2026-12-15"}, {"digest"}, "agent"),
+    ("다 읽음 (관심 키워드로 이어짐)", "finished_reading", FINISHED, {"finished_on": "2026-12-15"}, {"digest"}, "agent"),
 ]
 LABELS = judge.LABELS
 

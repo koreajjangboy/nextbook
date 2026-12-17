@@ -17,11 +17,11 @@ import os
 import sys
 import time
 from datetime import datetime, timedelta
-from typing import Any
+from typing import Any, Callable
 
 import requests
 
-from nextbook.config import CACHE_DIR, DATA4LIBRARY_API_KEY, EXAMPLE_CACHE_DIR
+from nextbook.config import CACHE_DIR, DATA4LIBRARY_API_KEY, EXAMPLE_CACHE_DIR, arrival_max_pages
 
 BASE_URL = "http://data4library.kr/api"
 TIMEOUT = 15
@@ -242,25 +242,71 @@ def libraries_holding_book(isbn13: str, region: int, dtl_region: int | None = No
 
 # newArrivalBook은 pageSize를 무시하고 한 번에 10건만 준다 (12/16 확인, pageNo는 동작).
 # 한 달 신착이 수백 건이라 다 받으면 도서관 하나에 수십 번 호출하게 된다.
-# 등록일 최신순으로 오므로 필요한 날짜(since)까지만, 최대 max_pages쪽까지만 받는다.
+# 등록일 최신순으로 오므로 필요한 만큼만(since 날짜까지, 또는 이미 본 책까지), 최대 max_pages쪽까지만 받는다.
 ARRIVAL_PAGE_SIZE = 10
 
 
 def new_arrivals(lib_code: str, month: str | None = None, since: str | None = None,
-                 max_pages: int = 3) -> list[dict]:
-    """신착도서 조회 (newArrivalBook). month는 yyyy-mm, 없으면 이번 달.
-    since(yyyy-mm-dd)를 주면 그날 이후 등록된 책만, 최신순으로 돌려준다.
+                 max_pages: int | None = None,
+                 stop_at: Callable[[dict], bool] | None = None) -> list[dict]:
+    """신착도서 조회 (newArrivalBook). month는 yyyy-mm, 없으면 이번 달. 최신순으로 돌려준다.
+    - since(yyyy-mm-dd): 그날 이후 등록된 책만
+    - stop_at(book): 참이 되는 책(예: 이미 본 책)이 나오면 그 책부터는 버리고 멈춘다
+    - max_pages: 최대 쪽수, 없으면 설정값(config.arrival_max_pages)
+    한 쪽이라도 받지 못하면 LibraryAPIError (일부만 돌려주지 않음).
     신착 정보를 제공하지 않는 도서관은 정보나루가 libCodeErr를 돌려준다 (LibraryAPIError)."""
     books: list[dict] = []
-    for page in range(1, max_pages + 1):
+    for page in range(1, (max_pages or arrival_max_pages()) + 1):
         response = call("newArrivalBook", libCode=lib_code, searchDt=month,
                         pageNo=page, pageSize=ARRIVAL_PAGE_SIZE)
         batch = _items(response, "docs", "doc")
-        books.extend(b for b in batch if not since or str(b.get("reg_date", "")) >= since)
+        stopped = False
+        for b in batch:
+            if stop_at and stop_at(b):
+                stopped = True
+                break
+            if not since or str(b.get("reg_date", "")) >= since:
+                books.append(b)
         reached_since = since and any(str(b.get("reg_date", "")) < since for b in batch)
-        if reached_since or not batch or page * ARRIVAL_PAGE_SIZE >= int(response.get("numFound") or 0):
+        if stopped or reached_since or not batch \
+                or page * ARRIVAL_PAGE_SIZE >= int(response.get("numFound") or 0):
             break
     return books
+
+
+NO_ARRIVAL_ERRORS = ("libCodeErr", "libTypeErr")  # 신착 정보를 주지 않는 도서관에 정보나루가 돌려주는 오류
+
+
+def _has_cached_arrivals(lib_code: str) -> bool:
+    """이 도서관의 신착 응답이 캐시(실행 중 캐시·예시 캐시, 날짜·달·쪽 상관없이)에 있는지.
+    오류 응답은 캐시에 쓰지 않으므로, 있으면 신착 정보를 주는 도서관이다."""
+    for root in (CACHE_DIR, EXAMPLE_CACHE_DIR):
+        for path in (root / "newArrivalBook").glob("*.json"):
+            try:
+                record = json.loads(path.read_text(encoding="utf-8"))
+            except (OSError, ValueError):
+                continue
+            if str(record.get("params", {}).get("libCode")) == str(lib_code):
+                return True
+    return False
+
+
+def arrival_support(lib_code: str) -> tuple[bool | None, str]:
+    """이 도서관이 신착 정보를 주는지 확인한다. (결과, 근거)
+    - (True, 'cache'): 저장된 신착 응답이 있음 (호출 안 함)
+    - (True, 'response'): 신착 첫 쪽을 1번 받아 봄 (new_arrivals 첫 쪽과 같은 요청이라 당일 캐시를 함께 씀)
+    - (False, 'libCodeErr' 또는 'libTypeErr'): 신착 정보 없음
+    - (None, 이유): 캐시 모드·키 없음·조회 실패 → 확인 못 함"""
+    if _has_cached_arrivals(lib_code):
+        return True, "cache"
+    if MODE == "cache" or not DATA4LIBRARY_API_KEY:
+        return None, "캐시 모드" if MODE == "cache" else "인증키 없음"
+    try:
+        call("newArrivalBook", libCode=lib_code, pageNo=1, pageSize=ARRIVAL_PAGE_SIZE)
+        return True, "response"
+    except LibraryAPIError as e:
+        code = next((c for c in NO_ARRIVAL_ERRORS if c in str(e)), None)
+        return (False, code) if code else (None, str(e))
 
 
 def items_by_reg_date(lib_code: str, start: str, end: str, kdc: str | None = None,

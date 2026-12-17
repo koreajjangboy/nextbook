@@ -14,7 +14,9 @@
   있어 그 기간에만 목록에 나오고, 기간 밖에서는 저장돼 있어도 기본 테마로 보인다 (자동으로 입히지 않음).
   기간 판단은 is_available() 하나, 보여 줄 테마는 resolve().
 - 커서: 테마마다 --nb-cursor 그림(깃펜·붓·만년필·사탕 지팡이), PC(마우스)에서만. 글자 입력 칸은 기본 커서.
-- 누름 효과는 base.css의 버튼 :active. 테마별 클릭 효과(잉크 번짐 등)는 나중 작업 (CONCEPT.md 3장 ③).
+- 누름 효과는 base.css의 버튼 :active(내려앉음) + 누르는 동안 커서가 3px 내려앉음 + 화면 어디를 누르든 누른 자리에
+  테마별 클릭 효과(.nb-click-mark에 --nb-press-* 그림: 필사본 잉크 번짐, 선장본 낙관, 여권 도장, 선물 포장 리본 반짝).
+  누른 좌표가 필요해 클릭 효과만 작은 JavaScript(CLICK_JS). '동작 줄이기'면 클릭 효과 없음 (CONCEPT.md 3장 ③).
 """
 
 import html
@@ -40,6 +42,10 @@ REQUIRED_VARS = (
     "--nb-ok", "--nb-busy",  # 도서 검색의 '대출 가능'·'대출 중' 글자색
     "--nb-fav-on", "--nb-fav-off",  # 책 카드 즐겨찾기 버튼 그림 (20px SVG, 선택됨 / 선택 안 됨)
     "--nb-lib-up", "--nb-lib-down", "--nb-lib-del",  # 주 이용 도서관 순위 버튼 그림 (20px SVG, 올리기·내리기·삭제)
+    # 버튼 클릭 효과 (U-9): 찍히는 그림(SVG, 쉼표로 여러 장), 버튼 안 자리·크기(그림 수만큼),
+    # 시작·끝 모양(transform), 움직임(길이 + 속도 곡선), 진하기
+    "--nb-press-mark", "--nb-press-place", "--nb-press-size",
+    "--nb-press-from", "--nb-press-to", "--nb-press-motion", "--nb-press-opacity",
 )
 
 
@@ -175,6 +181,26 @@ def use(theme_id: str | None) -> None:
         st.rerun()
 
 
+# 클릭 효과 (U-9): 화면 어디를 누르든 누른 자리에 .nb-click-mark를 붙인다 (모양·움직임은 base.css와 --nb-press-*).
+# 누른 좌표는 CSS로 알 수 없어 이것만 JavaScript. 다시 실행될 때마다 들어가도 처리기는 창마다 한 번만 단다.
+# 마우스 왼쪽 단추·터치·펜 모두(pointerdown), 동작 줄이기면 붙이지 않음. 표지 애니메이션은 여전히 CSS만.
+CLICK_JS = (
+    '<span class="nb-click-js" hidden></span>'
+    "<script>(() => {"
+    "if (window.__nbClickMark) return; window.__nbClickMark = true;"
+    "const reduce = window.matchMedia('(prefers-reduced-motion: reduce)');"
+    "document.addEventListener('pointerdown', (e) => {"
+    "if (reduce.matches || e.button > 0) return;"
+    "const m = document.createElement('span');"
+    "m.className = 'nb-click-mark'; m.setAttribute('aria-hidden', 'true');"
+    "m.style.left = e.clientX + 'px'; m.style.top = e.clientY + 'px';"
+    "document.body.appendChild(m);"
+    "m.addEventListener('animationend', (a) => { if (a.animationName === 'nb-press-fade') m.remove(); });"
+    "setTimeout(() => m.remove(), 2000);"
+    "}, {capture: true, passive: true});"
+    "})();</script>"
+)
+
 _clock = time.monotonic  # 검사에서 바꿔 끼움
 
 
@@ -190,5 +216,6 @@ def apply(user_id: str | None = None) -> None:
     user_id: 세션 처음에 저장된 테마를 읽을 사용자 (표지부터 그 사용자의 책으로)."""
     theme_id = current_theme_id(user_id)
     st.html(f"<style>{theme_css(theme_id)}</style>")  # 스타일만 있으면 자리를 차지하지 않음
+    st.html(CLICK_JS, unsafe_allow_javascript=True)  # 칸은 base.css가 숨김
     if should_show_cover():
         st.html(cover_html(theme_id))
