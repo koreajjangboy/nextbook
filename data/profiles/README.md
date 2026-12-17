@@ -20,7 +20,9 @@
 | `exclude.keywords` | 제외 키워드. 제목·소개·분류명에 글자 그대로 들어 있으면 제외 | 문자열 |
 | `alert_level` | 알림 강도 | `quiet` 조용 / `normal` 보통 / `active` 적극 |
 | `approval_required` | 실행 전 승인이 필요한 외부 행동 | `reservation_guide` 예약 안내, `email_draft` 메일 초안, `kakao_message` 카톡 알림 (목록에 없는 행동은 승인 없이 실행) |
-| `ui_theme` | 화면 겉모습 '내 책 고르기' (선택, 없으면 `manuscript`). 이벤트 테마는 기간(KST)에만 화면에서 고를 수 있고, 기간 밖에서는 저장돼 있어도 `manuscript`로 보임. 판단에는 쓰지 않음 | `manuscript` 중세 필사본 / `seonjang` 한국 옛 책(선장본) / `passport` 독서 여권 / `giftwrap` 선물 포장 책(12/1~12/25) |
+| `ui_theme` | 화면 겉모습 '내 책 고르기' (선택, 없으면 신규 사용자로 보고 `passport`. 초기 데이터 파일로 처음 만드는 프로필도 없으면 `passport`). 이벤트 테마는 기간(KST)에만 화면에서 고를 수 있고, 기간이 끝나면 `ui_theme_before_event`의 책으로 보임(없으면 `manuscript`). 판단에는 쓰지 않음 | `manuscript` 중세 필사본 / `seonjang` 한국 옛 책(선장본) / `passport` 독서 여권 / `giftwrap` 선물 포장 책(12/1~12/25) |
+| `ui_theme_before_event` | 이벤트 테마를 고르기 전에 쓰던 책. 환경설정에서 이벤트 테마를 저장할 때 함께 저장되고, 기간 중 다른 책을 고르거나 기간 뒤 환경설정을 저장하면 지워짐 (선택, `ui_theme`이 이벤트 테마일 때만) | 기간 없는 테마 id |
+| `ui_theme_event_until` | 고른 이벤트 테마의 이번 기간 끝 날짜(KST). 이 날이 지나면 이듬해 같은 기간이 와도 저절로 이벤트 테마로 돌아가지 않음 (선택, `ui_theme`이 이벤트 테마일 때만) | `YYYY-MM-DD` |
 | `read_books` | 읽은 책 (중복 추천 방지) | `{"isbn13", "title", "finished_on"}` |
 | `wishlist` | 찜한 책 (대출 가능 알림) | `{"isbn13", "title", "added_on"}` |
 | `loans` | 대출 중인 책 (반납 기한 알림) | `{"isbn13", "title", "lib_code", "due_date"}` |

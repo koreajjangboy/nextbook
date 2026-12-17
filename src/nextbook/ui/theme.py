@@ -11,8 +11,14 @@
 - 사용자가 고르는 테마('내 책 고르기')는 프로필 ui_theme에 저장한다. 세션 처음에는 기본 사용자의 저장값으로,
   그 뒤에는 화면이 st.session_state["ui_theme"]을 바꾸면(선호 설정 미리보기·불러오기, 알림함 사용자) 그 테마로 그린다.
 - 이벤트 테마(지금은 크리스마스 선물 포장)도 '내 책 고르기'의 한 항목이다. 다만 고를 수 있는 기간(period, KST)이
-  있어 그 기간에만 목록에 나오고, 기간 밖에서는 저장돼 있어도 기본 테마로 보인다 (자동으로 입히지 않음).
-  기간 판단은 is_available() 하나, 보여 줄 테마는 resolve().
+  있어 그 기간에만 목록에 나오고, 기간이 끝나면 고르기 전에 쓰던 책으로 돌아간다 (자동으로 입히지 않음, U-8).
+  - 이벤트 테마를 고를 때 그 전 책을 프로필 ui_theme_before_event에, 이번 기간 끝 날짜를 ui_theme_event_until에
+    함께 저장한다 (with_theme_choice). 기간 중 다른 책을 다시 고르면 둘 다 지운다.
+  - 보여 줄 테마는 profile_theme(): 기간이 끝났거나(이듬해 같은 기간이 와도) 끝 날짜가 지났으면 이전 책,
+    이전 값이 없으면(처음부터 이벤트 테마) 기본 책. 환경설정 저장은 보이는 책을 ui_theme으로 저장하므로
+    기간 뒤 저장해도 기본 책으로 덮이지 않고, 다른 페이지 저장은 ui_theme을 건드리지 않는다.
+  기간 판단은 is_available() 하나, 테마 id 하나만으로 보여 줄 테마는 resolve().
+- 신규 사용자(프로필에 ui_theme이 없음)는 독서 여권(NEW_USER_THEME)으로 시작한다 (U-8).
 - 커서: 테마마다 --nb-cursor 그림(깃펜·붓·만년필·사탕 지팡이), PC(마우스)에서만. 글자 입력 칸은 기본 커서.
 - 누름 효과는 base.css의 버튼 :active(내려앉음) + 누르는 동안 커서가 3px 내려앉음 + 화면 어디를 누르든 누른 자리에
   테마별 클릭 효과(.nb-click-mark에 --nb-press-* 그림: 필사본 잉크 번짐, 선장본 낙관, 여권 도장, 선물 포장 리본 반짝).
@@ -29,7 +35,10 @@ import streamlit as st
 
 THEME_DIR = Path(__file__).resolve().parent / "themes"
 BASE_CSS = THEME_DIR / "base.css"
-DEFAULT_THEME = "manuscript"
+DEFAULT_THEME = "manuscript"  # 없는 id·이전 값 없는 이벤트 테마가 끝났을 때 보이는 기본 책
+NEW_USER_THEME = "passport"  # 신규 사용자(ui_theme 없음)의 처음 책 (profile_store.NEW_USER_UI_THEME와 같음)
+BEFORE_EVENT_KEY = "ui_theme_before_event"  # 이벤트 테마를 고르기 전 책 (프로필)
+EVENT_UNTIL_KEY = "ui_theme_event_until"    # 고른 이벤트 테마의 이번 기간 끝 날짜 'YYYY-MM-DD' (프로필)
 COVER_SECONDS = 4.0  # 표지 애니메이션(약 2.8초)보다 조금 길게
 AGENT_NAME = "다음책"
 
@@ -118,10 +127,87 @@ def available_themes(day: date | None = None) -> list[str]:
     return [tid for tid in THEMES if is_available(tid, day)]
 
 
-def resolve(theme_id: str | None, day: date | None = None) -> str:
-    """보여 줄 테마 id: 고른 테마가 그날 고를 수 없으면(이벤트 기간이 끝남) 기본 테마."""
+def _regular(theme_id) -> str | None:
+    """기간 없는(언제나 고를 수 있는) 등록 테마 id면 그대로, 아니면 None."""
+    t = THEMES.get(theme_id) if isinstance(theme_id, str) else None
+    return t.id if t and t.period is None else None
+
+
+def resolve(theme_id: str | None, day: date | None = None, fallback: str | None = None) -> str:
+    """보여 줄 테마 id: 고른 테마가 그날 고를 수 없으면(이벤트 기간이 끝남)
+    fallback(이벤트 전 책, 기간 없는 테마일 때만), 없으면 기본 테마."""
     tid = get_theme(theme_id).id
-    return tid if is_available(tid, day) else DEFAULT_THEME
+    return tid if is_available(tid, day) else (_regular(fallback) or DEFAULT_THEME)
+
+
+def period_end(theme_id: str, day: date) -> date | None:
+    """그날(기간 안) 고른 이벤트 테마의 이번 기간 끝 날짜. 기간 없는 테마면 None.
+    해를 넘기는 기간(12/20~1/5)은 시작 쪽에서 고르면 이듬해 끝 날짜."""
+    t = get_theme(theme_id)
+    if t.period is None:
+        return None
+    (m1, d1), (m2, d2) = t.period
+    year = day.year + 1 if (m1, d1) > (m2, d2) and (day.month, day.day) >= (m1, d1) else day.year
+    return date(year, m2, d2)
+
+
+def _until(profile: dict) -> date | None:
+    try:
+        return date.fromisoformat(profile.get(EVENT_UNTIL_KEY) or "")
+    except (TypeError, ValueError):
+        return None
+
+
+def profile_theme(profile: dict | None, day: date | None = None) -> str:
+    """프로필로 그날 보여 줄 테마 (U-8).
+    - ui_theme이 없으면(신규 사용자) NEW_USER_THEME, 없는 id면 기본 테마
+    - 이벤트 테마는 기간 안이고 저장된 끝 날짜(ui_theme_event_until)가 지나지 않았을 때만.
+      끝났으면 이벤트 전 책(ui_theme_before_event), 그것도 없으면 기본 테마.
+      끝 날짜가 있으면 이듬해 같은 기간이 와도 저절로 다시 입히지 않는다 (끝 날짜가 없는 예전 프로필은 기간만 봄)"""
+    profile = profile or {}
+    if not profile.get("ui_theme"):
+        return NEW_USER_THEME
+    tid = get_theme(profile["ui_theme"]).id
+    if get_theme(tid).period is None:
+        return tid
+    day = day or kst_today()
+    until = _until(profile)
+    if is_available(tid, day) and (until is None or day <= until):
+        return tid
+    return _regular(profile.get(BEFORE_EVENT_KEY)) or DEFAULT_THEME
+
+
+def event_ended(profile: dict | None, day: date | None = None) -> bool:
+    """저장된 ui_theme이 이벤트 테마인데 그날 보이지 않는지(기간·끝 날짜가 지남)."""
+    profile = profile or {}
+    saved = get_theme(profile.get("ui_theme"))
+    return saved.period is not None and profile.get("ui_theme") == saved.id \
+        and profile_theme(profile, day) != saved.id
+
+
+def with_theme_choice(profile: dict, chosen: str | None, day: date | None = None) -> dict:
+    """환경설정 '내 책 고르기'에서 고른 책(chosen)을 넣은 프로필 사본 (U-8). 원본은 바꾸지 않는다.
+    - 기간 없는 책: ui_theme = 그 책, 이벤트 전 책·끝 날짜는 지움 (기간 중 다시 다른 책을 고름, 기간 뒤 저장 포함)
+    - 이벤트 테마: 이미 그 테마가 보이고 있으면 이전 값은 그대로(끝 날짜만 없으면 채움),
+      아니면 지금 보이는 책을 ui_theme_before_event에, 이번 기간 끝 날짜를 ui_theme_event_until에 저장"""
+    day = day or kst_today()
+    tid = get_theme(chosen).id
+    out = dict(profile)
+    if get_theme(tid).period is None:
+        out["ui_theme"] = tid
+        out.pop(BEFORE_EVENT_KEY, None)
+        out.pop(EVENT_UNTIL_KEY, None)
+        return out
+    shown = profile_theme(profile, day)
+    if shown != tid:  # 새로 고름: 지금 보이는 책(기간 없는 책)이 이전 값
+        out.pop(BEFORE_EVENT_KEY, None)
+        if _regular(shown):
+            out[BEFORE_EVENT_KEY] = shown
+        out[EVENT_UNTIL_KEY] = period_end(tid, day).isoformat()
+    elif not _until(profile):  # 예전에 끝 날짜 없이 저장된 이벤트 테마: 이번 기간 끝으로 채움
+        out[EVENT_UNTIL_KEY] = period_end(tid, day).isoformat()
+    out["ui_theme"] = tid
+    return out
 
 
 def theme_css(theme_id: str | None = None) -> str:
@@ -152,35 +238,52 @@ def cover_html(theme_id: str | None = None) -> str:
     )
 
 
-def saved_theme(user_id: str) -> str:
-    """프로필에 저장된 테마('내 책 고르기', 기간은 보지 않음). 프로필이 없거나 DB를 못 읽으면 기본 테마."""
+def saved_profile(user_id: str) -> dict | None:
+    """user_id 프로필. 없으면 None, DB를 못 읽으면 빈 dict(기본 테마로 보이게)."""
     from nextbook import profile_store  # 화면 밖 검사(check_css 등)가 DB 없이 이 모듈을 쓰도록 늦게 불러옴
 
     try:
-        profile = profile_store.load_profile(user_id) or {}
+        return profile_store.load_profile(user_id)
     except Exception:
-        profile = {}
-    return get_theme(profile.get("ui_theme")).id
+        return {"ui_theme": DEFAULT_THEME}
+
+
+def saved_theme(user_id: str) -> str:
+    """프로필로 오늘 보여 줄 테마 (profile_theme: 끝난 이벤트 테마면 이전 책, 신규 사용자는 독서 여권).
+    DB를 못 읽으면 기본 테마."""
+    return profile_theme(saved_profile(user_id))
 
 
 def current_theme_id(user_id: str | None = None) -> str:
-    """지금 세션에 보여 줄 테마. 세션 처음에는 user_id 프로필에 저장된 테마로 정하고,
+    """지금 세션에 보여 줄 테마. 세션 처음에는 user_id 프로필로 정하고(profile_theme),
     그 뒤에는 화면이 정한 값(선호 설정 미리보기, 불러온 프로필)을 따른다.
-    고른 테마가 오늘 고를 수 없는 이벤트 테마면(기간이 끝남) 기본 테마 (resolve)."""
+    화면을 연 채 이벤트 기간이 끝나면 그 프로필의 이벤트 전 책(ui_theme_fallback), 없으면 기본 테마 (resolve)."""
     s = st.session_state
     if "ui_theme" not in s:
-        s["ui_theme"] = saved_theme(user_id) if user_id else DEFAULT_THEME
-    return resolve(s["ui_theme"])
+        if user_id:
+            use_profile(saved_profile(user_id), rerun=False)
+        else:
+            s["ui_theme"] = DEFAULT_THEME
+    return resolve(s["ui_theme"], fallback=s.get("ui_theme_fallback"))
 
 
-def use(theme_id: str | None) -> None:
+def use(theme_id: str | None, fallback: str | None = None, rerun: bool = True) -> None:
     """페이지가 그리는 중에 고른 테마를 바꾼다. 이미 같으면 아무것도 하지 않고,
-    다르면 이번 실행의 CSS가 이미 들어갔으므로 다시 실행해 새 CSS로 그린다."""
+    다르면 이번 실행의 CSS가 이미 들어갔으므로 다시 실행해 새 CSS로 그린다.
+    fallback: 화면을 연 채 이벤트 기간이 끝나면 보여 줄 책 (프로필의 이벤트 전 책)."""
     s = st.session_state
     tid = get_theme(theme_id).id
+    s["ui_theme_fallback"] = _regular(fallback)
     if s.get("ui_theme") != tid:
         s["ui_theme"] = tid
-        st.rerun()
+        if rerun:
+            st.rerun()
+
+
+def use_profile(profile: dict | None, rerun: bool = True) -> None:
+    """프로필의 책으로 (profile_theme, 끝난 이벤트 테마면 이전 책). 알림함·도서 검색·선호 설정이 부른다."""
+    profile = profile or {}
+    use(profile_theme(profile), fallback=profile.get(BEFORE_EVENT_KEY), rerun=rerun)
 
 
 # 클릭 효과 (U-9): 화면 어디를 누르든 누른 자리에 .nb-click-mark를 붙인다 (모양·움직임은 base.css와 --nb-press-*).

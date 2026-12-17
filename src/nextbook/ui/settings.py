@@ -21,6 +21,8 @@
   지도 안 이름표·버튼·핀·반경 색은 테마를 따른다 (map_style).
 - '내 책 고르기'(화면 테마)는 고르는 즉시 이 세션 화면에 입혀 보고, '저장'을 누르면 프로필 ui_theme에 남는다.
   불러오기·다른 페이지에 다녀오기로 저장값으로 돌아가면 화면 테마도 저장값으로 돌아간다.
+  이벤트 테마(선물 포장)를 저장하면 그 전 책·기간 끝 날짜도 함께 남기고, 기간이 끝나면 그 전 책으로 보이고 그 책이
+  골라져 있다 (theme.profile_theme·with_theme_choice, U-8).
 - 화면에서 다루지 않는 항목(reader, 읽은 책·찜한 책·대출 중인 책 등)은 불러온 값을 그대로 저장한다.
 - 위젯 값은 session_state의 's_' 키에 둔다. 불러오기 → fill_state(), 저장 → build_profile(s, part).
   다른 페이지에서 오면 위젯 값이 지워지거나 그 페이지에서 바꾼 값이 남아 있으므로, 마지막으로 불러온·저장한 값으로 다시 채운다.
@@ -113,7 +115,7 @@ def fill_state(profile: dict) -> None:
     s["s_lon"] = float(point["lon"]) if point else DEFAULT_CENTER[1]
     s["s_label"] = (point or {}).get("label") or ""
     s["s_radius"] = int(round(profile.get("nearby_radius_km", profile_store.DEFAULT_RADIUS_KM)))
-    s["s_theme"] = theme.resolve(profile.get("ui_theme"))  # 기간이 끝난 이벤트 테마면 기본 테마
+    s["s_theme"] = theme.profile_theme(profile)  # 끝난 이벤트 테마면 이벤트 전 책, 신규 사용자는 독서 여권 (U-8)
     s["s_search_results"] = None
     s["s_near_pick"] = None  # 근처에서 찾기에서 지도·목록으로 고른 도서관
     s["s_saved"] = None  # 불러오거나 페이지를 옮기면 버튼은 다시 '저장'
@@ -136,7 +138,10 @@ def build_profile(s, part: str | None = None) -> tuple[dict, list[str]]:
     if part in (None, ENV):
         profile["alert_level"] = s["s_alert"]
         profile["approval_required"] = [a for a in ACTIONS if s[f"s_appr_{a}"]]
-        profile["ui_theme"] = theme.get_theme(s.get("s_theme")).id
+        # 고른(보이는) 책을 ui_theme으로. 이벤트 테마면 이벤트 전 책·끝 날짜도 함께, 다른 책이면 지움 (U-8)
+        # 기간이 끝난 뒤 저장하면 라디오가 이벤트 전 책이므로 기본 책으로 덮이지 않음.
+        # 선호 설정·주 이용 도서관 저장(PREFS·LIBS)은 테마 항목을 건드리지 않음
+        profile = theme.with_theme_choice(profile, s.get("s_theme"))
     profile.pop("event_theme", None)  # 예전 '이벤트 테마 자동 켜기' 항목 (이벤트 테마도 고르는 책이 됨)
     return profile, errors
 
@@ -175,8 +180,11 @@ def _load(user_id: str) -> bool:
 
 
 def _preview_theme() -> None:
-    """'내 책 고르기'를 바꾸면 다음 실행부터 그 테마 CSS로 그림 (저장 전 미리보기)."""
-    st.session_state["ui_theme"] = st.session_state["s_theme"]
+    """'내 책 고르기'를 바꾸면 다음 실행부터 그 테마 CSS로 그림 (저장 전 미리보기).
+    이벤트 테마를 미리 보다가 기간이 끝나면 저장된 프로필로 보이는 책으로."""
+    s = st.session_state
+    s["ui_theme"] = s["s_theme"]
+    s["ui_theme_fallback"] = theme.profile_theme(s["s_base"])
 
 
 def _search() -> None:
@@ -272,16 +280,18 @@ def _theme_section() -> None:
     st.header("내 책 고르기")
     today = theme.kst_today()
     ids = theme.available_themes(today)  # 기간 밖 이벤트 테마는 목록에 없음
-    if s["s_theme"] not in ids:  # 화면을 연 채 이벤트 기간이 끝난 경우
-        s["s_theme"] = theme.resolve(s["s_theme"], today)
+    base = s["s_base"]
+    if s["s_theme"] not in ids:  # 화면을 연 채 이벤트 기간이 끝난 경우: 이벤트 전 책(없으면 기본 책)으로
+        s["s_theme"] = theme.profile_theme(base, today)
         s["ui_theme"] = s["s_theme"]
     st.radio("책", options=ids, key="s_theme", format_func=lambda t: theme.THEMES[t].name,
              captions=[theme.THEMES[t].blurb for t in ids], on_change=_preview_theme,
              label_visibility="collapsed")
-    saved = theme.get_theme(s["s_base"].get("ui_theme"))
-    if not theme.is_available(saved.id, today):
-        st.caption(f"저장된 '{saved.name}'은 고를 수 있는 기간({saved.period_text()})이 지나 "
-                   f"'{theme.THEMES[theme.DEFAULT_THEME].name}'으로 보입니다.")
+    if theme.event_ended(base, today):  # 저장된 이벤트 테마의 기간이 끝나 이벤트 전 책으로 보임
+        saved = theme.get_theme(base.get("ui_theme"))
+        year = f"{str(base.get(theme.EVENT_UNTIL_KEY))[:4]}년 " if base.get(theme.EVENT_UNTIL_KEY) else ""
+        st.caption(f"저장된 '{saved.name}'은 {year}고를 수 있는 기간({saved.period_text()})이 지나 "
+                   f"'{theme.THEMES[theme.profile_theme(base, today)].name}'으로 보입니다.")
 
 
 @st.cache_data(ttl=3600, show_spinner=False)
@@ -593,8 +603,8 @@ def _open_profile(title: str, page: str, marker: str) -> bool:
         fill_state(s["s_base"])
         filled = True
     s["s_page"] = page
-    if filled:  # 화면 테마도 불러온·저장한 책으로 (다르면 새 CSS로 다시 실행)
-        theme.use(s["s_theme"])
+    if filled:  # 화면 테마도 불러온·저장한 책으로 (다르면 새 CSS로 다시 실행, 끝난 이벤트 테마면 이전 책)
+        theme.use_profile(s["s_base"])
     _show("s_notice")
     return "s_base" in s
 

@@ -38,7 +38,8 @@ from nextbook import db, library_api, profile_store  # noqa: E402
 from nextbook.ui import theme  # noqa: E402
 
 APP = str(ROOT / "app" / "streamlit_app.py")
-USER = "demo"  # data/profiles/demo.json이 임시 스키마에 처음 저장됨 (ui_theme: manuscript)
+USER = "demo"  # data/profiles/demo.json이 임시 스키마에 처음 저장됨 (신규 사용자, ui_theme: passport)
+FIRST = "passport"  # 신규 사용자의 처음 책 (U-8)
 EMOJI = re.compile("[\U0001F300-\U0001FAFF☀-➿⬀-⯿️]")
 http_calls: list[str] = []
 
@@ -85,6 +86,11 @@ def check_css() -> None:
     assert used <= set(theme.REQUIRED_VARS), f"base.css가 쓰는데 REQUIRED_VARS에 없음: {used - set(theme.REQUIRED_VARS)}"
 
     assert theme.DEFAULT_THEME in theme.THEMES
+    # 프로필 쪽 목록과 화면 쪽 테마가 같은지 (U-8: 기간 있는 테마·신규 사용자 책)
+    assert tuple(theme.THEMES) == profile_store.UI_THEMES, (tuple(theme.THEMES), profile_store.UI_THEMES)
+    assert profile_store.EVENT_UI_THEMES == tuple(t for t, info in theme.THEMES.items() if info.period)
+    assert theme.NEW_USER_THEME == profile_store.NEW_USER_UI_THEME == "passport"
+    assert theme.THEMES[theme.NEW_USER_THEME].period is None and theme.THEMES[theme.DEFAULT_THEME].period is None
     for tid, t in theme.THEMES.items():  # 이벤트 테마도 같은 규칙
         path = theme.THEME_DIR / t.css_file
         assert path.exists(), path
@@ -297,15 +303,15 @@ def check_choose() -> None:
         radio = at.radio(key="s_theme")
         # 1/10은 이벤트 기간 밖이라 이벤트 테마(선물 포장)는 목록에 없음 (기간 검사는 check_theme_select.py)
         assert radio.options == [t.name for t in theme.THEMES.values() if t.period is None], radio.options
-        assert radio.value == "manuscript" and shown(at) == "manuscript" and saved(USER) == "manuscript"
+        assert radio.value == FIRST and shown(at) == FIRST and saved(USER) == FIRST, "신규 사용자는 독서 여권으로 시작"
         assert at.header[0].value == "내 책 고르기"
 
         ok(radio.set_value("seonjang").run())
-        assert shown(at) == "seonjang" and saved(USER) == "manuscript", "고르면 바로 입혀 보고, 저장 전이라 프로필은 그대로"
-        ok(at.radio(key="s_theme").set_value("passport").run())
-        assert shown(at) == "passport"
+        assert shown(at) == "seonjang" and saved(USER) == FIRST, "고르면 바로 입혀 보고, 저장 전이라 프로필은 그대로"
+        ok(at.radio(key="s_theme").set_value("manuscript").run())
+        assert shown(at) == "manuscript"
         ok(at.button(key="s_load").click().run())
-        assert at.radio(key="s_theme").value == "manuscript" and shown(at) == "manuscript", "불러오기로 저장값 복귀"
+        assert at.radio(key="s_theme").value == FIRST and shown(at) == FIRST, "불러오기로 저장값 복귀"
         print("내 책 고르기 미리보기 OK (고르면 바로 그 CSS, 저장 전 프로필 그대로, 불러오기로 복귀)")
 
         ok(at.radio(key="s_theme").set_value("seonjang").run())

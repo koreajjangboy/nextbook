@@ -322,7 +322,7 @@ def _open(title: str) -> tuple[dict, list[dict]] | None:
     if profile is None:
         st.error(f"'{user_id}' 프로필이 없습니다.")
         return None
-    theme.use(profile.get("ui_theme"))
+    theme.use_profile(profile)
     libraries = profile.get("libraries") or []
     if not libraries:
         st.info("등록된 주 이용 도서관이 없습니다. '주 이용 도서관' 메뉴에서 먼저 등록하세요.")
