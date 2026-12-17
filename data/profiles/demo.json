@@ -64,7 +64,8 @@
   "alert_level": "normal",
   "approval_required": [
     "reservation_guide",
-    "email_draft"
+    "email_draft",
+    "kakao_message"
   ],
   "ui_theme": "manuscript",
   "read_books": [

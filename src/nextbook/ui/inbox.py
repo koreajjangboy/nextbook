@@ -208,7 +208,7 @@ def _nearby_section(row: dict, card: dict, profile: dict) -> None:
     st.markdown("**근처에서 빌리기** — 주 이용 도서관에서는 지금 대출 중입니다.")
     point = profile.get("home_point")
     if not point:
-        st.caption("선호 설정에서 근처 도서관 기준점을 정하면 반경 안의 다른 도서관을 찾아 드립니다.")
+        st.caption("주 이용 도서관의 '근처에서 찾기'에서 기준점을 정하면 반경 안의 다른 도서관을 찾아 드립니다.")
         return
     radius = profile.get("nearby_radius_km", profile_store.DEFAULT_RADIUS_KM)
     live = s.setdefault("i_nearby", {}).get(row["id"])

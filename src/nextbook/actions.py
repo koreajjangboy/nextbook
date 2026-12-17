@@ -4,15 +4,16 @@
 1. propose(): 알리는 결정(개입·묶음)에 에이전트가 행동을 제안하면, 실행될 내용(미리보기)을 만들어
    승인 요청(approvals, status=pending)으로 남긴다.
    - 선호 설정의 '승인이 필요한 행동'(approval_required)에 없는 행동만 승인 없이 바로 실행한다.
-     기본 설정은 두 행동 모두 승인 필요다.
+     기본 설정은 모든 행동이 승인 필요다.
 2. approve(): 승인하면 미리보기와 똑같은 내용으로 실행하고 결과를 기록한다.
 3. reject(): 거절하면 기록만 남긴다. 범위가 두 가지다.
    - scope="action" (이 행동만 거절): 이 책에 같은 행동을 다시 제안하지 않는다. 책 알림은 계속한다.
    - scope="book" (이 책 관심 없음): 같은 책은 다음부터 사전 필터에서 침묵한다 (rejected_before).
 
-행동 (둘 다 바깥으로 보내지 않고 결과물을 만드는 데까지만 한다):
+행동 (모두 바깥으로 보내지 않고 결과물을 만드는 데까지만 한다):
 - reservation_guide 예약 안내: 어느 도서관에서 어떻게 빌리거나 예약할지 정리한 안내문
 - email_draft 메일 초안: 사용자 본인에게 보낼 대출 안내 메일 초안 (발송하지 않음)
+- kakao_message 카톡 알림: 사용자 본인에게 보낼 짧은 카카오톡 메시지 (카카오 연동 전이라 발송하지 않음)
 실행 결과물은 logs/actions/ 아래 마크다운 파일로 저장한다.
 
 실행:
@@ -29,7 +30,7 @@ from nextbook import history_store
 from nextbook.config import LOG_DIR
 from nextbook.events import Event, now_iso
 
-ACTIONS = {"reservation_guide": "예약 안내", "email_draft": "메일 초안"}
+ACTIONS = {"reservation_guide": "예약 안내", "email_draft": "메일 초안", "kakao_message": "카톡 알림"}
 OUTPUT_DIR = LOG_DIR / "actions"
 
 
@@ -92,12 +93,26 @@ def _email_draft(card: dict) -> dict:
     return {"title": subject, "content": content}
 
 
+def _kakao_message(card: dict) -> dict:
+    """카톡은 짧게: 책, 상태, 빌릴 곳 한 곳만."""
+    lines = [f"[다음책] {_book_line(card)}", card["status_text"]]
+    best = card.get("best")
+    if best and card.get("status") in ("available", "on_loan"):
+        lines.append(f"도서관: {best.get('lib_name') or best['lib_code']}")
+    lines.append(card["reason"])
+    content = "\n".join(["# 카톡 알림", "", "**받는 사람:** 사용자 본인 (나에게 보내기)", "",
+                         "```", *lines, "```", "", "카카오톡 연동 전이라 실제로 보내지는 않습니다."])
+    return {"title": f"카톡 알림: {card['book']['title']}", "content": content}
+
+
 def prepare(action: str, card: dict) -> dict:
     """실행될 내용을 미리 만든다. 승인 화면에 그대로 보여 주고, 승인하면 이 내용 그대로 실행한다."""
     if action == "reservation_guide":
         return _reservation_guide(card)
     if action == "email_draft":
         return _email_draft(card)
+    if action == "kakao_message":
+        return _kakao_message(card)
     raise ValueError(f"모르는 행동: {action}")
 
 

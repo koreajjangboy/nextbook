@@ -33,7 +33,7 @@ class Judgment(BaseModel):
     reason: str = Field(description="사용자에게 보여 줄 판단 이유, 한국어 한두 문장")
     evidence: list[str] = Field(
         description="도구로 확인한 사실 목록 (예: '선호 주제 KDC 3에 해당', '중앙도서관 대출 가능')")
-    proposed_action: Literal["none", "reservation_guide", "email_draft"] = Field(
+    proposed_action: Literal["none", "reservation_guide", "email_draft", "kakao_message"] = Field(
         default="none",
         description="act일 때 사용자에게 제안할 외부 행동. 실행하지 않고 제안만 하며, 실행은 사용자 승인 뒤에 시스템이 한다")
 
@@ -64,6 +64,7 @@ JUDGE_PROMPT = """당신은 사용자의 도서관 독서 비서 "다음책"입�
 - reservation_guide(예약 안내): act이고 사용자가 이 책을 빌리고 싶어 할 근거가 분명할 때
   (찜한 책이 대출 가능해짐, 목표와 강하게 맞는데 대출 중이라 예약이 필요함).
 - email_draft(메일 초안): act이고 내용을 따로 저장해 두면 좋을 때 (반납 기한 안내 등).
+- kakao_message(카톡 알림): act이고 urgent라 휴대폰으로 바로 알아야 할 때 (찜한 책 대출 가능, 반납 기한 D-1 등).
 - hold·silent이면 항상 none입니다.
 
 ## 답변

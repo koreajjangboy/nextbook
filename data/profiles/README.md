@@ -19,7 +19,7 @@
 | `exclude.dtl_kdc` / `exclude.keywords` | 제외할 세부주제와 키워드 | |
 | `goal` | 독서 목표 (기간, 권수, 주제) | `start`·`end`는 yyyy-mm-dd |
 | `alert_level` | 알림 강도 | `quiet` 조용 / `normal` 보통 / `active` 적극 |
-| `approval_required` | 실행 전 승인이 필요한 외부 행동 | `reservation_guide` 예약 안내, `email_draft` 메일 초안 |
+| `approval_required` | 실행 전 승인이 필요한 외부 행동 | `reservation_guide` 예약 안내, `email_draft` 메일 초안, `kakao_message` 카톡 알림 (목록에 없는 행동은 승인 없이 실행) |
 | `ui_theme` | 화면 겉모습 '내 책 고르기' (선택, 없으면 `manuscript`). 이벤트 테마는 기간(KST)에만 화면에서 고를 수 있고, 기간 밖에서는 저장돼 있어도 `manuscript`로 보임. 판단에는 쓰지 않음 | `manuscript` 중세 필사본 / `seonjang` 한국 옛 책(선장본) / `passport` 독서 여권 / `giftwrap` 선물 포장 책(12/1~12/25) |
 | `read_books` | 읽은 책 (중복 추천 방지) | `{"isbn13", "title", "finished_on"}` |
 | `wishlist` | 찜한 책 (대출 가능 알림) | `{"isbn13", "title", "added_on"}` |

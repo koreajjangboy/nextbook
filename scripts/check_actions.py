@@ -104,7 +104,10 @@ def main() -> None:
         due = cards.build_card(validate(raw_event("due_soon", LOAN, due_date="2026-12-18", days_left=3)),
                                "반납일이 3일 남음", [], ps.load_profile("sample"))
         assert "반납 기한 안내" in actions.prepare("email_draft", due)["title"]
-        print("행동 내용 OK (대출 중이면 예약 신청 안내, 메일은 초안만)")
+        kakao = actions.prepare("kakao_message", due)
+        assert kakao["title"].startswith("카톡 알림:") and "[다음책]" in kakao["content"]
+        assert "보내지는 않습니다" in kakao["content"]
+        print("행동 내용 OK (대출 중이면 예약 신청 안내, 메일은 초안만, 카톡은 짧은 메시지만)")
 
         # 4. 이 행동만 거절 → 책 알림은 계속, 같은 행동은 다시 제안하지 않음, 다른 행동은 제안 가능
         actions.reject(o.action["approval_id"], "메일은 필요 없음")
