@@ -378,8 +378,48 @@
     - 이미 본 책에서 멈추기: 최신순으로 받다가 처리한 책이 나오면 멈춤. 지금의 '최근 3일' 기준은 등록일과 정보나루 반영 사이 시차(약 2주, 12/16 송파글마루 기준) 때문에 신착을 거의 못 찾으므로 이것으로 바꿈
     - 하루 판단 상한: 신착 LLM 판단은 하루 N권까지, 나머지는 다음 날로
     - 기준값(도서관당 쪽수 상한, 하루 판단 권수)은 사용자가 정함. 지금 코드의 `max_pages=3`은 임시값
+    - WorkPlace 작업 결과 (12/17)
+      - 만든 것: `sql/003_seen_arrivals.sql`(표 `seen_arrivals`, 사용자·도서관·ISBN별, 상태 baseline/pending/filtered/done, `IF NOT EXISTS`), `config.py`의 `live_arrivals_enabled()`·`arrival_max_pages()`·`daily_judge_limit()`(환경 변수 `NEXTBOOK_LIVE_ARRIVALS` 기본 꺼짐, `NEXTBOOK_ARRIVAL_MAX_PAGES` 기본 3, `NEXTBOOK_DAILY_JUDGE_LIMIT` 기본 10), `detectors.py`의 `collect_new_arrivals`·`process_arrival_queue`·`run_new_arrivals`, `library_api.new_arrivals(stop_at=…)`, `prefilter.matches_interests`, `history_store`의 본 책·대기열 함수, 검사 `scripts/check_live_arrivals.py`
+      - 흐름: `detect_all`은 찜한 책·반납 기한만 (신착 API를 부르지 않음). 켜져 있으면 감지기 `main`이 이어서 신착을 처리. '최근 3일'(`ARRIVAL_LOOKBACK_DAYS`)은 없앰
+      - 받기: 이번 달·지난달을 최신순으로 받다가 이미 본 책(상태 무관)이 나오면 멈춤, 한 달 최대 3쪽. 처음 보는 도서관은 두 달 모두 기준선만 기록 (한 달이라도 실패하면 아무것도 기록하지 않음). 본 적 있는 도서관은 달 단위로 한 트랜잭션: 받다 실패하면 그 달은 기록하지 않아 다음 실행에서 처음부터 다시 받음
+      - 처리: 대기 중인 책을 대기에 들어간 날(KST) 오래된 순으로. 관심 KDC(첫 자리)·세부 KDC(앞 두 자리)·키워드(제목·소개·분류명) 어디에도 안 맞으면 filtered (LLM 0번, 상한에 세지 않음, 판단 기록 없음). 관심 설정이 비면 거르지 않음. 통과한 책은 기존 처리 흐름(사전 필터 → 판단). LLM까지 간 책만 그날 상한에 셈, 상한을 넘으면 pending으로 남아 다음 날 먼저 처리
+      - 실패: 처리 흐름이 예외 없이 끝난 책만 done. 판단이 실패하면 그 책과 남은 책은 pending으로 남고 감지기는 종료 코드 1. 처리 흐름은 끝났는데 done 표시 전에 멈추면 다음 실행에서 중복 판단 없이(처리한 이벤트로 건너뜀) done
+    - 확인한 것: `scripts/check_live_arrivals.py` 통과 (정보나루는 `library_api.call`을 가짜로, `requests.get/post`는 차단, LLM 판단은 가짜 처리기. 임시 스키마)
+      - 기본 꺼짐: 신착 API 호출 0번, 기록 없음. 설정 기본값 3쪽·10권, 환경 변수로 바뀜, 잘못된 값은 오류
+      - 기준선: 처음 보는 도서관의 두 달 20권을 baseline으로만 기록, 판단 0번. 한 달이 실패하면 기록하지 않고 다음 실행에서 다시 기준선
+      - 멈추기: 새 책 2권 + 이미 본 책 → 1쪽에서 멈춤. 새 책이 35권이면 3쪽(30권)까지만
+      - 월 경계: 지난달 목록에 늦게 나타난 책도 감지, 1월 2일에는 2027-01과 2026-12를 봄
+      - 관심 필터: 문학(813)·분류 없음은 거름, 키워드가 맞는 문학·004·331은 판단. 비어 있으면 거르지 않음. 재생 경로의 `prefilter.check`는 관심 밖 책도 그대로 넘김
+      - 상한과 이월: 상한 2권 → 2권 판단·3권 대기, 같은 날 다시 실행해도 0권, 다음 날은 새 책보다 어제 넘친 책을 먼저
+      - 실패 후 재시도: 판단 실패한 책은 pending·처리 기록 없음 → 다음 실행에서 판단. 2쪽에서 받기 실패 → 그 달 기록 없음 → 다음 실행에서 12권 모두
+      - 마이그레이션 두 번 실행해도 기록 유지
+      - 기존 `check_events.py`(신착 부분을 새 흐름에 맞게 고침: `detect_all`이 신착 API를 부르지 않는지, 신착 미제공 도서관이 있어도 다른 도서관은 기준선), `check_prefilter.py`, `check_db.py`, `check_library_store.py` 통과
+    - 확인하지 못한 것
+      - 실제 정보나루 응답으로 실행 (호출 금지). 같은 등록일 안에서 순서가 날마다 바뀌면 이미 본 책에서 너무 일찍 멈출 수 있음 (실제 순서 안정성 미확인)
+      - 실제 LLM 판단과 스케줄러(cron·systemd)에서의 실행
+    - 남은 점: 쪽수 상한을 넘은 오래된 새 책은 다음 실행에서 이미 본 책에서 멈추므로 받지 않음 (상한의 의도대로 버려짐). 관심 밖으로 거른 책은 판단 기록(decisions)에 남기지 않고 `seen_arrivals`에만 남음. `.env.example`·README에 새 환경 변수 3개를 아직 적지 않음
 - [ ] **Step 4-4** README (설치, 실행 방법, 예시 데이터, 정보나루 출처 표기)
   - 심사자 재현: Docker로 pgvector 포함 PostgreSQL 실행 → 마이그레이션 → 캐시 모드로 이벤트 재생
+  - WorkPlace 작업 결과 (12/17)
+    - 만든 것: `compose.yaml`(`pgvector/pgvector:pg18`, `127.0.0.1:55432` → 5432, 볼륨 `nextbook_pgdata:/var/lib/postgresql`, pg_isready 상태 확인), `.env.example` 정리, `README.md` 새로 씀, 검사 `scripts/check_readme.py`
+      - 포트 55432: 이미 설치된 PostgreSQL의 5432·5433을 피함. 볼륨: PostgreSQL 18 이미지는 데이터 폴더가 `/var/lib/postgresql/18/docker`, VOLUME이 `/var/lib/postgresql`로 바뀌어서 그 위치에 붙임
+      - `.env.example`: Docker용 `DATABASE_URL=postgresql://nextbook:nextbook@127.0.0.1:55432/nextbook`(직접 설치·EC2 형식은 주석), `DATA4LIBRARY_MODE=cache`와 cache/auto/live 설명. 키 칸(OpenAI·LangSmith·정보나루)은 비우고 `LANGSMITH_TRACING=false`로 바꿈: 예시 문자열(`your_..._here`)이 남으면 키가 있는 것으로 보고 정보나루·LangSmith 호출을 시도하기 때문. 개발 PC의 `.env`는 건드리지 않음
+      - README 순서: 소개(키 없이 되는 것 / 키가 필요한 것 표) → 준비물 → 설치 → Docker DB → 마이그레이션 → 도서관 목록(`--cache`) → 예시 재생(`--no-llm`, OpenAI 키가 있을 때 `--reset`, LangSmith 끄기) → 화면 실행(`seed_inbox_demo.py`로 키 없이 알림함 채우기 포함) → 실행 기록(records/) → 폴더 구조 → 알려진 한계 → 데이터 출처. 명령은 PowerShell·macOS/Linux를 나눠 적고(복사, uv 설치, 환경 변수), 같은 명령은 하나로. '화면 (준비 중)' 등 옛 내용 고침
+      - 데이터 출처: 도서관 정보나루, 예시 캐시는 2026-12-16 응답, 책표지 URL(`bookImageURL`)은 예시 캐시에서 모두 뺐다는 사실, 지도 © OpenStreetMap contributors
+    - 확인한 것: `scripts/check_readme.py` 통과 (정보나루·OpenAI·LangSmith 호출 0번: requests 차단, 키 비움, 캐시 모드, LangSmith 추적 끔. DB는 개발 PC의 `.env` DB에 임시 스키마를 만들고 끝나면 지움)
+      - README 제목 순서가 요청과 같음, '준비 중' 없음
+      - README의 `uv run python -m …`·`scripts/….py` 명령 16개: 코드가 있고 직접 실행할 수 있으며 붙인 옵션(`--no-llm`, `--reset`, `--cache`, `--fake`, `--only`, `--clear`)을 받음. 명령 안의 파일(`data/events/demo_basic.json`, `app/streamlit_app.py`)과 README에 적은 경로·폴더 구조가 있음 (`records/`, `data/events/demo_hold.json`은 실행해야 생기는 것으로 따로 둠)
+      - compose.yaml과 `.env.example`의 사용자·비밀번호·DB·포트가 같고 README에도 같은 주소. 호스트는 127.0.0.1, 포트는 5432·5433 아님, 볼륨은 `/var/lib/postgresql`
+      - 예시 캐시 155개 파일에 `bookImageURL`·`authKey` 없음, 받은 날짜는 모두 2026-12-16
+      - README의 키 없는 절차를 같은 모듈의 `__main__`으로 그대로 실행: 마이그레이션 출력 `마이그레이션 완료: 001_init.sql, 002_libraries.sql`, `library_store --cache` → 1,641곳(실행 중 캐시는 빈 임시 폴더라 예시 캐시만 씀), `replay … --no-llm` → 사전 필터 침묵(already_read) 1건 + 넘김 6건, `처리 7건, 중복 건너뜀 0건, 형식 오류 0건` → 다시 실행하면 `처리 0건, 중복 건너뜀 7건` → `--reset`이면 다시 7건. README에 적은 출력 문구와 같음
+      - `nextbook.cards [user_id]`, `nextbook.actions list [user_id]` 인자 형식은 코드를 읽어 대조
+    - 확인하지 못한 것
+      - **Docker 실행**: `docker compose up -d`로 컨테이너를 띄우지 않음. pg18 이미지의 볼륨 경로·pgvector 확장 생성·55432 접속은 문서와 이미지 설명으로만 맞춤. 위 검사도 Docker DB가 아니라 개발 PC의 로컬 PostgreSQL에서 돎
+      - 새 컴퓨터(새 가상환경)에서 README대로 처음부터 따라 하기, macOS/Linux 명령 실행 (Windows에서 검사 스크립트만 실행) → Step 4-5
+      - 화면을 키 없이 띄우는 것은 이번에 브라우저로 보지 않음 (기존 AppTest 검사와 3단계 브라우저 확인에 기댐)
+      - OpenAI 키가 있을 때의 에이전트 판단(`--reset` 재생), LangSmith 추적을 켰을 때, LangSmith를 `true`로 두고 키가 없을 때 실제로 어떤 오류가 나는지
+      - 정보나루 이용약관의 출처 표기 문구: 이용약관 페이지를 보지 않아(호출 금지) 정확한 문구가 아니라 '도서관 정보나루 + 주소'로만 적음. 약관 문구는 Step 5-1 설명서 전에 확인 필요
+    - 남은 점: `records/`가 아직 없어 README의 실행 기록 절은 "폴더가 없으면 만들기 전 버전"이라고 적어 둠 (Step 4-2). 보류 시나리오 `demo_hold.json`이 없다는 것도 알려진 한계에 적음
 - [ ] **Step 4-5** 완료 확인: 새 가상환경에서 README대로 처음부터 재현 가능
 
 ## 5단계 — 설명서와 데모 영상 (12/20 일)

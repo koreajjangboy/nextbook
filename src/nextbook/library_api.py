@@ -17,11 +17,11 @@ import os
 import sys
 import time
 from datetime import datetime, timedelta
-from typing import Any
+from typing import Any, Callable
 
 import requests
 
-from nextbook.config import CACHE_DIR, DATA4LIBRARY_API_KEY, EXAMPLE_CACHE_DIR
+from nextbook.config import CACHE_DIR, DATA4LIBRARY_API_KEY, EXAMPLE_CACHE_DIR, arrival_max_pages
 
 BASE_URL = "http://data4library.kr/api"
 TIMEOUT = 15
@@ -242,23 +242,34 @@ def libraries_holding_book(isbn13: str, region: int, dtl_region: int | None = No
 
 # newArrivalBook은 pageSize를 무시하고 한 번에 10건만 준다 (12/16 확인, pageNo는 동작).
 # 한 달 신착이 수백 건이라 다 받으면 도서관 하나에 수십 번 호출하게 된다.
-# 등록일 최신순으로 오므로 필요한 날짜(since)까지만, 최대 max_pages쪽까지만 받는다.
+# 등록일 최신순으로 오므로 필요한 만큼만(since 날짜까지, 또는 이미 본 책까지), 최대 max_pages쪽까지만 받는다.
 ARRIVAL_PAGE_SIZE = 10
 
 
 def new_arrivals(lib_code: str, month: str | None = None, since: str | None = None,
-                 max_pages: int = 3) -> list[dict]:
-    """신착도서 조회 (newArrivalBook). month는 yyyy-mm, 없으면 이번 달.
-    since(yyyy-mm-dd)를 주면 그날 이후 등록된 책만, 최신순으로 돌려준다.
+                 max_pages: int | None = None,
+                 stop_at: Callable[[dict], bool] | None = None) -> list[dict]:
+    """신착도서 조회 (newArrivalBook). month는 yyyy-mm, 없으면 이번 달. 최신순으로 돌려준다.
+    - since(yyyy-mm-dd): 그날 이후 등록된 책만
+    - stop_at(book): 참이 되는 책(예: 이미 본 책)이 나오면 그 책부터는 버리고 멈춘다
+    - max_pages: 최대 쪽수, 없으면 설정값(config.arrival_max_pages)
+    한 쪽이라도 받지 못하면 LibraryAPIError (일부만 돌려주지 않음).
     신착 정보를 제공하지 않는 도서관은 정보나루가 libCodeErr를 돌려준다 (LibraryAPIError)."""
     books: list[dict] = []
-    for page in range(1, max_pages + 1):
+    for page in range(1, (max_pages or arrival_max_pages()) + 1):
         response = call("newArrivalBook", libCode=lib_code, searchDt=month,
                         pageNo=page, pageSize=ARRIVAL_PAGE_SIZE)
         batch = _items(response, "docs", "doc")
-        books.extend(b for b in batch if not since or str(b.get("reg_date", "")) >= since)
+        stopped = False
+        for b in batch:
+            if stop_at and stop_at(b):
+                stopped = True
+                break
+            if not since or str(b.get("reg_date", "")) >= since:
+                books.append(b)
         reached_since = since and any(str(b.get("reg_date", "")) < since for b in batch)
-        if reached_since or not batch or page * ARRIVAL_PAGE_SIZE >= int(response.get("numFound") or 0):
+        if stopped or reached_since or not batch \
+                or page * ARRIVAL_PAGE_SIZE >= int(response.get("numFound") or 0):
             break
     return books
 

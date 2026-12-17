@@ -5,6 +5,7 @@
   (이 행동만 → 같은 행동 재제안 금지 / 이 책 관심 없음 → 같은 책 재알림 금지)
 - 처리한 이벤트 (processed_events): 같은 이벤트 중복 처리 방지
 - 대출 가능 상태 (availability_snapshots): '대출 불가 → 가능' 변화 감지
+- 본 신착 (seen_arrivals): 기준선, 이미 본 책에서 멈추기, 하루 판단 상한과 다음 날 이월
 """
 
 from psycopg.types.json import Jsonb
@@ -297,3 +298,90 @@ def update_availability(user_id: str, lib_code: str, isbn13: str,
         "previous": previous,
         "became_available": bool(loan_available) and not was_available,
     }
+
+
+# ---------------------------------------------------------------- 신착: 본 책과 대기열
+
+
+def library_has_seen_arrivals(user_id: str, lib_code: str) -> bool:
+    """이 도서관의 신착을 본 적이 있는지 (없으면 처음 보는 도서관 → 기준선만 잡음)."""
+    with connect() as conn:
+        row = conn.execute(
+            "SELECT 1 FROM seen_arrivals WHERE user_id = %s AND lib_code = %s LIMIT 1",
+            (user_id, lib_code),
+        ).fetchone()
+    return row is not None
+
+
+def seen_arrival_isbns(user_id: str, lib_code: str) -> set[str]:
+    """이 도서관에서 이미 본 신착 ISBN (상태와 상관없이). '이미 본 책에서 멈추기'에 쓴다."""
+    with connect() as conn:
+        rows = conn.execute(
+            "SELECT isbn13 FROM seen_arrivals WHERE user_id = %s AND lib_code = %s",
+            (user_id, lib_code),
+        ).fetchall()
+    return {r["isbn13"] for r in rows}
+
+
+def add_seen_arrivals(user_id: str, lib_code: str, lib_name: str | None,
+                      books_by_month: dict[str, list[dict]], status: str, queued_on) -> int:
+    """본 신착을 한 트랜잭션으로 기록한다 (중간에 실패하면 하나도 남지 않음).
+    status는 'baseline'(기준선, 알리지 않음) 또는 'pending'(처리 대기). 새로 넣은 줄 수를 돌려준다.
+    이미 있는 책은 그대로 둔다."""
+    if status not in ("baseline", "pending"):
+        raise ValueError(f"status는 baseline 또는 pending: {status!r}")
+    added = 0
+    with connect() as conn:
+        for month, books in books_by_month.items():
+            for book in books:
+                if not book.get("isbn13"):
+                    continue
+                cur = conn.execute(
+                    """
+                    INSERT INTO seen_arrivals (user_id, lib_code, isbn13, lib_name, month, reg_date,
+                                               book, status, queued_on)
+                    VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)
+                    ON CONFLICT DO NOTHING
+                    """,
+                    (user_id, lib_code, book["isbn13"], lib_name, month, book.get("reg_date"),
+                     Jsonb(book), status, queued_on),
+                )
+                added += cur.rowcount
+    return added
+
+
+def pending_arrivals(user_id: str) -> list[dict]:
+    """처리 대기 중인 신착. 먼저 대기에 들어간 날부터, 같은 날이면 최근 등록일부터."""
+    with connect() as conn:
+        return conn.execute(
+            """
+            SELECT * FROM seen_arrivals WHERE user_id = %s AND status = 'pending'
+            ORDER BY queued_on, reg_date DESC NULLS LAST, lib_code, isbn13
+            """,
+            (user_id,),
+        ).fetchall()
+
+
+def finish_arrival(user_id: str, lib_code: str, isbn13: str, status: str, on,
+                   llm_judged: bool = False) -> None:
+    """대기 중인 신착을 'filtered' 또는 'done'으로 바꾼다. on은 처리한 날짜(KST)."""
+    if status not in ("filtered", "done"):
+        raise ValueError(f"status는 filtered 또는 done: {status!r}")
+    with connect() as conn:
+        conn.execute(
+            """
+            UPDATE seen_arrivals SET status = %s, judged_on = %s, llm_judged = %s
+            WHERE user_id = %s AND lib_code = %s AND isbn13 = %s AND status = 'pending'
+            """,
+            (status, on, llm_judged, user_id, lib_code, isbn13),
+        )
+
+
+def arrivals_judged_on(user_id: str, on) -> int:
+    """이 날(KST) LLM 판단까지 간 신착 수 (하루 판단 상한에 셈)."""
+    with connect() as conn:
+        row = conn.execute(
+            "SELECT count(*) AS n FROM seen_arrivals WHERE user_id = %s AND judged_on = %s AND llm_judged",
+            (user_id, on),
+        ).fetchone()
+    return row["n"]
