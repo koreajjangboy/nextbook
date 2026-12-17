@@ -316,6 +316,19 @@
 ## 4단계 — 개인화 검증, 실행 기록, 재현성 (12/19 토)
 
 - [ ] **Step 4-1** 개인화 비교 시나리오 (설정 1개만 바꾸고 같은 이벤트 재실행)
+  - WorkPlace 작업 결과 (12/17)
+    - 만든 것: `scripts/compare_personalization.py`, 검사 `scripts/check_compare.py`
+      - `demo_basic.json` 7건을 기준(`demo.json` 그대로)과 설정 1개만 바꾼 세 경우로 각각 재생(재생기와 같은 흐름: `replay.process` → 사전 필터 → 에이전트 판단): (가) 관심 주제에서 사회과학(KDC 3) 제거 + 화면처럼 세부 주제 31·32도 함께 제거, (나) 알림 강도 normal → active, (다) 제외 키워드에 '자본주의' 추가
+      - 경우마다 새 임시 스키마(`compare_*`)에서 재생하고 끝나면(오류가 나도) 지움. 실제 모델 실행일 때만 public의 도서관 목록을 임시 스키마로 복사(읽기만)
+      - 결과: 이벤트별 '기준 판단 → 바뀐 판단', 기준·바뀐 이유, 달라진 곳(사전 필터 / 알림 강도 규칙 / 에이전트 판단)을 마크다운 표와 JSON으로 `--out`(기본 `logs/`)에 `compare_personalization_<fake|real>_<시각>.md/.json`으로 저장
+      - 기본은 실제 모델(`LLM_MODEL`, OpenAI·정보나루 호출, LangSmith는 .env 설정대로), `--fake`는 GenericFakeChatModel(이벤트 종류마다 정해진 답, 설정을 보지 않음). 가짜 모델 결과에는 '개인화는 이 결과로 확인되지 않음' 주의 문구와 `model_personalization_verified: false`를 넣음
+    - 확인한 것: `scripts/check_compare.py` 통과 (가짜 모델·가짜 정보나루, requests 차단, LangSmith 추적 끔, 외부 호출 0번)
+      - 경우마다 바뀐 설정이 정확히 1개: (가) `interests.kdc`·`interests.dtl_kdc`뿐이고 선호 설정 화면 저장(`settings._apply_prefs`)으로 만든 프로필과 같음, (나) `alert_level`뿐, (다) `exclude.keywords`뿐. 두 설정을 한꺼번에 바꾸면 재생 전에 거부
+      - 네 경우가 서로 다른 임시 스키마에서 재생되고(재생 시점에 존재), 끝난 뒤 모두 없음. 재생 중 오류가 나도 지워지고 `NEXTBOOK_DB_SCHEMA`가 원래대로
+      - public의 demo 프로필(`updated_at` 포함)·판단 기록·처리 기록·승인 요청·대출 상태와 `data/profiles/demo.json` 파일이 실행 전과 같음
+      - 가짜 모델 결과: (가) 차이 0건, (나) 묶음 → 개입 4건(신착 2·인기 순위·다 읽음, 알림 강도 규칙), (다) 자본주의 신착 묶음 → 사전 필터 침묵 1건. 에이전트가 `get_user_profile`로 받은 프로필 = 각 경우에 저장한 프로필
+    - 확인하지 못한 것: 실제 모델로 실행(`uv run python scripts/compare_personalization.py`)한 결과. 가짜 모델은 설정과 상관없이 같은 답을 내므로, 위 결과는 사전 필터·알림 강도 규칙(코드)과 설정 전달만 보여 주고 모델이 바뀐 관심 주제를 보고 판단을 바꾸는지(개인화)는 확인하지 못함. 특히 (가)는 실제 모델로만 차이가 생길 수 있음
+    - 남은 점: 실제 모델 판단은 실행마다 달라질 수 있어 한 번의 결과로 개인화를 단정하기 어려움 (여러 번 돌릴지 결정 필요). 실제 모델 실행은 경우 4개 × 에이전트 판단 5~6건 ≈ 23번 판단과 카드용 정보나루 조회가 생김
 - [ ] **Step 4-2** 실행 기록 5건 이상 저장
   - [ ] 개입 (추천)
   - [ ] 보류
