@@ -36,7 +36,19 @@ HOMEPAGES = {"L3": "https://da.example.kr"}  # L1·L2는 홈페이지 없음 →
 PROFILE = {"user_id": "demo", "libraries": LIBS, "ui_theme": "manuscript",
            "interests": {"keywords": ["빌릴", "책"]},       # 선호 도서 검색에 쓰는 관심 키워드
            "exclude": {"keywords": ["실패"]},               # '확인 실패 책'은 제외
-           "read_books": [{"isbn13": "003"}]}              # '없는 책'은 이미 읽음
+           "read_books": [{"isbn13": "003"}],              # '없는 책'은 이미 읽음
+           "wishlist": []}                                 # 즐겨찾기 (가짜 add_book·remove_book이 바꿈)
+
+
+def fake_add_book(user_id, list_name, book):
+    assert user_id == "demo" and list_name == "wishlist"
+    PROFILE["wishlist"] = [b for b in PROFILE["wishlist"] if b["isbn13"] != book["isbn13"]] + [book]
+    return PROFILE
+
+
+def fake_remove_book(user_id, list_name, isbn13):
+    PROFILE["wishlist"] = [b for b in PROFILE["wishlist"] if b["isbn13"] != isbn13]
+    return PROFILE
 BOOKS = [
     # 끝 공백: 정보나루 제목에 실제로 있음 (굵은 글씨가 깨졌던 원인)
     {"bookname": "빌릴 수 있는 책 ", "authors": "병", "publisher": "출판1", "publication_year": "2020", "isbn13": "001"},
@@ -223,6 +235,43 @@ def check_page() -> None:
     print("주 이용 도서관이 없을 때 안내 OK")
 
 
+def fav_keys(at) -> list[str]:
+    return sorted(b.key for b in at.button if b.key and b.key.startswith("b_fav_"))
+
+
+def check_favorites() -> None:
+    at = AppTest.from_file(APP, default_timeout=60)
+    at.run()
+    at = at.switch_page("book_search_page.py").run()
+    at = at.text_input(key="b_q").set_value("책").run()
+    assert fav_keys(at) == ["b_fav_off_001", "b_fav_off_002"], fav_keys(at)  # 책 카드마다 제목 줄 오른쪽 끝
+    at = at.button(key="b_fav_off_001").click().run()
+    assert not at.exception, at.exception
+    assert [b["isbn13"] for b in PROFILE["wishlist"]] == ["001"]
+    added = PROFILE["wishlist"][0]
+    assert added["title"] == "빌릴 수 있는 책" and added["added_on"] and added["authors"] == "병", added
+    assert fav_keys(at) == ["b_fav_off_002", "b_fav_on_001"], "누르면 선택된 모양(b_fav_on_)으로, 결과는 그대로"
+    assert at.metric, "즐겨찾기를 눌러도 검색 결과가 초기화되지 않음"
+    print("책 카드 즐겨찾기 OK (제목 줄 오른쪽 버튼, 누르면 프로필 wishlist에 저장·선택 모양, 결과 유지)")
+
+    # 즐겨찾기 메뉴: 주 이용 도서관별 상태. 어디에도 없는 책도 즐겨찾기면 보여 줌
+    PROFILE["wishlist"].append({"isbn13": "003", "title": "없는 책"})
+    at = at.switch_page("favorites_page.py").run()
+    assert not at.exception, at.exception
+    assert at.title[0].value == "즐겨찾기"
+    metrics = {m.label: m.value for m in at.metric}
+    assert metrics == {"대출 가능": "1권", "대출 중": "0권", "소장 안 함": "1권"}, metrics
+    text = "\n".join(m.value for m in at.markdown)
+    assert '>빌릴 수 있는 책</strong> <span class="nb-status nb-status-available">' in text
+    assert 'href="https://da.example.kr"' in text and '>없는 책</strong> <span class="nb-status nb-status-not_held">' in text
+    assert fav_keys(at) == ["b_fav_on_001", "b_fav_on_003"]
+    at = at.button(key="b_fav_on_003").click().run()
+    assert [b["isbn13"] for b in PROFILE["wishlist"]] == ["001"] and fav_keys(at) == ["b_fav_on_001"]
+    at = at.button(key="b_fav_on_001").click().run()
+    assert any("즐겨찾기한 책이 없습니다" in x.value for x in at.info)
+    print("즐겨찾기 메뉴 OK (책마다 도서관별 상태·권수 요약, 소장 안 함도 표시, 여기서 해제)")
+
+
 def main() -> None:
     db.migrate()
     try:
@@ -233,10 +282,13 @@ def main() -> None:
              mock.patch.object(library_store, "library_regions", return_value=REGIONS), \
              mock.patch.object(library_store, "library_homepages", return_value=HOMEPAGES), \
              mock.patch.object(profile_store, "load_profile", return_value=PROFILE), \
+             mock.patch.object(profile_store, "add_book", fake_add_book), \
+             mock.patch.object(profile_store, "remove_book", fake_remove_book), \
              mock.patch.object(requests, "get", no_http), \
              mock.patch.object(requests, "post", no_http):
             check_function()
             check_page()
+            check_favorites()
         assert not http_calls, http_calls
         print("외부 호출 0번")
         print("모두 통과")

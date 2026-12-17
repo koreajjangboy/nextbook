@@ -272,6 +272,23 @@
 }
 [class*="st-key-b_book_available_"] .nb-book-title { color: var(--nb-ok); }
 [class*="st-key-b_book_on_loan_"] .nb-book-title { color: var(--nb-busy); }
+[data-testid="stMainBlockContainer"] .nb-status-not_held { color: var(--nb-ink-soft); }
+/* 책 카드 제목 줄 오른쪽 끝의 즐겨찾기 버튼: 글자 대신 테마 그림 (선택됨 --nb-fav-on / 아님 --nb-fav-off) */
+[class*="st-key-b_fav_"] { display: flex; justify-content: flex-end; }
+[class*="st-key-b_fav_"] button {
+  width: 2rem !important;
+  min-width: 2rem !important;
+  height: 2rem !important;
+  min-height: 2rem !important;
+  padding: 0 !important;
+  border: none !important;
+  box-shadow: none !important;
+  background: var(--nb-fav-off) center / 1.4rem 1.4rem no-repeat !important;
+}
+[class*="st-key-b_fav_on_"] button { background-image: var(--nb-fav-on) !important; }
+[class*="st-key-b_fav_"] button p,
+[class*="st-key-b_fav_"] button div { font-size: 0 !important; color: transparent !important; }
+[class*="st-key-b_fav_"] button:not(:disabled):hover { transform: scale(1.12); }
 .st-key-b_metric_available [data-testid="stMetricValue"],
 .st-key-b_metric_available [data-testid="stMetricValue"] div { color: var(--nb-ok); }
 .st-key-b_metric_on_loan [data-testid="stMetricValue"],

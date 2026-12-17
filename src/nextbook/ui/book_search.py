@@ -1,4 +1,6 @@
 """도서 검색 페이지: 책 이름으로 찾아 주 이용 도서관 전체의 소장·대출 가능 여부를 정리해 보여 준다.
+화면 부분 호칭(CONCEPT.md 3장 ③): 책 한 권의 칸 = 책 카드(_book_item), 그 안의 제목 줄·상태 도장(_tag)·서지 줄·도서관 줄,
+결과 맨 위 상태별 권수 = 권수 요약.
 '선호 도서 검색' 버튼은 선호 설정의 관심 키워드마다 제목 검색해 같은 방식으로 정리한다 (제외 조건·읽은 책은 뺌).
 
 검색 한 번(또는 '더 보기' 한 번)에 책 PAGE_SIZE권씩:
@@ -243,13 +245,52 @@ def _lib_link(lib: dict, homepages: dict[str, str]) -> str:
     return f'<a class="nb-lib-link" href="{html.escape(url, quote=True)}" target="_blank" rel="noopener">{name}</a>'
 
 
-def _book_item(i: int, row: dict, homepages: dict[str, str]) -> None:
+# ---- 즐겨찾기 (프로필의 wishlist = 찜한 책. 찜한 책 대출 가능 알림도 이 목록을 본다) ----
+
+def favorite_isbns(profile: dict) -> set[str]:
+    return {b.get("isbn13") for b in profile.get("wishlist", []) if b.get("isbn13")}
+
+
+def _toggle_fav(book: dict, on: bool, act_key: str) -> None:
+    """즐겨찾기 버튼 콜백: 프로필 wishlist에 넣거나 뺀다. 선호 설정 화면이 들고 있는 프로필(s_base)도 맞춰 둔다
+    (그대로 두면 그 화면에서 '저장'할 때 예전 목록으로 덮어씀)."""
+    s = st.session_state
+    user_id = s["b_profile"]["user_id"]
+    try:
+        if on:
+            entry = {"isbn13": book["isbn13"], "title": (book.get("bookname") or "").strip(),
+                     "authors": book.get("authors"), "publisher": book.get("publisher"),
+                     "publication_year": book.get("publication_year"), "added_on": theme.kst_today().isoformat()}
+            profile = profile_store.add_book(user_id, "wishlist", {k: v for k, v in entry.items() if v})
+        else:
+            profile = profile_store.remove_book(user_id, "wishlist", book["isbn13"])
+    except Exception as e:
+        s["b_error"] = f"즐겨찾기 저장 실패: {e}"
+        return
+    s["b_profile"] = profile
+    if (s.get("s_base") or {}).get("user_id") == user_id:
+        s["s_base"] = {**s["s_base"], "wishlist": profile["wishlist"]}
+    s[act_key] = True
+
+
+def _book_item(i: int, row: dict, homepages: dict[str, str], favorites: set[str] | None = None,
+               act_key: str = "b_act") -> None:
+    """책 카드. favorites를 주면 제목 줄 오른쪽 끝에 즐겨찾기 버튼 (모양은 테마의 --nb-fav-on/off, base.css)."""
     b = row["book"]
     # 제목은 HTML로 그린다. 정보나루 제목 끝의 공백이 마크다운 '**…**'를 깨뜨려 별표가 그대로 보였음
     title = html.escape((b.get("bookname") or "제목 없음").strip())
+    title_html = f'<strong class="nb-book-title">{title}</strong> {_tag(row["status"])}'
     # 카드 전체(옅은 바탕·왼쪽 굵은 선)와 제목을 상태 색으로 (base.css의 st-key-b_book_<상태>_)
     with st.container(border=True, key=f"b_book_{row['status']}_{i}"):
-        st.markdown(f'<strong class="nb-book-title">{title}</strong> {_tag(row["status"])}', unsafe_allow_html=True)
+        if favorites is None:
+            st.markdown(title_html, unsafe_allow_html=True)
+        else:
+            on = b["isbn13"] in favorites
+            title_col, fav_col = st.columns([1, 0.14], vertical_alignment="top")
+            title_col.markdown(title_html, unsafe_allow_html=True)
+            fav_col.button("즐겨찾기 해제" if on else "즐겨찾기", key=f"b_fav_{'on' if on else 'off'}_{b['isbn13']}",
+                           on_click=_toggle_fav, args=(b, not on, act_key),
+                           help="즐겨찾기 해제" if on else "즐겨찾기에 추가")
         meta = [html.escape(str(x).strip()) for x in (b.get("authors"), b.get("publisher"), b.get("publication_year")) if x]
         if meta:
             st.markdown(f'<span class="nb-book-meta">{" · ".join(meta)}</span>', unsafe_allow_html=True)
@@ -263,27 +304,86 @@ def _book_item(i: int, row: dict, homepages: dict[str, str]) -> None:
             lines.append(f"{_tag('on_loan')} {', '.join(html.escape(x['lib_name']) for x in on_loan)}")
         if unknown:
             lines.append(f"{_tag('unknown')} {', '.join(html.escape(x['lib_name']) for x in unknown)}")
-        st.markdown("<br>".join(lines), unsafe_allow_html=True)
+        if lines:
+            st.markdown("<br>".join(lines), unsafe_allow_html=True)
 
 
-def render() -> None:
+def _open(title: str) -> tuple[dict, list[dict]] | None:
+    """페이지 머리: 제목, 프로필·주 이용 도서관 읽기, 테마. 못 쓰면 안내하고 None."""
     s = st.session_state
-    st.title("도서 검색")
+    st.title(title)
     user_id = (s.get("s_base") or {}).get("user_id") or DEFAULT_USER
     try:
         profile = profile_store.load_profile(user_id)
     except Exception as e:
         st.error(f"프로필을 불러오지 못했습니다: {e}")
-        return
+        return None
     if profile is None:
         st.error(f"'{user_id}' 프로필이 없습니다.")
-        return
+        return None
     theme.use(profile.get("ui_theme"))
     libraries = profile.get("libraries") or []
     if not libraries:
         st.info("등록된 주 이용 도서관이 없습니다. '주 이용 도서관' 메뉴에서 먼저 등록하세요.")
-        return
+        return None
     s["b_libraries"], s["b_profile"] = libraries, profile
+    return profile, libraries
+
+
+def _homepages(libraries: list[dict]) -> dict[str, str]:
+    try:
+        return library_store.library_homepages([x["lib_code"] for x in libraries])
+    except Exception:  # 홈페이지를 못 읽으면 링크 없이 이름만
+        return {}
+
+
+def _summary(rows: list[dict], keys: tuple[str, ...]) -> None:
+    """권수 요약. '확인 못 함'·'소장 안 함'은 있을 때만."""
+    counts = summarize(rows)
+    shown = [k for k in keys if counts[k] or k in ("available", "on_loan")]
+    for col, key in zip(st.columns(len(shown)), shown):
+        with col.container(key=f"b_metric_{key}"):  # 권수 색도 상태 색으로 (base.css)
+            st.metric(STATUS[key][0], f"{counts[key]}권")
+
+
+def render_favorites() -> None:
+    """즐겨찾기 페이지: 즐겨찾기한 책마다 주 이용 도서관별 대출 가능 상태. 여기서도 즐겨찾기를 풀 수 있다."""
+    s = st.session_state
+    opened = _open("즐겨찾기")
+    if not opened:
+        return
+    profile, libraries = opened
+    s.pop("f_act", None)
+    if s.get("b_error"):
+        st.error(s.pop("b_error"))
+    favorites = profile.get("wishlist") or []
+    if not favorites:
+        st.info("즐겨찾기한 책이 없습니다. '도서 검색'의 책 카드에서 즐겨찾기 버튼을 누르세요.")
+        return
+    libs = sorted(libraries, key=lambda x: x.get("priority") or 99)
+    try:
+        regions = library_store.library_regions()
+    except Exception:
+        regions = {}
+    with st.spinner(f"즐겨찾기 {len(favorites)}권을 주 이용 도서관에서 확인하는 중입니다..."):
+        with ThreadPoolExecutor(max_workers=WORKERS) as pool:
+            states = list(pool.map(lambda f: book_states(f["isbn13"], libs, regions), favorites))
+    rows = [{"book": {**f, "bookname": f.get("title") or f["isbn13"]}, "status": book_status(st_), "libs": st_}
+            for f, st_ in zip(favorites, states)]
+    rows.sort(key=lambda r: STATUS[r["status"]][1])  # 상태 순, 같은 상태는 즐겨찾기한 순서
+    _summary(rows, ("available", "on_loan", "unknown", "not_held"))
+    homepages = _homepages(libraries)
+    marked = favorite_isbns(profile)
+    for i, row in enumerate(rows):
+        _book_item(i, row, homepages, marked, act_key="f_act")
+
+
+def render() -> None:
+    s = st.session_state
+    opened = _open("도서 검색")
+    if not opened:
+        return
+    profile, libraries = opened
     if not s.pop("b_act", False):  # 메뉴로 들어오거나 다시 누름 → 초기 화면
         _reset()
 
@@ -303,11 +403,7 @@ def render() -> None:
         return
     # 주 이용 도서관 어디에도 없는 책(소장 안 함)은 권수·목록 모두에서 뺀다
     visible = [r for r in rows if r["status"] != "not_held"]
-    counts = summarize(visible)
-    shown = [k for k in ("available", "on_loan", "unknown") if counts[k] or k != "unknown"]  # '확인 못 함'은 있을 때만
-    for col, key in zip(st.columns(len(shown)), shown):
-        with col.container(key=f"b_metric_{key}"):  # 권수 색도 상태 색으로 (base.css)
-            st.metric(STATUS[key][0], f"{counts[key]}권")
+    _summary(visible, ("available", "on_loan", "unknown"))
     if isinstance(s["b_query"], list):
         st.caption(f"관심 키워드({', '.join(s['b_query'])})로 찾은 책 {s['b_total']}권 중 "
                    f"전국 대출이 많은 {len(rows)}권을 주 이용 도서관에서 확인했습니다.")
@@ -316,11 +412,9 @@ def render() -> None:
                    "제목이 잘 맞는 책부터 보여 줍니다.")
     if not visible:
         st.info(f"확인한 {len(rows)}권은 주 이용 도서관에 없습니다.")
-    try:
-        homepages = library_store.library_homepages([x["lib_code"] for x in libraries])
-    except Exception:  # 홈페이지를 못 읽으면 링크 없이 이름만
-        homepages = {}
+    homepages = _homepages(libraries)
+    marked = favorite_isbns(profile)
     for i, row in enumerate(sort_rows(visible, s["b_query"])):
-        _book_item(i, row, homepages)
+        _book_item(i, row, homepages, marked)
     if s.get("b_has_more"):
         st.button("더 보기", key="b_more", on_click=_more)

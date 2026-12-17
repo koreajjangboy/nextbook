@@ -36,6 +36,9 @@
   --nb-open-angle: -112deg;
   --nb-ok: #24675f;              /* 대출 가능: 청록 입국 도장 */
   --nb-busy: #a3402b;            /* 대출 중: 붉은 출국 도장 */
+  /* 즐겨찾기: 둥근 입국 도장 (선택됨은 청록으로 찍힘, 아니면 점선 빈 자리) */
+  --nb-fav-on: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='20' viewBox='0 0 20 20'%3E%3Ccircle cx='10' cy='10' r='8' fill='none' stroke='%2324675f' stroke-width='1.8'/%3E%3Ccircle cx='10' cy='10' r='5' fill='%2324675f'/%3E%3C/svg%3E");
+  --nb-fav-off: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='20' viewBox='0 0 20 20'%3E%3Ccircle cx='10' cy='10' r='8' fill='none' stroke='%234a5866' stroke-width='1.4' stroke-dasharray='2.5 2'/%3E%3C/svg%3E");
   /* 커서: 만년필 (남색 몸통, 금색 펜촉과 띠) */
   --nb-cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='32' viewBox='0 0 32 32'%3E%3Cpath d='M8 24 L27 5' stroke='%23ecefe5' stroke-width='7.5' stroke-linecap='round'/%3E%3Cpath d='M8 24 L27 5' stroke='%231c2f45' stroke-width='6' stroke-linecap='round'/%3E%3Cpath d='M9.4 18.4 L13.6 22.6' stroke='%23c6a65c' stroke-width='1.6'/%3E%3Cpath d='M2 30 L5 22.5 L9.5 27 Z' fill='%23c6a65c' stroke='%231c2833' stroke-width='0.8'/%3E%3Cpath d='M2.5 29.5 L6 26' stroke='%231c2833' stroke-width='0.7'/%3E%3C/svg%3E");
 }

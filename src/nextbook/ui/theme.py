@@ -38,6 +38,7 @@ REQUIRED_VARS = (
     "--nb-cover", "--nb-cover-ink", "--nb-cover-texture", "--nb-hinge", "--nb-open-angle",
     "--nb-cursor",  # 테마 마우스 커서 그림 (32px SVG, 끝점이 왼쪽 아래 (2, 30))
     "--nb-ok", "--nb-busy",  # 도서 검색의 '대출 가능'·'대출 중' 글자색
+    "--nb-fav-on", "--nb-fav-off",  # 책 카드 즐겨찾기 버튼 그림 (20px SVG, 선택됨 / 선택 안 됨)
 )
 
 

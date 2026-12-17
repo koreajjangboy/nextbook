@@ -138,7 +138,9 @@ def check_css() -> None:
     for status, var in (("available", "--nb-ok"), ("on_loan", "--nb-busy")):
         assert re.search(rf'\[class\*="st-key-b_book_{status}_"\]\s*{{[^}}]*var\({var}\)', base), f"도서 검색 {status} 카드 색"
         assert f'[class*="st-key-b_book_{status}_"] .nb-book-title {{ color: var({var}); }}' in base, f"{status} 제목 색"
-    print("버튼 누름 효과·입력 안내 숨김·테마 커서·'완료' 색·도서 검색 카드 색 OK (공통 CSS라 모든 페이지)")
+    assert re.search(r'\[class\*="st-key-b_fav_on_"\] button \{ background-image: var\(--nb-fav-on\)', base), "즐겨찾기 선택 모양"
+    assert "var(--nb-fav-off)" in base, "즐겨찾기 기본 모양"
+    print("버튼 누름 효과·입력 안내 숨김·테마 커서·'완료' 색·도서 검색 카드 색·즐겨찾기 모양 OK (공통 CSS라 모든 페이지)")
 
 
 def check_cover() -> None:
