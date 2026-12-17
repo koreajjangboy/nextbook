@@ -265,11 +265,22 @@ def check_favorites() -> None:
     assert '>빌릴 수 있는 책</strong> <span class="nb-status nb-status-available">' in text
     assert 'href="https://da.example.kr"' in text and '>없는 책</strong> <span class="nb-status nb-status-not_held">' in text
     assert fav_keys(at) == ["b_fav_on_001", "b_fav_on_003"]
+    # 해제해도 이 화면에서는 카드가 남고 버튼만 '선택 안 됨', 권수 요약에서는 빠짐
     at = at.button(key="b_fav_on_003").click().run()
-    assert [b["isbn13"] for b in PROFILE["wishlist"]] == ["001"] and fav_keys(at) == ["b_fav_on_001"]
+    assert [b["isbn13"] for b in PROFILE["wishlist"]] == ["001"]
+    assert fav_keys(at) == ["b_fav_off_003", "b_fav_on_001"], fav_keys(at)
+    assert ">없는 책</strong>" in "\n".join(m.value for m in at.markdown), "해제한 책도 화면에 남음"
+    assert {m.label: m.value for m in at.metric} == {"대출 가능": "1권", "대출 중": "0권"}
+    # 다시 누르면 되돌림
+    at = at.button(key="b_fav_off_003").click().run()
+    assert [b["isbn13"] for b in PROFILE["wishlist"]] == ["001", "003"] and fav_keys(at) == ["b_fav_on_001", "b_fav_on_003"]
     at = at.button(key="b_fav_on_001").click().run()
+    at = at.button(key="b_fav_on_003").click().run()
+    assert fav_keys(at) == ["b_fav_off_001", "b_fav_off_003"] and not PROFILE["wishlist"]
+    # 메뉴로 다시 들어오면 그때의 즐겨찾기만
+    at = at.switch_page("favorites_page.py").run()
     assert any("즐겨찾기한 책이 없습니다" in x.value for x in at.info)
-    print("즐겨찾기 메뉴 OK (책마다 도서관별 상태·권수 요약, 소장 안 함도 표시, 여기서 해제)")
+    print("즐겨찾기 메뉴 OK (도서관별 상태·권수 요약, 소장 안 함도 표시, 해제해도 화면에 남고 다시 누르면 되돌림)")
 
 
 def main() -> None:

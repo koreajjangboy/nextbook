@@ -15,6 +15,7 @@ from datetime import datetime, timedelta
 
 from nextbook import history_store, library_api, nearby
 from nextbook.events import KST, Event, now_iso
+from nextbook.names import short_library_name
 
 NEARBY_LIMIT = 3  # 근처 도서관은 가까운 순으로 최대 3곳
 
@@ -93,7 +94,7 @@ def _where(event: Event, profile: dict) -> list[dict]:
 def _status(where: list[dict]) -> tuple[str, str, dict | None]:
     """카드 맨 위에 보여 줄 상태 한 줄과 가장 좋은 도서관."""
     def name(w):
-        label = w["lib_name"] or f"도서관 {w['lib_code']}"
+        label = short_library_name(w["lib_name"]) or f"도서관 {w['lib_code']}"  # 'OO교육청' 뗀 이름
         return f"{label}({w['distance_km']}km)" if w.get("distance_km") is not None else label
 
     available = [w for w in where if w["loan_available"]]
@@ -159,7 +160,8 @@ def weekly_digest(user_id: str, days: int = 7, now: datetime | None = None) -> d
         key = best["lib_code"] if best and best.get("loan_available") else "_later"
         group = groups.setdefault(key, {
             "lib_code": best["lib_code"] if key != "_later" else None,
-            "lib_name": (best.get("lib_name") or f"도서관 {best['lib_code']}") if key != "_later" else None,
+            "lib_name": (short_library_name(best.get("lib_name")) or f"도서관 {best['lib_code']}")
+                        if key != "_later" else None,
             "cards": [],
         })
         group["cards"].append({**card, "decision_id": r["id"]})

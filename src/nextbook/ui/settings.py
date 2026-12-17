@@ -21,6 +21,7 @@ from streamlit_folium import st_folium
 
 from nextbook import library_store, profile_store
 from nextbook.actions import ACTIONS
+from nextbook.names import short_library_name
 from nextbook.ui import theme
 
 DEFAULT_USER = "demo"
@@ -179,7 +180,7 @@ def _add() -> None:
     lib = s["s_search_results"][s["s_search_pick"]]
     libs = s["s_libs"]
     if any(x["lib_code"] == lib["lib_code"] for x in libs):
-        s["s_lib_notice"] = ("warning", f"{lib['lib_name']}은(는) 이미 등록되어 있습니다.")
+        s["s_lib_notice"] = ("warning", f"{short_library_name(lib['lib_name'])}은(는) 이미 등록되어 있습니다.")
     elif len(libs) >= MAX_LIBRARIES:
         s["s_lib_notice"] = ("warning", f"주 이용 도서관은 최대 {MAX_LIBRARIES}곳까지 등록할 수 있습니다.")
     else:
@@ -238,7 +239,7 @@ def _libraries_section() -> None:
         code = lib["lib_code"]
         # 모바일 폭에서도 한 줄에 들어가도록 버튼 칸을 넉넉히 (테마 CSS가 열을 쌓지 않게 함)
         name_col, up_col, down_col, del_col = st.columns([4, 1, 1, 1.4], vertical_alignment="center")
-        name_col.markdown(f"**{i + 1}순위 · {lib['lib_name']}** ({code})  \n{lib.get('address') or ''}")
+        name_col.markdown(f"**{i + 1}순위 · {short_library_name(lib['lib_name'])}** ({code})  \n{lib.get('address') or ''}")
         up_col.button("↑", key=f"s_up_{code}", on_click=_move, args=(i, -1), disabled=i == 0,
                       help="우선순위 올리기")
         down_col.button("↓", key=f"s_down_{code}", on_click=_move, args=(i, 1),
@@ -266,7 +267,7 @@ def _libraries_section() -> None:
     if s.get("s_search_pick") not in options:  # 고른 도서관이 방금 등록됐거나 새로 검색한 경우
         s["s_search_pick"] = options[0]
     st.selectbox(f"검색 결과 {len(options)}곳", options=options, key="s_search_pick",
-                 format_func=lambda i: (f"{results[i]['lib_name']} — {results[i].get('address') or '주소 없음'}"
+                 format_func=lambda i: (f"{short_library_name(results[i]['lib_name'])} —{results[i].get('address') or '주소 없음'}"
                                         f" ({results[i].get('region') or '지역 미상'})"))
     full = len(libs) >= MAX_LIBRARIES
     st.button("등록", key="s_add", on_click=_add, disabled=full)

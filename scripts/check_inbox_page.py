@@ -189,7 +189,7 @@ def check_page(ids: dict) -> None:
     titles = [t for t in all_text if t.startswith("#### ")]
     assert titles == [f"#### 『{TITLES[b]}』" for b in (WISH, ONLOAN, AVAIL, OLD)], titles
     assert TITLES[HOLD] not in joined and TITLES[NOVEL] not in joined, "보류·침묵은 카드로 보이지 않음"
-    assert "**서울특별시교육청구로도서관에서 바로 빌릴 수 있음 (전날 기준)**" in all_text
+    assert "**구로도서관에서 바로 빌릴 수 있음 (전날 기준)**" in all_text, "'서울특별시교육청'은 떼고 보여 줌"
     assert "**추천 이유:** 독서 목표 'AI와 데이터'와 맞는 신착" in all_text
     assert any("가상 저자 · 가상 출판사 · KDC 004 전산학" == t for t in all_text)
     assert any("찜한 책 대출 가능 · 개입 — 바로 알림" in t for t in all_text)
@@ -212,7 +212,7 @@ def check_page(ids: dict) -> None:
     assert near == ["- 근처둘째도서관 — 0.8km, 대출 가능", "- 근처첫째도서관 — 2.1km, 대출 가능"], near
     assert sum("근처에서 빌리기" in t for t in all_text) == 1, "대출 중인 카드 1장에만"
     assert any(t.startswith("카드를 만들 때 조회 · 반경 3km") for t in all_text)
-    assert "- 서울특별시교육청구로도서관: 대출 중" in joined and "- 서울도서관: 소장 안 함" in joined
+    assert "- 구로도서관: 대출 중" in joined and "- 서울도서관: 소장 안 함" in joined
     print("근처에서 빌리기 OK (대출 중인 카드에만, 저장된 결과에서 대출 가능만 가까운 순)")
 
     # '근처 다시 찾기' → nearby.py로 새로 조회 (주 이용 도서관·대출 중 제외, 가까운 순)

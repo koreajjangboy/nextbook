@@ -22,6 +22,7 @@ from concurrent.futures import ThreadPoolExecutor
 import streamlit as st
 
 from nextbook import library_api, library_store, prefilter, profile_store
+from nextbook.names import short_library_name
 from nextbook.ui import theme
 
 DEFAULT_USER = "demo"
@@ -48,7 +49,7 @@ def book_status(states: list[dict]) -> str:
 
 def _ask(lib: dict, isbn: str) -> dict:
     """한 도서관에 소장·대출 가능 여부를 묻는다 (bookExist). 실패하면 '확인 못 함'(has_book None)."""
-    name = lib.get("lib_name") or lib["lib_code"]
+    name = short_library_name(lib.get("lib_name")) or lib["lib_code"]
     try:
         r = library_api.book_exists(lib["lib_code"], isbn)
         has, avail = r["has_book"], r["loan_available"]
@@ -71,7 +72,7 @@ def book_states(isbn: str, libs: list[dict], regions: dict[str, int]) -> list[di
     for lib in libs:
         code = lib["lib_code"]
         if regions.get(code) in checked_regions and code not in holders:
-            states.append({"lib_code": code, "lib_name": lib.get("lib_name") or code,
+            states.append({"lib_code": code, "lib_name": short_library_name(lib.get("lib_name")) or code,
                            "has_book": False, "loan_available": False})
         else:  # 소장한 곳, 또는 지역을 모르거나 소장 목록을 받지 못한 곳
             states.append(_ask(lib, isbn))
@@ -222,7 +223,7 @@ def _run_todo() -> None:
     page = 1 if todo == "search" else s["b_page"] + 1
     seen = {r["book"]["isbn13"] for r in s["b_rows"] or []} if todo == "more" else set()
     try:
-        with st.spinner(f"주 이용 도서관에서 책 {PAGE_SIZE}권을 확인하는 중입니다..."):
+        with st.spinner("주 이용 도서관에서 찾고 있습니다..."):
             prefs = s["b_profile"] if isinstance(s["b_query"], list) else None  # 선호 도서 검색만 제외 조건 적용
             result = search_page(s["b_query"], s["b_libraries"], page=page, skip_isbns=seen, profile=prefs)
     except Exception as e:
@@ -347,16 +348,23 @@ def _summary(rows: list[dict], keys: tuple[str, ...]) -> None:
 
 
 def render_favorites() -> None:
-    """즐겨찾기 페이지: 즐겨찾기한 책마다 주 이용 도서관별 대출 가능 상태. 여기서도 즐겨찾기를 풀 수 있다."""
+    """즐겨찾기 페이지: 즐겨찾기한 책마다 주 이용 도서관별 대출 가능 상태. 여기서도 즐겨찾기를 풀 수 있다.
+    풀어도 이 화면에 있는 동안은 책 카드를 그대로 두고 버튼만 '선택 안 됨'으로 (다시 누르면 되돌림).
+    메뉴로 다시 들어오면 그때의 즐겨찾기만 보인다."""
     s = st.session_state
     opened = _open("즐겨찾기")
     if not opened:
         return
     profile, libraries = opened
-    s.pop("f_act", None)
+    current = profile.get("wishlist") or []
+    if not s.pop("f_act", False) or "f_shown" not in s:  # 메뉴로 들어옴 → 지금 즐겨찾기로 새로
+        s["f_shown"] = list(current)
+    else:  # 이 화면에서 누름 → 푼 책도 남기고, 새로 넣은 책은 덧붙임
+        shown = {f["isbn13"] for f in s["f_shown"]}
+        s["f_shown"] = s["f_shown"] + [f for f in current if f["isbn13"] not in shown]
     if s.get("b_error"):
         st.error(s.pop("b_error"))
-    favorites = profile.get("wishlist") or []
+    favorites = s["f_shown"]
     if not favorites:
         st.info("즐겨찾기한 책이 없습니다. '도서 검색'의 책 카드에서 즐겨찾기 버튼을 누르세요.")
         return
@@ -365,15 +373,16 @@ def render_favorites() -> None:
         regions = library_store.library_regions()
     except Exception:
         regions = {}
-    with st.spinner(f"즐겨찾기 {len(favorites)}권을 주 이용 도서관에서 확인하는 중입니다..."):
+    with st.spinner("주 이용 도서관에서 찾고 있습니다..."):
         with ThreadPoolExecutor(max_workers=WORKERS) as pool:
             states = list(pool.map(lambda f: book_states(f["isbn13"], libs, regions), favorites))
     rows = [{"book": {**f, "bookname": f.get("title") or f["isbn13"]}, "status": book_status(st_), "libs": st_}
             for f, st_ in zip(favorites, states)]
     rows.sort(key=lambda r: STATUS[r["status"]][1])  # 상태 순, 같은 상태는 즐겨찾기한 순서
-    _summary(rows, ("available", "on_loan", "unknown", "not_held"))
-    homepages = _homepages(libraries)
     marked = favorite_isbns(profile)
+    _summary([r for r in rows if r["book"]["isbn13"] in marked],  # 권수 요약은 아직 즐겨찾기인 책만
+             ("available", "on_loan", "unknown", "not_held"))
+    homepages = _homepages(libraries)
     for i, row in enumerate(rows):
         _book_item(i, row, homepages, marked, act_key="f_act")
 

@@ -19,6 +19,7 @@ import streamlit as st
 
 from nextbook import actions, cards, history_store, library_api, nearby, profile_store
 from nextbook.events import KST
+from nextbook.names import short_library_name
 from nextbook.ui import theme
 
 DEFAULT_USER = "demo"
@@ -110,7 +111,7 @@ def record_lines(row: dict) -> list[str]:
 
 
 def where_line(w: dict) -> str:
-    name = w.get("lib_name") or f"도서관 {w['lib_code']}"
+    name = short_library_name(w.get("lib_name")) or f"도서관 {w['lib_code']}"
     if w.get("distance_km") is not None:
         name += f" (근처 {w['distance_km']}km)"
     if w.get("loan_available"):
@@ -217,7 +218,7 @@ def _nearby_section(row: dict, card: dict, profile: dict) -> None:
     libs, basis = (live, "방금 조회") if live is not None else (stored_nearby(card), "카드를 만들 때 조회")
     if libs:
         for lib in libs:
-            st.markdown(f"- {lib.get('lib_name') or lib['lib_code']} — {lib['distance_km']}km, 대출 가능")
+            st.markdown(f"- {short_library_name(lib.get('lib_name')) or lib['lib_code']} — {lib['distance_km']}km, 대출 가능")
     else:
         st.caption(f"기준점({point.get('label') or '설정한 위치'}) 반경 {radius}km 안에 대출 가능한 도서관을 찾지 못했습니다.")
     st.caption(f"{basis} · 반경 {radius}km · 가까운 순 · 대출 가능 여부는 전날 기준")
