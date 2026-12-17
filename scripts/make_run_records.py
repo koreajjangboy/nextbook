@@ -100,7 +100,6 @@ def settings_summary(profile: dict) -> dict:
         "nearby_radius_km": profile.get("nearby_radius_km"),
         "interests": profile.get("interests"),
         "exclude": profile.get("exclude"),
-        "goal": profile.get("goal"),
         "alert_level": profile.get("alert_level"),
         "approval_required": profile.get("approval_required"),
         "read_books": books("read_books", ("isbn13", "title", "finished_on")),
@@ -525,7 +524,6 @@ def to_markdown(rec: dict) -> str:
               f"키워드 {s['interests'].get('keywords')}",
               f"- 제외 조건: 부가기호 {s['exclude'].get('add_code')}, 세부 주제 {s['exclude'].get('dtl_kdc')}, "
               f"키워드 {s['exclude'].get('keywords')}",
-              f"- 독서 목표: {json.dumps(s['goal'], ensure_ascii=False)}",
               f"- 알림 강도: {s['alert_level']}, 승인이 필요한 행동: {s['approval_required']}",
               f"- 읽은 책 {len(s['read_books'])}권, 찜한 책 {len(s['wishlist'])}권, 대출 중 {len(s['loans'])}권"]
     sc = rec.get("settings_change")

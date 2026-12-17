@@ -14,9 +14,11 @@ from nextbook.db import connect
 BOOK_LISTS = ("read_books", "wishlist", "loans")
 ALERT_LEVELS = ("quiet", "normal", "active")
 REQUIRED_KEYS = (
-    "user_id", "reader", "libraries", "interests", "exclude", "goal",
+    "user_id", "reader", "libraries", "interests", "exclude",
     "alert_level", "approval_required", *BOOK_LISTS,
 )
+# 지금은 쓰지 않는 필드 (12/17 결정). 예전에 저장된 프로필에 있어도 불러올 때 무시하고 저장할 때 뺀다.
+DROPPED_KEYS = ("goal",)
 # 주 이용 도서관 수는 제한하지 않는다 (12/15 결정). 감지기 호출량은 도서관 수에 비례한다.
 NEARBY_RADIUS_KM = (1, 10)  # 근처 도서관 찾기 반경 범위
 DEFAULT_RADIUS_KM = 3
@@ -61,20 +63,27 @@ def validate_profile(profile: dict) -> None:
                 raise ProfileError(f"{name}의 책에 isbn13이 없음: {book}")
 
 
-def _seed(user_id: str) -> dict | None:
+def without_dropped(profile: dict) -> dict:
+    """쓰지 않는 필드(DROPPED_KEYS)를 뺀 사본. 원본은 바꾸지 않는다."""
+    return {k: v for k, v in profile.items() if k not in DROPPED_KEYS}
+
+
+def read_seed(user_id: str) -> dict | None:
+    """초기 데이터 파일 data/profiles/<user_id>.json (쓰지 않는 필드는 뺌). 없으면 None."""
     path = PROFILE_DIR / f"{user_id}.json"
     if not path.exists():
         return None
-    return json.loads(path.read_text(encoding="utf-8"))
+    return without_dropped(json.loads(path.read_text(encoding="utf-8")))
 
 
 def load_profile(user_id: str = "sample") -> dict | None:
-    """프로필을 읽는다. DB에 없으면 초기 데이터 파일로 만들어 저장한 뒤 돌려준다."""
+    """프로필을 읽는다. DB에 없으면 초기 데이터 파일로 만들어 저장한 뒤 돌려준다.
+    DB에 예전 필드(DROPPED_KEYS)가 남아 있어도 돌려주는 값에서는 뺀다 (DB는 다음 저장 때 자연히 빠짐)."""
     with connect() as conn:
         row = conn.execute("SELECT data FROM profiles WHERE user_id = %s", (user_id,)).fetchone()
     if row:
-        return row["data"]
-    seed = _seed(user_id)
+        return without_dropped(row["data"])
+    seed = read_seed(user_id)
     if seed is None:
         return None
     save_profile(seed)
@@ -82,7 +91,8 @@ def load_profile(user_id: str = "sample") -> dict | None:
 
 
 def save_profile(profile: dict) -> None:
-    """프로필 전체를 저장한다 (있으면 덮어씀)."""
+    """프로필 전체를 저장한다 (있으면 덮어씀). 쓰지 않는 필드(DROPPED_KEYS)는 빼고 저장한다."""
+    profile = without_dropped(profile)
     validate_profile(profile)
     with connect() as conn:
         conn.execute(

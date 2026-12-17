@@ -101,7 +101,7 @@ def seed() -> dict:
     ps.load_profile(USER)  # demo.json을 임시 스키마에 저장
     ids = {}
     for isbn, lib, action, reason in (
-            (AVAIL, NURI, "reservation_guide", "목표와 맞는 신착이라 빌리는 방법을 안내"),
+            (AVAIL, NURI, "reservation_guide", "관심 주제와 맞는 신착이라 빌리는 방법을 안내"),
             (ONLOAN, NURI, "email_draft", "대출 중이라 메일 초안으로 정리"),
             (STALE, GURO, "reservation_guide", "바로 빌릴 수 있음"),
             (DISMISS, NURI, "reservation_guide", "관심 키워드와 맞는 신착")):

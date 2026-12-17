@@ -18,7 +18,6 @@
 | `exclude.add_code` | 제외할 독자 대상 (ISBN 부가기호 첫 자리). 선호 설정 화면에서는 뺐고, 저장된 값은 그대로 두며 사전 필터에는 계속 쓰임 | 예: `5` 학습참고서1(중고), `6` 학습참고서2(초등) |
 | `exclude.dtl_kdc` | 제외할 주제. 분류번호가 이 코드로 시작하면 제외. 화면에서는 대주제(한 자리)에서 고름, 예전에 저장한 두 자리 값도 그대로 동작 | 예: `8` 문학, `81` |
 | `exclude.keywords` | 제외 키워드. 제목·소개·분류명에 글자 그대로 들어 있으면 제외 | 문자열 |
-| `goal` | 독서 목표 (기간, 권수, 주제) | `start`·`end`는 yyyy-mm-dd |
 | `alert_level` | 알림 강도 | `quiet` 조용 / `normal` 보통 / `active` 적극 |
 | `approval_required` | 실행 전 승인이 필요한 외부 행동 | `reservation_guide` 예약 안내, `email_draft` 메일 초안, `kakao_message` 카톡 알림 (목록에 없는 행동은 승인 없이 실행) |
 | `ui_theme` | 화면 겉모습 '내 책 고르기' (선택, 없으면 `manuscript`). 이벤트 테마는 기간(KST)에만 화면에서 고를 수 있고, 기간 밖에서는 저장돼 있어도 `manuscript`로 보임. 판단에는 쓰지 않음 | `manuscript` 중세 필사본 / `seonjang` 한국 옛 책(선장본) / `passport` 독서 여권 / `giftwrap` 선물 포장 책(12/1~12/25) |

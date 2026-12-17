@@ -5,7 +5,6 @@ import json
 from langchain_core.tools import tool
 
 from nextbook import history_store, library_api, nearby, profile_store
-from nextbook.config import PROFILE_DIR
 from nextbook.db import DatabaseNotConfigured
 
 
@@ -18,14 +17,13 @@ def _load_profile(user_id: str) -> dict | None:
     try:
         return profile_store.load_profile(user_id)
     except DatabaseNotConfigured:
-        # DB 없이 돌릴 때(재현·테스트)는 초기 데이터 파일을 그대로 읽는다.
-        path = PROFILE_DIR / f"{user_id}.json"
-        return json.loads(path.read_text(encoding="utf-8")) if path.exists() else None
+        # DB 없이 돌릴 때(재현·테스트)는 초기 데이터 파일을 읽는다 (쓰지 않는 필드는 뺌).
+        return profile_store.read_seed(user_id)
 
 
 @tool
 def get_user_profile(user_id: str = "sample") -> str:
-    """사용자의 선호 프로필(주 이용 도서관, 선호 주제, 제외 조건, 독서 목표, 알림 강도, 읽은 책/찜한 책)을 읽는다."""
+    """사용자의 선호 프로필(주 이용 도서관, 선호 주제, 관심 키워드, 제외 조건, 알림 강도, 읽은 책/찜한 책)을 읽는다."""
     profile = _load_profile(user_id)
     if profile is None:
         return f"프로필 없음: {user_id}"

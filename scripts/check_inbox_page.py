@@ -120,11 +120,11 @@ def seed() -> dict:
     v = prefilter.apply(event("new_arrival", READ), ps.load_profile(USER))
     assert v and v.rule == "already_read", v
     ids[AVAIL] = judge.judge(event("new_arrival", AVAIL), fake_agent(
-        "act", False, "독서 목표 'AI와 데이터'와 맞는 신착", ["관심 키워드 '인공지능'", "신대방누리도서관 대출 가능"])).decision_id
+        "act", False, "관심 키워드 '인공지능'과 맞는 신착", ["관심 키워드 '인공지능'", "신대방누리도서관 대출 가능"])).decision_id
     ids[HOLD] = judge.judge(event("new_arrival", HOLD), fake_agent(
         "hold", False, "주제가 애매해 알림함에만 둠", ["KDC 310 통계"])).decision_id
     ids[ONLOAN] = judge.judge(event("new_arrival", ONLOAN), fake_agent(
-        "act", False, "목표와 맞지만 주 이용 도서관에서는 대출 중", ["관심 주제 KDC 0"])).decision_id
+        "act", False, "관심 주제와 맞지만 주 이용 도서관에서는 대출 중", ["관심 주제 KDC 0"])).decision_id
     ids[WISH] = judge.judge(event("wishlist_available", WISH, GURO, loan_available=True), fake_agent(
         "act", True, "찜한 책을 지금 빌릴 수 있음", ["찜한 책", "구로도서관 대출 가능"])).decision_id
     ids[NOVEL] = judge.judge(event("new_arrival", NOVEL), fake_agent(
@@ -190,7 +190,7 @@ def check_page(ids: dict) -> None:
     assert titles == [f"#### 『{TITLES[b]}』" for b in (WISH, ONLOAN, AVAIL, OLD)], titles
     assert TITLES[HOLD] not in joined and TITLES[NOVEL] not in joined, "보류·침묵은 카드로 보이지 않음"
     assert "**구로도서관에서 바로 빌릴 수 있음 (전날 기준)**" in all_text, "'서울특별시교육청'은 떼고 보여 줌"
-    assert "**추천 이유:** 독서 목표 'AI와 데이터'와 맞는 신착" in all_text
+    assert "**추천 이유:** 관심 키워드 '인공지능'과 맞는 신착" in all_text
     assert any("가상 저자 · 가상 출판사 · KDC 004 전산학" == t for t in all_text)
     assert any("찜한 책 대출 가능 · 개입 — 바로 알림" in t for t in all_text)
     assert any("신착 · 묶음 — 이번 주 묶음" in t for t in all_text)

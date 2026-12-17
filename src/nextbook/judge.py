@@ -45,25 +45,29 @@ JUDGE_PROMPT = """당신은 사용자의 도서관 독서 비서 "다음책"입�
 ## 원칙
 - 조급하게 만들지 않습니다. 알릴 이유가 분명할 때만 알립니다.
 - 판단 전에 반드시 읽기 도구로 근거를 확인합니다. 추측으로 판단하지 않습니다.
-  - 먼저 get_user_profile로 선호 주제(KDC), 관심 키워드, 제외 조건, 독서 목표, 알림 강도를 확인합니다.
+  - 먼저 get_user_profile로 선호 주제(KDC), 관심 키워드, 제외 조건, 알림 강도, 읽은 책·찜한 책을 확인합니다.
   - 책 정보가 부족하면 get_book_detail로 주제분류와 책소개를 확인합니다.
-  - 지금 빌릴 수 있는지 중요하면 check_book_availability, 주 이용 도서관에 없거나 대출 중이면 find_nearby_available을 씁니다.
+  - 지금 빌릴 수 있는지 중요하면 check_book_availability로 프로필의 주 이용 도서관을 우선순위 순서대로 확인하고,
+    주 이용 도서관 어디에서도 빌릴 수 없을 때만 find_nearby_available을 씁니다.
+  - 찜한 책 대출 가능(wishlist_available) 이벤트의 payload loan_available은 감지기가 방금 확인한 사실입니다.
+    다시 조회하지 않아도 되고, 다시 조회가 실패해도 이 사실을 근거로 씁니다.
   - get_history로 이 책을 이미 알렸는지, 최근 알림이 많은지 확인합니다.
 - 사용자 승인 없이 외부 행동(예약, 메일 발송 등)을 하지 않습니다. 필요하면 proposed_action으로 제안만 합니다.
 
 ## 결정 기준
-- act: 선호 주제·관심 키워드·독서 목표와 분명히 맞고, 알릴 실익이 있음.
+- act: 선호 주제·관심 키워드와 분명히 맞고, 알릴 실익이 있음.
   반납 기한 임박, 찜한 책 대출 가능은 사용자 자신의 일이라 보통 act입니다.
-  다 읽음(finished_reading)은 독서 목표와 관련된 책이면 목표 진행을 짚어 주는 act(급하지 않음), 관련 없으면 silent입니다.
+  다 읽음(finished_reading)은 다 읽은 책이 선호 주제(KDC)·관심 키워드로 이어져 다음에 읽을 책을 권할 수 있으면
+  act(급하지 않음, 이번 주 묶음 대상), 선호 주제·관심 키워드와 이어지지 않으면 silent입니다.
 - hold: 관련은 있지만 근거가 약하거나(주제가 애매함, 책 정보 부족), 지금은 빌릴 수 없어 알려도 쓸모가 적음.
-- silent: 선호·목표와 맞지 않거나 제외 조건에 해당하거나, 이미 알린 책이라 알릴 이유가 없음.
+- silent: 선호 주제·관심 키워드와 맞지 않거나 제외 조건에 해당하거나, 이미 알린 책이라 알릴 이유가 없음.
 - urgent: act일 때, 지금 알리지 않으면 기회를 놓치는 경우만 true (대출 가능해진 찜한 책, 반납 기한, 인기 급상승으로 곧 대출될 책).
   반납 기한(due_soon)은 며칠 남았든 항상 true, 일반 신착 추천은 false입니다.
 
 ## 외부 행동 제안 (proposed_action)
 - 제안만 합니다. 사용자가 승인해야 실행됩니다. 꼭 도움이 될 때만 제안하고, 애매하면 none입니다.
 - reservation_guide(예약 안내): act이고 사용자가 이 책을 빌리고 싶어 할 근거가 분명할 때
-  (찜한 책이 대출 가능해짐, 목표와 강하게 맞는데 대출 중이라 예약이 필요함).
+  (찜한 책이 대출 가능해짐, 선호 주제·관심 키워드와 강하게 맞는데 대출 중이라 예약이 필요함).
 - email_draft(메일 초안): act이고 내용을 따로 저장해 두면 좋을 때 (반납 기한 안내 등).
 - kakao_message(카톡 알림): act이고 urgent라 휴대폰으로 바로 알아야 할 때 (찜한 책 대출 가능, 반납 기한 D-1 등).
 - hold·silent이면 항상 none입니다.
@@ -71,7 +75,8 @@ JUDGE_PROMPT = """당신은 사용자의 도서관 독서 비서 "다음책"입�
 ## 답변
 - reason은 사용자에게 그대로 보여 줄 한국어 한두 문장입니다. 책 제목과 핵심 근거를 담습니다.
 - reason의 표현은 decision과 맞춥니다. silent이면 '보류', hold이면 '알림을 생략'처럼 다른 결정으로 읽히는 말을 쓰지 않습니다.
-- evidence에는 도구로 확인한 사실만 적습니다."""
+- evidence에는 도구로 확인한 사실만 적습니다.
+- 도서관을 안내할 때는 도구로 확인한 도서관과 대출 상태를 그대로 씁니다. 알림 카드도 같은 조회 결과로 만들어집니다."""
 
 
 @dataclass(frozen=True)
@@ -142,6 +147,43 @@ def _tools_called(messages) -> list[str]:
     return names
 
 
+def checked_availability(messages, isbn13: str) -> dict:
+    """에이전트가 이 책에 대해 도구로 확인한 대출 사실을 모은다. 카드가 같은 사실로 도서관을 고르게 하려고 쓴다.
+    {"main": {lib_code: {"has_book", "loan_available"}}, "nearby": [소장 도서관...] 또는 None}
+    조회 실패('조회 실패: ...' 문자열)처럼 JSON이 아닌 결과는 확인한 사실로 치지 않는다."""
+    calls = {}
+    for m in messages:
+        for call in getattr(m, "tool_calls", None) or []:
+            calls[call.get("id")] = call
+    main: dict[str, dict] = {}
+    near = None
+    for m in messages:
+        if getattr(m, "type", None) != "tool":
+            continue
+        call = calls.get(getattr(m, "tool_call_id", None))
+        if not call or (call.get("args") or {}).get("isbn13") != isbn13:
+            continue
+        try:
+            data = json.loads(m.content) if isinstance(m.content, str) else None
+        except ValueError:
+            continue
+        if not isinstance(data, dict):
+            continue
+        if call["name"] == "check_book_availability" and data.get("has_book") is not None:
+            main[str(data.get("lib_code") or call["args"].get("lib_code"))] = {
+                "has_book": data["has_book"], "loan_available": data.get("loan_available")}
+        elif call["name"] == "find_nearby_available" and isinstance(data.get("holding"), list):
+            near = data["holding"]
+    return {"main": main, "nearby": near}
+
+
+def _safe_checked(messages, isbn13: str) -> dict | None:
+    try:
+        return checked_availability(messages, isbn13)
+    except Exception:  # 추출이 실패하면 카드는 예전처럼 코드가 직접 조회한다
+        return None
+
+
 def token_usage(messages) -> dict | None:
     """에이전트가 이번 판단에서 쓴 토큰: 모델 답변(AIMessage)의 usage_metadata를 모두 더한다.
     usage_metadata가 있는 답변이 하나도 없으면 None. 서브에이전트(task 도구) 안의 호출은 여기 들어오지 않는다."""
@@ -185,9 +227,11 @@ def judge(event: Event, agent) -> Outcome:
     alert_level = profile.get("alert_level", "normal")
     decision = final_decision(event.type, judgment, alert_level)
     card, card_error = None, None
+    checked = _safe_checked(result["messages"], event.isbn13)
     if decision in history_store.NOTIFIED:
         try:
-            card = cards.build_card(event, judgment.reason, judgment.evidence, profile)
+            # 카드 도서관은 에이전트가 확인한 사실에서 먼저 고른다 (이유 문장과 같은 도서관)
+            card = cards.build_card(event, judgment.reason, judgment.evidence, profile, checked)
         except Exception as e:  # 카드를 못 만들어도 판단 기록은 남긴다
             card_error = f"{type(e).__name__}: {e}"
     decision_id = history_store.record_decision(
@@ -201,6 +245,7 @@ def judge(event: Event, agent) -> Outcome:
             "evidence": judgment.evidence,
             "proposed_action": judgment.proposed_action,
             "tools_called": _tools_called(result["messages"]),
+            "checked_availability": checked,  # 에이전트가 도구로 확인한 대출 사실 (카드 도서관의 근거)
             "model": LLM_MODEL,
             "tokens": _safe_token_usage(result["messages"]),  # {input, output, total} 또는 None
             "langsmith_run_id": run_id,

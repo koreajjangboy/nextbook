@@ -22,6 +22,7 @@ SCHEMA = f"check_{uuid.uuid4().hex[:8]}"
 os.environ["NEXTBOOK_DB_SCHEMA"] = SCHEMA
 
 import requests  # noqa: E402
+from psycopg.types.json import Jsonb  # noqa: E402
 from streamlit.testing.v1 import AppTest  # noqa: E402
 
 from nextbook import db, library_api, profile_store  # noqa: E402
@@ -54,6 +55,25 @@ def seed_libraries() -> None:
             conn.execute(
                 "INSERT INTO libraries (lib_code, lib_name, address, region, synced_at) VALUES (%s, %s, %s, %s, now())",
                 (code, name, address, region))
+
+
+def seed_old_profile() -> None:
+    """예전에 저장된 프로필처럼, 지금은 쓰지 않는 필드가 남은 demo 프로필을 DB에 직접 넣는다 (save_profile을 거치지 않음)."""
+    demo = json.loads((PROFILE_DIR / f"{USER}.json").read_text(encoding="utf-8"))
+    old = {**demo, **{key: {"start": "2027-01-01", "end": "2027-12-31", "target_count": 12, "topic": "예전 값"}
+                      for key in profile_store.DROPPED_KEYS}}
+    with db.connect() as conn:
+        conn.execute("INSERT INTO profiles (user_id, data) VALUES (%s, %s)", (USER, Jsonb(old)))
+    assert set(raw_profile(USER)) - set(demo) == set(profile_store.DROPPED_KEYS)
+    loaded = profile_store.load_profile(USER)
+    assert loaded == demo, "불러올 때 쓰지 않는 필드는 빠지고 나머지는 그대로"
+    print(f"예전 프로필 불러오기 OK (DB에 남은 {list(profile_store.DROPPED_KEYS)}는 무시, 오류 없음)")
+
+
+def raw_profile(user_id: str) -> dict:
+    """load_profile을 거치지 않은 DB 저장값 그대로."""
+    with db.connect() as conn:
+        return conn.execute("SELECT data FROM profiles WHERE user_id = %s", (user_id,)).fetchone()["data"]
 
 
 def new_app(page: str = "settings_page.py") -> AppTest:
@@ -124,8 +144,8 @@ def check_load(at: AppTest) -> dict:
     assert [w.key for w in at.main.multiselect] == ["s_kdc", "s_ex_kdc"], "제외할 독자 대상은 뺌"
     assert at.multiselect(key="s_kdc").options[0] == "총류", "대주제는 이름으로 고름"
     assert any("제목·소개" in c.value for c in at.caption), "제외 키워드 아래 짧은 안내"
-    assert "독서 목표" not in [h.value for h in at.header], "독서 목표는 화면에서 뺌"
-    assert not [x for x in at.date_input if x.key and x.key.startswith("s_goal")]
+    assert not at.date_input, "날짜 입력 칸 없음"
+    assert set(at.session_state["s_base"]) == set(demo), "예전에 저장된 쓰지 않는 필드는 불러올 때 빠짐"
     assert at.session_state["s_use_point"]
     assert not [c for c in at.checkbox if c.key == "s_use_point"], "'기준점 사용' 체크박스는 뺌"
     assert not [n for n in at.number_input if n.key in ("s_lat", "s_lon")], "위도·경도 칸은 뺌"
@@ -134,7 +154,7 @@ def check_load(at: AppTest) -> dict:
     assert abs(at.session_state["s_lat"] - 37.48525) < 1e-9
     assert at.session_state["s_label"] == "구로디지털단지역" and at.session_state["s_radius"] == 3
     assert "근처 도서관" not in [h.value for h in at.header], "지도는 주 이용 도서관 페이지(근처에서 찾기)로 옮김"
-    print("처음 열면 demo 프로필 불러오기 OK (도서관 3곳, 주제, 제외, 기준점, 독서 목표 없음)")
+    print("처음 열면 demo 프로필 불러오기 OK (도서관 3곳, 주제, 제외, 기준점, 예전 필드는 빠짐)")
     return demo
 
 
@@ -317,13 +337,13 @@ def check_save_and_reload(at: AppTest, demo: dict) -> None:
         "interests": {"kdc": ["0", "3"], "dtl_kdc": demo["interests"]["dtl_kdc"], "keywords": ["인공지능", "머신 러닝"]},
         # 제외할 독자 대상도 화면에서 뺐으므로 저장된 값 그대로
         "exclude": {"add_code": demo["exclude"]["add_code"], "dtl_kdc": ["8"], "keywords": []},
-        "goal": demo["goal"],  # 독서 목표는 화면에 없으므로 저장된 값 그대로
         "alert_level": "active",
         "approval_required": ["reservation_guide", "kakao_message"],
     }
     assert saved == expected, json.dumps(saved, ensure_ascii=False, indent=1)
     assert set(saved) == set(demo), "프로필 키 구성이 demo.json과 같아야 함 (jsonb라 순서는 보존되지 않음)"
-    for key in ("interests", "exclude", "goal", "home_point"):
+    assert set(raw_profile(USER)) == set(demo), "DB에 남아 있던 예전 필드는 저장할 때 빠짐"
+    for key in ("interests", "exclude", "home_point"):
         assert set(saved[key]) == set(demo[key]), key
     assert set(saved["libraries"][2]) == set(demo["libraries"][0])
     assert saved["read_books"] == demo["read_books"] and saved["loans"] == demo["loans"], "화면 밖 항목 유지"
@@ -445,6 +465,7 @@ def main() -> None:
          mock.patch.object(requests, "get", no_http), \
          mock.patch.object(requests, "post", no_http):
         check_helpers()
+        seed_old_profile()
         at = new_app()
         demo = check_load(at)
         check_libraries(at)

@@ -24,7 +24,7 @@ from nextbook import cards, db, history_store as hs, judge, library_api, nearby,
 from nextbook.events import validate  # noqa: E402
 
 MAIN_A, MAIN_B, NEAR = "111", "222", "333"
-AVAIL_A, ONLY_B, NEARBY_ONLY, NOWHERE, BROKEN = (f"97800000004{i:02d}" for i in range(5))
+AVAIL_A, ONLY_B, NEARBY_ONLY, NOWHERE, BROKEN, B_AND_NEAR = (f"97800000004{i:02d}" for i in range(6))
 
 # 도서관별 (소장, 대출 가능)
 HOLDINGS = {
@@ -32,10 +32,14 @@ HOLDINGS = {
     (MAIN_A, ONLY_B): (False, False), (MAIN_B, ONLY_B): (True, True),
     (MAIN_A, NEARBY_ONLY): (True, False), (MAIN_B, NEARBY_ONLY): (False, False),
     (MAIN_A, NOWHERE): (False, False), (MAIN_B, NOWHERE): (False, False),
+    # 12/17 실제 모델 사례: 첫 주 이용 도서관엔 없고, 두 번째 주 이용 도서관과 근처 도서관 둘 다 대출 가능
+    (MAIN_A, B_AND_NEAR): (False, False), (MAIN_B, B_AND_NEAR): (True, True),
 }
+EXISTS_CALLS: list[tuple[str, str]] = []
 
 
 def fake_exists(lib_code, isbn13):
+    EXISTS_CALLS.append((lib_code, isbn13))
     if isbn13 == BROKEN:
         raise library_api.LibraryAPIError("키 없음")
     has, avail = HOLDINGS[(lib_code, isbn13)]
@@ -48,7 +52,7 @@ def fake_detail(isbn13):
 
 def fake_nearby(isbn13, lat, lon, radius):
     holding = [{"lib_code": NEAR, "lib_name": "근처도서관", "distance_km": 1.2, "loan_available": True}]
-    return {"holding": holding if isbn13 == NEARBY_ONLY else []}
+    return {"holding": holding if isbn13 in (NEARBY_ONLY, B_AND_NEAR) else []}
 
 
 _seq = iter(range(1000))
@@ -56,6 +60,8 @@ _seq = iter(range(1000))
 
 def event(event_type, isbn, lib=MAIN_A, **extra):
     payload = {"lib_code": lib, "book": {"isbn13": isbn, "bookname": f"책{isbn[-2:]}"}} | extra
+    if event_type == "popularity_change":
+        payload = {"rank": 4, "previous_rank": 37, "basis": "가상 순위"} | payload
     return validate({"event_id": f"c{next(_seq)}", "user_id": "sample", "type": event_type,
                      "occurred_at": "2026-12-15T09:00:00+09:00", "source": "replay", "payload": payload})
 
@@ -65,12 +71,23 @@ class FakeToolModel(GenericFakeChatModel):
         return self
 
 
-def fake_agent(decision, urgent):
-    return judge.build_judge_agent(model=FakeToolModel(messages=iter([
+def fake_agent(decision, urgent, tool_calls=(), reason="관심 키워드 '데이터'와 맞음"):
+    """tool_calls: 판단 전에 부를 도구 [(이름, 인자), ...]. 한 번에 하나씩 부른다."""
+    steps = [AIMessage(content="", tool_calls=[{"name": name, "args": args, "id": f"t{next(_seq)}"}])
+             for name, args in tool_calls]
+    return judge.build_judge_agent(model=FakeToolModel(messages=iter(steps + [
         AIMessage(content="", tool_calls=[{"name": "Judgment", "id": f"j{next(_seq)}", "args": {
-            "decision": decision, "urgent": urgent, "reason": "목표 'AI와 데이터'와 맞음",
+            "decision": decision, "urgent": urgent, "reason": reason,
             "evidence": ["관심 키워드 '데이터'"]}}]),
     ])))
+
+
+def check(lib, isbn):
+    return ("check_book_availability", {"lib_code": lib, "isbn13": isbn})
+
+
+def near(isbn):
+    return ("find_nearby_available", {"isbn13": isbn, "user_id": "sample"})
 
 
 def main() -> None:
@@ -118,7 +135,7 @@ def main() -> None:
 
         # 판단과 연결: 알리는 결정에만 카드가 붙는다
         o = judge.judge(event("new_arrival", AVAIL_A), fake_agent("act", False))
-        assert o.decision == "digest" and o.card and o.card["reason"] == "목표 'AI와 데이터'와 맞음"
+        assert o.decision == "digest" and o.card and o.card["reason"] == "관심 키워드 '데이터'와 맞음"
         o2 = judge.judge(event("new_arrival", ONLY_B), fake_agent("act", False))
         o3 = judge.judge(event("new_arrival", NEARBY_ONLY), fake_agent("act", False))
         o4 = judge.judge(event("new_arrival", NOWHERE), fake_agent("act", False))
@@ -128,6 +145,44 @@ def main() -> None:
         assert rows[o.decision_id]["detail"]["card"]["status"] == "available"
         assert "card" not in rows[oh.decision_id]["detail"]
         print("판단 연결 OK (개입·묶음에만 카드, 보류·침묵은 카드 없음, 카드는 판단 기록에 저장)")
+
+        # U-3: 카드 도서관 = 에이전트가 확인한 사실의 도서관 (급한 개입이라 이번 주 묶음 수에는 들어가지 않음)
+        def agent_checked_lib(o):
+            facts = hs.recent_decisions("sample", limit=1)[0]["detail"]["checked_availability"]
+            libs = {c for c, v in facts["main"].items() if v["loan_available"]}
+            return libs | {x["lib_code"] for x in facts["nearby"] or [] if x["loan_available"]}
+
+        # ① 12/17 사례: 에이전트는 주 이용 A(미소장) → 근처 도서관. 코드 순서라면 주 이용 B를 골랐을 것
+        EXISTS_CALLS.clear()
+        o = judge.judge(event("popularity_change", B_AND_NEAR),
+                        fake_agent("act", True, [check(MAIN_A, B_AND_NEAR), near(B_AND_NEAR)],
+                                   reason="주 이용 가도서관엔 없지만 근처도서관(1.2km)에서 대출 가능"))
+        assert o.card["best"]["lib_code"] == NEAR and o.card["best"]["source"] == "agent", o.card
+        assert agent_checked_lib(o) == {NEAR} and "근처도서관" in o.card["status_text"]
+        assert (MAIN_B, B_AND_NEAR) not in EXISTS_CALLS, EXISTS_CALLS  # 카드가 따로 다른 도서관을 찾지 않음
+        assert [w["lib_code"] for w in o.card["where"]] == [MAIN_A, NEAR]
+
+        # ② 에이전트가 주 이용 A·B를 순서대로 확인 → 카드도 B, 다시 조회하지 않음
+        EXISTS_CALLS.clear()
+        o = judge.judge(event("popularity_change", B_AND_NEAR),
+                        fake_agent("act", True, [check(MAIN_A, B_AND_NEAR), check(MAIN_B, B_AND_NEAR)]))
+        assert o.card["best"]["lib_code"] == MAIN_B and agent_checked_lib(o) == {MAIN_B}
+        assert EXISTS_CALLS == [(MAIN_A, B_AND_NEAR), (MAIN_B, B_AND_NEAR)], EXISTS_CALLS  # 에이전트 호출 2번뿐
+
+        # ③ 에이전트 조회가 실패하면 확인한 사실이 아님 → 찜한 책은 감지기 상태 그대로 (대출 가능)
+        o = judge.judge(event("wishlist_available", BROKEN, loan_available=True),
+                        fake_agent("act", True, [check(MAIN_A, BROKEN)]))
+        facts = hs.recent_decisions("sample", limit=1)[0]["detail"]["checked_availability"]
+        assert facts == {"main": {}, "nearby": None}, facts
+        assert o.card["status"] == "available" and o.card["best"]["source"] == "detector"
+
+        # ④ 에이전트가 빌릴 곳을 못 찾았으면 코드가 이어서 찾되, 에이전트가 확인한 도서관은 다시 조회하지 않음
+        EXISTS_CALLS.clear()
+        o = judge.judge(event("popularity_change", NOWHERE), fake_agent("act", True, [check(MAIN_A, NOWHERE)]))
+        assert o.card["status"] == "not_held"
+        assert EXISTS_CALLS == [(MAIN_A, NOWHERE), (MAIN_B, NOWHERE)], EXISTS_CALLS
+        assert [w["source"] for w in o.card["where"]] == ["agent", "code"]
+        print("카드 도서관 = 에이전트가 확인한 도서관 OK (근처 우선 사례, 주 이용 2곳, 조회 실패·찜한 책, 이어서 찾기)")
 
     digest = cards.weekly_digest("sample")
     assert digest["count"] == 4, digest["count"]
