@@ -100,17 +100,40 @@ def main() -> None:
         o = run(raw_event("new_arrival", PLAIN), action="email_draft")
         mail = hs.get_approval(o.action["approval_id"])["payload"]["preview"]
         assert mail["title"].startswith("[다음책]") and "발송되지 않았습니다" in mail["content"]
+        assert "사용자 본인\n\n**제목:**" in mail["content"], "받는 사람과 제목은 다른 줄"
         from nextbook import cards
         due = cards.build_card(validate(raw_event("due_soon", LOAN, due_date="2026-12-18", days_left=3)),
                                "반납일이 3일 남음", [], ps.load_profile("sample"))
         assert "반납 기한 안내" in actions.prepare("email_draft", due)["title"]
-        print("행동 내용 OK (대출 중이면 예약 신청 안내, 메일은 초안만)")
+        kakao = actions.prepare("kakao_message", due)
+        assert kakao["title"].startswith("카톡 알림:") and "[다음책]" in kakao["content"]
+        assert "보내지는 않습니다" in kakao["content"]
+        print("행동 내용 OK (대출 중이면 예약 신청 안내, 메일은 초안만, 카톡은 짧은 메시지만)")
 
-        # 4. 거절 → 같은 책은 사전 필터에서 침묵
-        actions.reject(o.action["approval_id"], "관심 없음")
+        # 4. 이 행동만 거절 → 책 알림은 계속, 같은 행동은 다시 제안하지 않음, 다른 행동은 제안 가능
+        actions.reject(o.action["approval_id"], "메일은 필요 없음")
+        assert hs.get_approval(o.action["approval_id"])["payload"]["reject_scope"] == "action"
+        v = prefilter.check(validate(raw_event("popularity_change", PLAIN, rank=3, previous_rank=40,
+                                               basis="2026-12")), ps.load_profile("sample"))
+        assert v is None or v.rule != "rejected_before", v  # 이미 1번 알려서 반복 한도에는 걸림
+        before = len(hs.pending_approvals("sample"))
+        o = run(raw_event("wishlist_available", WISH, loan_available=True), action="email_draft")
+        assert o.action["status"] == "pending", "WISH는 메일 초안을 거절한 적 없음"
+        o2 = run(raw_event("popularity_change", PLAIN, rank=3, previous_rank=40, basis="2026-12"),
+                 action="email_draft")
+        assert o2.decision == "act" and o2.action["status"] == "skipped" and o2.action["approval_id"] is None
+        assert len(hs.pending_approvals("sample")) == before + 1, "거절한 행동은 요청을 만들지 않음"
+        o3 = run(raw_event("popularity_change", PLAIN, rank=2, previous_rank=40, basis="2026-12"),
+                 action="reservation_guide")
+        assert o3.action["status"] == "pending", "다른 행동은 제안 가능"
+        print("이 행동만 거절 OK (책 알림은 계속, 같은 행동은 요청 안 만듦, 다른 행동은 제안 가능)")
+
+        # 4-1. 이 책 관심 없음 → 같은 책은 사전 필터에서 침묵
+        actions.reject(o3.action["approval_id"], "관심 없음", scope="book")
         verdict = prefilter.check(validate(raw_event("new_arrival", PLAIN)), ps.load_profile("sample"))
         assert verdict and verdict.rule == "rejected_before", verdict
-        print("거절 OK (같은 책의 다음 이벤트는 사전 필터에서 침묵)")
+        actions.reject(o.action["approval_id"])  # 아래 단계에 영향 없게 정리
+        print("이 책 관심 없음 OK (같은 책의 다음 이벤트는 사전 필터에서 침묵)")
 
         # 5. 보류·침묵이면 제안이 있어도 승인 요청을 만들지 않음
         before = len(hs.pending_approvals("sample"))

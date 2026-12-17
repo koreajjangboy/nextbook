@@ -74,8 +74,13 @@ def main() -> None:
         (J(decision="silent", urgent=False, reason="r", evidence=[]), "active", "silent"),
     ]
     for j, level, expected in cases:
-        assert judge.final_decision(j, level) == expected, (j, level, expected)
-    print(f"최종 결정 규칙 OK ({len(cases)}건: 급하지 않은 추천은 '적극'일 때만 바로 알림)")
+        assert judge.final_decision("new_arrival", j, level) == expected, (j, level, expected)
+    # 반납 기한은 모델이 급하지 않다고 해도 묶음으로 미루지 않는다. 알리지 않기로 한 판단은 그대로
+    for decision, expected in (("act", "act"), ("hold", "hold"), ("silent", "silent")):
+        j = J(decision=decision, urgent=False, reason="r", evidence=[])
+        for level in ("quiet", "normal"):
+            assert judge.final_decision("due_soon", j, level) == expected, (decision, level)
+    print(f"최종 결정 규칙 OK ({len(cases)}건: 급하지 않은 추천은 '적극'일 때만 바로 알림, 반납 기한은 항상 바로 알림)")
 
     # 2. 에이전트 판단 → 기록
     set_level("normal")

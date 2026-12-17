@@ -69,10 +69,15 @@ def main() -> None:
         assert rule_of(raw) == expected, (name, rule_of(raw), expected)
     print(f"규칙별 판정 OK ({len(cases)}건: 읽은 책, 제외 조건 3종, 이미 해결된 건 3종, 통과 5종)")
 
-    d = hs.record_decision("sample", "new_arrival", "act", "목표와 일치", isbn13=REJECTED)
-    a = hs.request_approval("sample", "reservation_guide", isbn13=REJECTED, decision_id=d)
+    # 거절: '이 행동만'은 책 알림을 막지 않고, '이 책 관심 없음'이면 침묵
+    d = hs.record_decision("sample", "new_arrival", "hold", "애매함", isbn13=REJECTED)
+    a = hs.request_approval("sample", "email_draft", isbn13=REJECTED, decision_id=d)
     hs.decide_approval(a, approved=False)
+    assert rule_of(event("new_arrival", REJECTED)) is None
+    a = hs.request_approval("sample", "reservation_guide", isbn13=REJECTED, decision_id=d)
+    hs.decide_approval(a, approved=False, reject_scope="book")
     assert rule_of(event("new_arrival", REJECTED)) == "rejected_before"
+    assert rule_of(event("finished_reading", REJECTED)) is None  # 사용자 자신의 일은 거절과 무관
 
     hs.record_decision("sample", "new_arrival", "act", "알림", isbn13=FRESH)
     assert rule_of(event("new_arrival", FRESH)) == "repeat_limit"          # 신착 한도 1번
@@ -82,7 +87,7 @@ def main() -> None:
     assert rule_of(event("wishlist_available", WISH)) == "repeat_limit"    # 찜한 책 한도 3번
     hs.record_decision("sample", "due_soon", "act", "D-3", isbn13=LOAN)
     assert rule_of(event("due_soon", LOAN)) is None                        # 반납 기한은 한도 없음
-    print("거절한 책·반복 한도 OK (신착 1번, 찜한 책 3번, 반납 기한 제한 없음)")
+    print("거절한 책·반복 한도 OK (이 행동만 거절은 통과·이 책 관심 없음은 침묵, 신착 1번, 찜한 책 3번, 반납 기한 제한 없음)")
 
     ps.save_profile({**ps.load_profile("sample"), "alert_level": "quiet"})
     other = "9780000000199"

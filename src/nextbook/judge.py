@@ -4,6 +4,7 @@
 1. 에이전트가 읽기 도구로 근거를 모아 정해진 형식(Judgment)으로 답한다.
 2. 코드가 알림 강도에 따라 '지금 알림(act)'과 '이번 주 묶음(digest)'을 나눈다.
    - 급한 건(놓치면 손해: 대출 가능해진 찜한 책, 반납 기한 등)은 강도와 상관없이 바로 알림
+   - 반납 기한은 모델이 급하지 않다고 해도 급한 건으로 다룬다 (ALWAYS_URGENT)
    - 급하지 않은 추천은 '적극'일 때만 바로 알리고, '조용'·'보통'이면 이번 주 묶음으로 모음
 3. 알리는 결정(개입·묶음)이면 추천 카드를 만든다 (cards.py, Step 2-4).
    에이전트가 외부 행동을 제안하면 실행하지 않고 승인 요청으로 남긴다 (actions.py, Step 2-5).
@@ -33,7 +34,7 @@ class Judgment(BaseModel):
     reason: str = Field(description="사용자에게 보여 줄 판단 이유, 한국어 한두 문장")
     evidence: list[str] = Field(
         description="도구로 확인한 사실 목록 (예: '선호 주제 KDC 3에 해당', '중앙도서관 대출 가능')")
-    proposed_action: Literal["none", "reservation_guide", "email_draft"] = Field(
+    proposed_action: Literal["none", "reservation_guide", "email_draft", "kakao_message"] = Field(
         default="none",
         description="act일 때 사용자에게 제안할 외부 행동. 실행하지 않고 제안만 하며, 실행은 사용자 승인 뒤에 시스템이 한다")
 
@@ -57,13 +58,14 @@ JUDGE_PROMPT = """당신은 사용자의 도서관 독서 비서 "다음책"입�
 - hold: 관련은 있지만 근거가 약하거나(주제가 애매함, 책 정보 부족), 지금은 빌릴 수 없어 알려도 쓸모가 적음.
 - silent: 선호·목표와 맞지 않거나 제외 조건에 해당하거나, 이미 알린 책이라 알릴 이유가 없음.
 - urgent: act일 때, 지금 알리지 않으면 기회를 놓치는 경우만 true (대출 가능해진 찜한 책, 반납 기한, 인기 급상승으로 곧 대출될 책).
-  일반 신착 추천은 false입니다.
+  반납 기한(due_soon)은 며칠 남았든 항상 true, 일반 신착 추천은 false입니다.
 
 ## 외부 행동 제안 (proposed_action)
 - 제안만 합니다. 사용자가 승인해야 실행됩니다. 꼭 도움이 될 때만 제안하고, 애매하면 none입니다.
 - reservation_guide(예약 안내): act이고 사용자가 이 책을 빌리고 싶어 할 근거가 분명할 때
   (찜한 책이 대출 가능해짐, 목표와 강하게 맞는데 대출 중이라 예약이 필요함).
 - email_draft(메일 초안): act이고 내용을 따로 저장해 두면 좋을 때 (반납 기한 안내 등).
+- kakao_message(카톡 알림): act이고 urgent라 휴대폰으로 바로 알아야 할 때 (찜한 책 대출 가능, 반납 기한 D-1 등).
 - hold·silent이면 항상 none입니다.
 
 ## 답변
@@ -82,11 +84,20 @@ class Outcome:
     action: dict | None = None  # 외부 행동 제안: {approval_id, status, ...}
 
 
-def final_decision(judgment: Judgment, alert_level: str) -> str:
-    """에이전트 판단과 알림 강도로 최종 결정을 정한다."""
+# 기한이 있어 묶음으로 미루면 안 되는 이벤트. 알리기로 했으면 모델의 urgent와 상관없이 바로 알린다
+# (12/17 실제 모델이 반납 D-3을 급하지 않다고 보아 이번 주 묶음에 들어간 적이 있음)
+ALWAYS_URGENT = ("due_soon",)
+
+
+def is_urgent(event_type: str, judgment: Judgment) -> bool:
+    return judgment.urgent or (judgment.decision == "act" and event_type in ALWAYS_URGENT)
+
+
+def final_decision(event_type: str, judgment: Judgment, alert_level: str) -> str:
+    """이벤트 종류, 에이전트 판단, 알림 강도로 최종 결정을 정한다."""
     if judgment.decision != "act":
         return judgment.decision
-    if judgment.urgent or alert_level == "active":
+    if is_urgent(event_type, judgment) or alert_level == "active":
         return "act"
     return "digest"  # 급하지 않은 추천은 이번 주 묶음으로
 
@@ -146,7 +157,7 @@ def judge(event: Event, agent) -> Outcome:
 
     profile = profile_store.load_profile(event.user_id) or {}
     alert_level = profile.get("alert_level", "normal")
-    decision = final_decision(judgment, alert_level)
+    decision = final_decision(event.type, judgment, alert_level)
     card, card_error = None, None
     if decision in history_store.NOTIFIED:
         try:
@@ -159,7 +170,7 @@ def judge(event: Event, agent) -> Outcome:
         detail={
             "stage": "agent",
             "agent_decision": judgment.decision,
-            "urgent": judgment.urgent,
+            "urgent": is_urgent(event.type, judgment),
             "alert_level": alert_level,
             "evidence": judgment.evidence,
             "proposed_action": judgment.proposed_action,
@@ -194,8 +205,12 @@ def make_handler(agent=None) -> Callable[[Event], Outcome]:
             print(f"  [{event.type}] {LABELS[outcome.decision]}: {outcome.judgment.reason}")
         if outcome.action:
             label = actions.ACTIONS[outcome.judgment.proposed_action]
-            state = "승인 대기" if outcome.action["status"] == "pending" else "자동 실행"
-            print(f"      외부 행동 제안: {label} → {state} (#{outcome.action['approval_id']})")
+            status = outcome.action["status"]
+            if status == "skipped":
+                print(f"      외부 행동 제안: {label} → 요청 안 만듦 ({outcome.action['reason']})")
+            else:
+                state = "승인 대기" if status == "pending" else "자동 실행"
+                print(f"      외부 행동 제안: {label} → {state} (#{outcome.action['approval_id']})")
         return outcome
 
     return handler

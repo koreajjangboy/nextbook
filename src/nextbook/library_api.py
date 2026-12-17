@@ -299,9 +299,17 @@ def search_books(title: str | None = None, author: str | None = None,
                  keyword: str | None = None, isbn13: str | None = None,
                  page_size: int = 10) -> list[dict]:
     """도서 검색 (srchBooks). 읽은 책·찜한 책 등록 시 ISBN을 찾는 데 쓴다."""
+    return search_books_page(title=title, author=author, keyword=keyword, isbn13=isbn13,
+                             page=1, page_size=page_size)[0]
+
+
+def search_books_page(title: str | None = None, author: str | None = None,
+                      keyword: str | None = None, isbn13: str | None = None,
+                      page: int = 1, page_size: int = 10) -> tuple[list[dict], int]:
+    """도서 검색 (srchBooks)의 한 페이지. (책 목록, 전체 건수). 도서 검색 페이지의 '더 보기'에 쓴다."""
     response = call("srchBooks", title=title, author=author, keyword=keyword,
-                    isbn13=isbn13, pageNo=1, pageSize=page_size)
-    return _items(response, "docs", "doc")
+                    isbn13=isbn13, pageNo=page, pageSize=page_size)
+    return _items(response, "docs", "doc"), int(response.get("numFound") or 0)
 
 
 def popular_loans(start: str | None = None, end: str | None = None,

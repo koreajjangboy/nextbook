@@ -20,6 +20,9 @@ REQUIRED_KEYS = (
 # 주 이용 도서관 수는 제한하지 않는다 (12/15 결정). 감지기 호출량은 도서관 수에 비례한다.
 NEARBY_RADIUS_KM = (1, 10)  # 근처 도서관 찾기 반경 범위
 DEFAULT_RADIUS_KM = 3
+# 화면 겉모습 '내 책 고르기' (선택 항목, 없으면 첫 번째). 이름·CSS는 nextbook.ui.theme.THEMES
+# giftwrap은 이벤트 테마: 기간(12/1~12/25)에만 화면에서 고를 수 있고, 기간 밖에서는 기본 테마로 보임
+UI_THEMES = ("manuscript", "seonjang", "passport", "giftwrap")
 
 
 class ProfileError(ValueError):
@@ -50,6 +53,8 @@ def validate_profile(profile: dict) -> None:
     low, high = NEARBY_RADIUS_KM
     if not (isinstance(radius, (int, float)) and low <= radius <= high):
         raise ProfileError(f"nearby_radius_km는 {low}~{high} 사이: {radius!r}")
+    if "ui_theme" in profile and profile["ui_theme"] not in UI_THEMES:
+        raise ProfileError(f"ui_theme은 {UI_THEMES} 중 하나: {profile['ui_theme']!r}")
     for name in BOOK_LISTS:
         for book in profile[name]:
             if not book.get("isbn13"):

@@ -79,7 +79,8 @@ def find_nearby_available(isbn13: str, user_id: str = "sample") -> str:
 @tool
 def get_history(isbn13: str = "", user_id: str = "sample") -> str:
     """사용자에게 이미 알린 적이 있는지, 승인 요청을 거절했는지 등 지난 기록을 조회한다.
-    isbn13을 주면 그 책의 알림 횟수·판단 기록·승인 요청과 읽은 책/찜한 책 여부를,
+    isbn13을 주면 그 책의 알림 횟수·판단 기록·승인 요청, 관심 없음으로 거절했는지(dismissed),
+    거절한 행동(rejected_actions, 이 책에 다시 제안하지 않음)과 읽은 책/찜한 책 여부를,
     비우면 최근 7일 결정별 건수와 최근 판단 10건을 돌려준다. 침묵·보류 판단의 근거로 쓴다."""
     try:
         if isbn13:
@@ -89,7 +90,8 @@ def get_history(isbn13: str = "", user_id: str = "sample") -> str:
             data = {
                 "isbn13": isbn13,
                 "notification_count": history_store.notification_count(user_id, isbn13),
-                "rejected": history_store.was_rejected(user_id, isbn13),
+                "dismissed": history_store.book_dismissed(user_id, isbn13),  # 이 책 관심 없음
+                "rejected_actions": history_store.rejected_actions(user_id, isbn13),  # 다시 제안하지 않을 행동
                 "in_read_books": listed.get("read_books", False),
                 "in_wishlist": listed.get("wishlist", False),
                 "in_loans": listed.get("loans", False),

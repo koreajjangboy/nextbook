@@ -1,0 +1,275 @@
+/* C 한국 옛 책(선장본): 닥나무 한지에 먹, 붉은 인주. 표지는 능화문을 눌러 찍은 치자색 종이,
+   오른쪽을 붉은 실로 다섯 구멍 꿰맨(오침안정법) 책이라 오른쪽을 축으로 열린다.
+   본문은 네 변 이중 테두리(사주쌍변) 안에 쓰고, 첫 쪽에는 장서인을 찍는다.
+   이 파일은 변수와 꾸밈만 정한다. 구조와 표지 애니메이션은 base.css.
+   글꼴은 설치된 바탕·명조 계열을 차례로 쓰고 외부에서 받지 않는다. */
+
+:root {
+  --nb-desk: #24211d;            /* 먹빛 나무 책상 */
+  --nb-paper: #f0e9d8;           /* 한지 */
+  --nb-paper-deep: #e2d8c1;
+  --nb-ink: #1e1c1a;             /* 먹 */
+  --nb-ink-soft: #55504a;        /* 옅은 먹 */
+  --nb-rule: #7a6e5d;            /* 판에 새긴 선 */
+  --nb-accent: #b23a22;          /* 인주 */
+  --nb-accent-ink: #f6efe0;
+  --nb-thread: #9a2e20;          /* 표지를 꿰맨 붉은 실 */
+  --nb-font-body: "Gowun Batang", "Nanum Myeongjo", "Noto Serif KR", "Noto Serif CJK KR",
+                  "Batang", "AppleMyungjo", serif;
+  --nb-font-title: "Nanum Myeongjo", "Noto Serif KR", "Noto Serif CJK KR", "Batang",
+                   "AppleMyungjo", serif;
+  /* 한지: 고운 잡티 + 가늘게 엉킨 닥 섬유 + 아주 옅은 얼룩 */
+  --nb-paper-texture:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.3 0 0 0 0 0.26 0 0 0 0 0.2 0 0 0 0.07 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='300' height='300'%3E%3Cfilter id='f'%3E%3CfeTurbulence type='turbulence' baseFrequency='0.012 0.035' numOctaves='3' seed='7' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.42 0 0 0 0 0.36 0 0 0 0 0.27 0 0 0 -7 0.32'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23f)'/%3E%3C/svg%3E"),
+    radial-gradient(ellipse 45% 35% at 85% 15%, rgba(140, 110, 60, 0.07), transparent 70%),
+    radial-gradient(ellipse at 50% 50%, transparent 60%, rgba(120, 95, 55, 0.14) 100%);
+  /* 표지: 치자 물들인 종이에 능화문(마름모 꽃무늬)을 눌러 찍고, 손때로 가장자리가 짙어짐 */
+  --nb-cover: #b48d4c;
+  --nb-cover-ink: #1e1c1a;
+  --nb-cover-texture:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240'%3E%3Cfilter id='c'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.7' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.3 0 0 0 0 0.2 0 0 0 0 0.08 0 0 0 0.22 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23c)'/%3E%3C/svg%3E"),
+    radial-gradient(circle at 50% 50%, rgba(95, 65, 25, 0.22) 0 0.16rem, transparent 0.2rem) 0 0 / 1.3rem 1.3rem,
+    repeating-linear-gradient(45deg, rgba(95, 65, 25, 0.16) 0 1px, transparent 1px 0.46rem),
+    repeating-linear-gradient(-45deg, rgba(95, 65, 25, 0.16) 0 1px, transparent 1px 0.46rem),
+    radial-gradient(ellipse at 45% 50%, transparent 50%, rgba(70, 45, 15, 0.38) 100%);
+  --nb-hinge: right;              /* 오른쪽을 꿰맨 책: 오른쪽을 축으로 열림 */
+  --nb-open-angle: 112deg;
+  --nb-ok: #2f5b4c;              /* 대출 가능: 쪽빛 도는 청록 먹 */
+  --nb-busy: #b23a22;            /* 대출 중: 인주 */
+  /* 즐겨찾기: 낙관 인장 (선택됨은 인주로 찍힌 붉은 인장, 아니면 옅은 먹 윤곽) */
+  --nb-fav-on: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='20' viewBox='0 0 20 20'%3E%3Crect x='2.5' y='2.5' width='15' height='15' fill='%23b23a22'/%3E%3Crect x='5.5' y='5.5' width='9' height='9' fill='none' stroke='%23f0e9d8' stroke-width='1.2'/%3E%3Cpath d='M10 5.5 V14.5 M5.5 10 H14.5' stroke='%23f0e9d8' stroke-width='1.2'/%3E%3C/svg%3E");
+  --nb-fav-off: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='20' viewBox='0 0 20 20'%3E%3Crect x='2.5' y='2.5' width='15' height='15' fill='none' stroke='%2355504a' stroke-width='1.4'/%3E%3Crect x='5.5' y='5.5' width='9' height='9' fill='none' stroke='%2355504a' stroke-width='0.8' opacity='0.6'/%3E%3C/svg%3E");
+  /* 주 이용 도서관 순위 버튼: 먹으로 그은 꺾쇠 화살표 / 붉은 낙관(인장) 안에 흰 엇갈림 */
+  --nb-lib-up: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='20' viewBox='0 0 20 20'%3E%3Cpath d='M3.5 12 L10 5 L16.5 12' fill='none' stroke='%231e1c1a' stroke-width='2.6'/%3E%3Cpath d='M10 8.5 V17.5' stroke='%231e1c1a' stroke-width='1.4'/%3E%3C/svg%3E");
+  --nb-lib-down: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='20' viewBox='0 0 20 20'%3E%3Cg transform='rotate(180 10 10)'%3E%3Cpath d='M3.5 12 L10 5 L16.5 12' fill='none' stroke='%231e1c1a' stroke-width='2.6'/%3E%3Cpath d='M10 8.5 V17.5' stroke='%231e1c1a' stroke-width='1.4'/%3E%3C/g%3E%3C/svg%3E");
+  --nb-lib-del: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='20' viewBox='0 0 20 20'%3E%3Crect x='3' y='3' width='14' height='14' fill='%23b23a22'/%3E%3Cpath d='M6.5 6.5 L13.5 13.5 M13.5 6.5 L6.5 13.5' stroke='%23f0e9d8' stroke-width='1.6'/%3E%3C/svg%3E");
+  /* 커서: 붓 (대나무 붓대, 먹 묻은 붓털) */
+  --nb-cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='32' viewBox='0 0 32 32'%3E%3Cpath d='M15 17 L29 3' stroke='%231e1c1a' stroke-width='4.6' stroke-linecap='round'/%3E%3Cpath d='M15 17 L29 3' stroke='%23b48d4c' stroke-width='3' stroke-linecap='round'/%3E%3Cpath d='M12.5 15.5 L16.5 19.5' stroke='%231e1c1a' stroke-width='2.4'/%3E%3Cpath d='M2 30 C4 25 8 20 12 16 L16 20 C12 24 7 28 2 30 Z' fill='%231e1c1a' stroke='%23f0e9d8' stroke-width='0.9'/%3E%3C/svg%3E");
+}
+
+/* ---- 내용 페이지 ---- */
+
+/* 먹 번짐: 한지에 스민 듯 글자 가장자리가 살짝 퍼짐 */
+[data-testid="stMainBlockContainer"] p,
+[data-testid="stMainBlockContainer"] li,
+[data-testid="stMainBlockContainer"] h1,
+[data-testid="stMainBlockContainer"] h2,
+[data-testid="stMainBlockContainer"] h4 {
+  text-shadow: 0 0 0.6px rgba(30, 28, 26, 0.55), 0 0 1.8px rgba(30, 28, 26, 0.12);
+}
+
+/* 사주쌍변: 바깥은 굵은 선, 안쪽은 가는 선. 판에 새겨 찍은 것이라 먹이 조금 옅음 */
+[data-testid="stMainBlockContainer"] { position: relative; }
+[data-testid="stMainBlockContainer"]::before,
+[data-testid="stMainBlockContainer"]::after {
+  content: "";
+  position: absolute;
+  pointer-events: none;
+}
+[data-testid="stMainBlockContainer"]::before {
+  inset: 0.55rem;
+  border: 2.5px solid rgba(30, 28, 26, 0.72);
+}
+[data-testid="stMainBlockContainer"]::after {
+  inset: 0.85rem;
+  border: 1px solid rgba(30, 28, 26, 0.6);
+}
+
+/* 페이지 제목: 굵은 먹 글씨, 오른쪽 위에 붉은 장서인 */
+[data-testid="stHeading"] h1 {
+  font-weight: 800;
+  font-size: 1.95rem;
+  letter-spacing: 0;
+  padding-bottom: 0.35rem;
+  border-bottom: 1px solid var(--nb-rule);
+}
+[data-testid="stHeading"] h1::after {
+  content: "讀書";
+  float: right;
+  writing-mode: vertical-rl;
+  margin: -0.2rem 0.1rem 0 0.5rem;
+  padding: 0.25rem 0.15rem;
+  font-size: 0.82rem;
+  font-weight: 700;
+  line-height: 1.05;
+  color: var(--nb-paper);
+  background: var(--nb-accent);
+  border: 1px solid var(--nb-accent);
+  outline: 1px solid var(--nb-accent);
+  outline-offset: 1.5px;
+  opacity: 0.86;
+  transform: rotate(3deg);
+  text-shadow: none;
+}
+
+/* 단락 제목: 붉은 권점(○)으로 시작 */
+[data-testid="stHeading"] h2 {
+  font-size: 1.25rem;
+  font-weight: 800;
+  margin-top: 0.6rem;
+}
+[data-testid="stHeading"] h2::before {
+  content: "\25CB\00A0";
+  font-weight: 400;
+  color: var(--nb-accent);
+  text-shadow: 0 0 0.6px rgba(178, 58, 34, 0.6);
+}
+
+/* 책 제목 */
+[data-testid="stMainBlockContainer"] h4 { font-size: 1.1rem; font-weight: 800; }
+
+/* 항목 이름은 진한 먹 (붉은색은 권점·인장에만 아껴 씀) */
+[data-testid="stMainBlockContainer"] strong { color: var(--nb-ink); font-weight: 800; }
+[data-testid="stBaseButton-primary"] strong { color: inherit; }
+[data-testid="stCaptionContainer"] p { font-style: normal; }
+
+/* 추천 카드: 상자 대신 양옆 계선 사이의 한 줄(칸) */
+[class*="st-key-i_card_"] {
+  border: none !important;
+  border-left: 1px solid var(--nb-rule) !important;
+  border-right: 1px solid var(--nb-rule) !important;
+  padding: 0.5rem 0.8rem !important;
+  background: transparent;
+}
+
+/* 승인 요청: 위에 붉은 띠를 두른 첩지 */
+[class*="st-key-i_approval_"] {
+  border: 1px solid var(--nb-ink-soft) !important;
+  border-top: 4px solid var(--nb-accent) !important;
+  padding: 0.8rem !important;
+  background: rgba(226, 216, 193, 0.5);
+}
+
+/* 버튼: 먹선 사각. 주 버튼은 인주 */
+[data-testid^="stBaseButton-"] { border-width: 1px; }
+[data-testid="stBaseButton-primary"] { box-shadow: inset 0 0 0 2px rgba(246, 239, 224, 0.22); }
+
+/* 알림 상자: 먹선 */
+[data-testid="stAlertContainer"] {
+  border-left: 3px solid var(--nb-ink-soft);
+  background: rgba(226, 216, 193, 0.4);
+}
+
+[data-testid="stMainBlockContainer"] hr { border-top: 1px solid var(--nb-rule); }
+
+/* ---- 메뉴(사이드바): 능화문을 찍은 치자색 표지, 오른쪽은 다섯 구멍에 붉은 실로 꿰맴(표지와 같음) ----
+   위에는 흰 제첨 종이에 '차례', 메뉴 항목은 먹선 두른 한지 쪽지, 지금 페이지는 인주로 찍은 붉은 칸 */
+[data-testid="stSidebar"] {
+  border-right: none;
+  background-color: var(--nb-cover);
+  background-image:
+    radial-gradient(circle, rgba(0, 0, 0, 0.6) 0 0.13rem, transparent 0.17rem) right 0.5rem top 6% / 0.5rem 0.5rem no-repeat,
+    radial-gradient(circle, rgba(0, 0, 0, 0.6) 0 0.13rem, transparent 0.17rem) right 0.5rem top 27% / 0.5rem 0.5rem no-repeat,
+    radial-gradient(circle, rgba(0, 0, 0, 0.6) 0 0.13rem, transparent 0.17rem) right 0.5rem top 50% / 0.5rem 0.5rem no-repeat,
+    radial-gradient(circle, rgba(0, 0, 0, 0.6) 0 0.13rem, transparent 0.17rem) right 0.5rem top 73% / 0.5rem 0.5rem no-repeat,
+    radial-gradient(circle, rgba(0, 0, 0, 0.6) 0 0.13rem, transparent 0.17rem) right 0.5rem top 94% / 0.5rem 0.5rem no-repeat,
+    linear-gradient(var(--nb-thread), var(--nb-thread)) right 0 top calc(6% + 0.03rem) / 0.75rem 2px no-repeat,
+    linear-gradient(var(--nb-thread), var(--nb-thread)) right 0 top calc(27% + 0.03rem) / 0.75rem 2px no-repeat,
+    linear-gradient(var(--nb-thread), var(--nb-thread)) right 0 top calc(50% + 0.03rem) / 0.75rem 2px no-repeat,
+    linear-gradient(var(--nb-thread), var(--nb-thread)) right 0 top calc(73% + 0.03rem) / 0.75rem 2px no-repeat,
+    linear-gradient(var(--nb-thread), var(--nb-thread)) right 0 top calc(94% + 0.03rem) / 0.75rem 2px no-repeat,
+    linear-gradient(var(--nb-thread), var(--nb-thread)) right 0 top 0 / 2px 100% no-repeat,
+    linear-gradient(90deg, transparent calc(100% - 1.6rem), rgba(0, 0, 0, 0.16)),
+    var(--nb-cover-texture);
+}
+[data-testid="stSidebarContent"] { background: transparent; color: var(--nb-ink); }
+/* 제첨: 흰 종이 띠에 붓글씨 '차례' */
+[data-testid="stSidebarNav"]::before {
+  content: "차례";
+  display: block;
+  width: fit-content;
+  margin: 0.1rem auto 0.9rem;
+  padding: 0.3rem 1.4rem;
+  letter-spacing: 0.4em;
+  font-family: "Nanum Brush Script", var(--nb-font-title);
+  font-size: 1.2rem;
+  font-weight: 700;
+  color: var(--nb-ink);
+  background: var(--nb-paper-texture), #ece4d0;
+  border: 1px solid rgba(0, 0, 0, 0.28);
+  box-shadow: 1px 1px 0 rgba(0, 0, 0, 0.18);
+}
+/* 메뉴 항목: 먹선을 두른 한지 쪽지 */
+[data-testid="stSidebarNavLink"] {
+  margin: 0 2.2rem 0.4rem 1rem;
+  border: 1px solid var(--nb-rule);
+  background: var(--nb-paper-texture), var(--nb-paper) !important;
+  box-shadow: 1px 1px 0 rgba(0, 0, 0, 0.2);
+}
+[data-testid="stSidebarNavLink"]:hover { background: var(--nb-paper-texture), #f8f2e4 !important; border-color: var(--nb-ink); }
+[data-testid="stSidebarNavLink"] span { color: var(--nb-ink); font-weight: 600; }
+/* 지금 페이지: 인주 칸, 바깥에 한 겹 더 두른 인장 테두리 */
+[data-testid="stSidebarNavLink"][aria-current="page"],
+[data-testid="stSidebarNavLink"][aria-current="page"]:hover {
+  background: var(--nb-accent) !important;
+  border-color: var(--nb-accent);
+  outline: 1px solid var(--nb-accent);
+  outline-offset: 2px;
+}
+[data-testid="stSidebarNavLink"][aria-current="page"] span { color: var(--nb-accent-ink); font-weight: 800; }
+[data-testid="stSidebarNavSeparator"] { border-color: rgba(30, 28, 26, 0.35); }
+/* 메뉴 아래 입력 칸·버튼: 표지 위 먹 글씨, 버튼은 한지 쪽지 */
+[data-testid="stSidebarUserContent"] { padding-right: 2.2rem; }
+[data-testid="stSidebarUserContent"] p,
+[data-testid="stSidebarUserContent"] label { color: var(--nb-ink); font-weight: 600; }
+[data-testid="stSidebar"] [data-testid="stTextInputRootElement"] { border-bottom-color: var(--nb-ink) !important; }
+[data-testid="stSidebarUserContent"] [data-testid^="stBaseButton-"] {
+  background: var(--nb-paper);
+  border-color: var(--nb-ink-soft);
+}
+[data-testid="stSidebarUserContent"] [data-testid^="stBaseButton-"]:hover { background: #f8f2e4; border-color: var(--nb-ink); }
+
+/* ---- 표지 ---- */
+/* 제첨: 표지 왼쪽 위에 붙인 흰 종이 띠에 세로로 쓴 제목 */
+.nb-theme-seonjang .nb-cover-frame {
+  inset: calc(1.3 * var(--nb-u)) auto auto calc(1.3 * var(--nb-u));
+  width: calc(4.2 * var(--nb-u));
+  height: 64%;
+  writing-mode: vertical-rl;
+  justify-content: flex-start;
+  align-items: center;
+  gap: calc(0.35 * var(--nb-u));
+  padding: calc(0.9 * var(--nb-u)) calc(0.3 * var(--nb-u));
+  background-color: #ece4d0;
+  background-image: var(--nb-paper-texture);
+  border: 1px solid rgba(0, 0, 0, 0.28);
+  box-shadow: 1px 1px 0 rgba(0, 0, 0, 0.18);
+}
+.nb-theme-seonjang .nb-cover-title {
+  font-family: "Nanum Brush Script", var(--nb-font-title);
+  font-size: calc(2.1 * var(--nb-u));
+  font-weight: 700;
+  line-height: 1;
+}
+.nb-theme-seonjang .nb-cover-rule { display: none; }
+.nb-theme-seonjang .nb-cover-sub { font-size: calc(0.78 * var(--nb-u)); line-height: 1.1; }
+.nb-theme-seonjang .nb-cover-mark {
+  inset: auto 0 calc(0.7 * var(--nb-u)) 0;
+  font-size: calc(0.72 * var(--nb-u));
+  opacity: 0.85;
+}
+.nb-theme-seonjang .nb-cover p { text-shadow: 0 0 0.6px rgba(30, 28, 26, 0.6); }
+/* 오침안정: 오른쪽 가장자리의 다섯 구멍과 붉은 실 */
+.nb-theme-seonjang .nb-cover::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  right: 0;
+  width: calc(1.35 * var(--nb-u));
+  background:
+    radial-gradient(circle, rgba(0, 0, 0, 0.6) 0 calc(0.11 * var(--nb-u)), transparent calc(0.14 * var(--nb-u))) calc(0.05 * var(--nb-u)) 6% / calc(0.4 * var(--nb-u)) calc(0.4 * var(--nb-u)) no-repeat,
+    radial-gradient(circle, rgba(0, 0, 0, 0.6) 0 calc(0.11 * var(--nb-u)), transparent calc(0.14 * var(--nb-u))) calc(0.05 * var(--nb-u)) 27% / calc(0.4 * var(--nb-u)) calc(0.4 * var(--nb-u)) no-repeat,
+    radial-gradient(circle, rgba(0, 0, 0, 0.6) 0 calc(0.11 * var(--nb-u)), transparent calc(0.14 * var(--nb-u))) calc(0.05 * var(--nb-u)) 50% / calc(0.4 * var(--nb-u)) calc(0.4 * var(--nb-u)) no-repeat,
+    radial-gradient(circle, rgba(0, 0, 0, 0.6) 0 calc(0.11 * var(--nb-u)), transparent calc(0.14 * var(--nb-u))) calc(0.05 * var(--nb-u)) 73% / calc(0.4 * var(--nb-u)) calc(0.4 * var(--nb-u)) no-repeat,
+    radial-gradient(circle, rgba(0, 0, 0, 0.6) 0 calc(0.11 * var(--nb-u)), transparent calc(0.14 * var(--nb-u))) calc(0.05 * var(--nb-u)) 94% / calc(0.4 * var(--nb-u)) calc(0.4 * var(--nb-u)) no-repeat,
+    linear-gradient(var(--nb-thread), var(--nb-thread)) calc(0.2 * var(--nb-u)) 6.6% / calc(1.15 * var(--nb-u)) 2px no-repeat,
+    linear-gradient(var(--nb-thread), var(--nb-thread)) calc(0.2 * var(--nb-u)) 27.2% / calc(1.15 * var(--nb-u)) 2px no-repeat,
+    linear-gradient(var(--nb-thread), var(--nb-thread)) calc(0.2 * var(--nb-u)) 50% / calc(1.15 * var(--nb-u)) 2px no-repeat,
+    linear-gradient(var(--nb-thread), var(--nb-thread)) calc(0.2 * var(--nb-u)) 72.8% / calc(1.15 * var(--nb-u)) 2px no-repeat,
+    linear-gradient(var(--nb-thread), var(--nb-thread)) calc(0.2 * var(--nb-u)) 93.4% / calc(1.15 * var(--nb-u)) 2px no-repeat,
+    linear-gradient(var(--nb-thread), var(--nb-thread)) calc(0.2 * var(--nb-u)) 50% / 2px 87.6% no-repeat,
+    linear-gradient(90deg, transparent, rgba(0, 0, 0, 0.18));
+}
+.nb-theme-seonjang .nb-first-title { font-weight: 800; }
