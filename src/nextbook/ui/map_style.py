@@ -6,6 +6,7 @@
 
 - 이름표(마우스를 올리면 뜨는 도서관 이름·거리): 종이색 쪽지, 잉크 글자, 왼쪽에 강조색 선, 각진 모서리
 - 확대·축소 버튼, 저작권 표시: 종이색 바탕, 잉크 글자
+- 마우스 커서: 앱과 같은 테마 커서 그림 (프레임 안이라 앱 CSS의 커서 규칙이 닿지 않아 따로 넣음)
 - 저작권 표시는 앞의 'Leaflet |'만 숨기고 '© OpenStreetMap contributors'는 남긴다
   (오픈스트리트맵 지도 조각을 쓰는 조건이 출처 표시)
 - 지도 조각은 테마 분위기에 맞게 색을 살짝 바랜다 (TILE_FILTERS)
@@ -50,6 +51,12 @@ def css(theme_id: str) -> str:
     paper, deep, ink, soft, accent = v["paper"], v["paper-deep"], v["ink"], v["ink-soft"], v["accent"]
     body = v["font-body"]
     tiles = TILE_FILTERS.get(theme_id, "none")
+    # 테마 커서: 앱의 base.css와 같은 규칙 (PC 마우스에서만, 모든 요소에 !important).
+    # Leaflet이 확대·축소 버튼·점에는 손가락, 지도 바탕에는 손바닥(끌기) 커서를 걸어 두어 모두 덮는다
+    cursor_css = ""
+    if v.get("cursor"):
+        cursor_css = (f"@media (hover: hover) and (pointer: fine) {{\n"
+                      f"  html, body, body * {{ cursor: {v['cursor']} 2 30, auto !important; }}\n}}\n")
     return f"""
 .leaflet-container {{ background: {deep}; font-family: {body}; }}
 .leaflet-tile-pane {{ filter: {tiles}; }}
@@ -88,7 +95,7 @@ def css(theme_id: str) -> str:
 .leaflet-control-attribution a {{ color: {soft}; }}
 .leaflet-control-attribution > a[href*="leafletjs"],
 .leaflet-control-attribution > span[aria-hidden="true"] {{ display: none; }}
-"""
+{cursor_css}"""
 
 
 def apply(fmap: folium.Map, theme_id: str) -> None:

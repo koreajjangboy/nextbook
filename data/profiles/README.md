@@ -13,10 +13,11 @@
 | `home_point` | 근처 도서관 찾기의 기준점. 화면 지도에서 클릭해 정함 (선택) | `{"lat", "lon", "label"}` 또는 `null` |
 | `nearby_radius_km` | 근처 도서관 찾기 반경 | `1` ~ `10` (기본 `3`) |
 | `interests.kdc` | 선호 대주제 | `0` 총류 ~ `9` 역사 |
-| `interests.dtl_kdc` | 선호 세부주제 (KDC 앞 두 자리) | 예: `00` 총류(컴퓨터), `31` 통계학, `32` 경제학 |
+| `interests.dtl_kdc` | 선호 세부주제 (KDC 앞 두 자리). 선호 설정 화면에서는 뺐고(대주제 + 키워드로 대신), 저장된 값은 그대로 둠 | 예: `00` 총류(컴퓨터), `31` 통계학, `32` 경제학 |
 | `interests.keywords` | 선호 키워드 | 문자열 |
-| `exclude.add_code` | 제외할 ISBN 부가기호 | 예: `5` 학습참고서1(중고), `6` 학습참고서2(초등) |
-| `exclude.dtl_kdc` / `exclude.keywords` | 제외할 세부주제와 키워드 | |
+| `exclude.add_code` | 제외할 독자 대상 (ISBN 부가기호 첫 자리). 화면 보기에서 '(예비)'인 `3`·`8`은 뺌 | 예: `5` 학습참고서1(중고), `6` 학습참고서2(초등) |
+| `exclude.dtl_kdc` | 제외할 주제. 분류번호가 이 코드로 시작하면 제외. 화면에서는 대주제(한 자리)에서 고름, 예전에 저장한 두 자리 값도 그대로 동작 | 예: `8` 문학, `81` |
+| `exclude.keywords` | 제외 키워드. 제목·소개·분류명에 글자 그대로 들어 있으면 제외 | 문자열 |
 | `goal` | 독서 목표 (기간, 권수, 주제) | `start`·`end`는 yyyy-mm-dd |
 | `alert_level` | 알림 강도 | `quiet` 조용 / `normal` 보통 / `active` 적극 |
 | `approval_required` | 실행 전 승인이 필요한 외부 행동 | `reservation_guide` 예약 안내, `email_draft` 메일 초안, `kakao_message` 카톡 알림 (목록에 없는 행동은 승인 없이 실행) |

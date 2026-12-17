@@ -114,7 +114,8 @@ def run(target) -> AppTest:
 
 def _save_page(at: AppTest, values: dict) -> None:
     for key, value in values.items():
-        widget = at.radio(key=key) if key == "s_alert" else at.text_input(key=key)
+        widget = (at.radio(key=key) if key == "s_alert" else
+                  at.multiselect(key=key) if isinstance(value, list) else at.text_input(key=key))
         widget.set_value(value)
     run(at)
     run(at.button(key="s_save").click())
@@ -186,13 +187,14 @@ def main() -> None:
         print(f"2. 제외 키워드 '자본주의' 저장 → 사전 필터 excluded로 침묵, 에이전트 호출 없음 ({rec['reason']})")
 
         # 3. 제외 키워드를 되돌리고 관심 주제·알림 강도를 바꿈 → 에이전트가 바뀐 프로필을 봄
-        saved = save(at, s_ex_kw="수험서", s_dtl_kdc="00, 31", s_keywords="인공지능, 데이터, 자본주의",
+        saved = save(at, s_ex_kw="수험서", s_kdc=["3"], s_keywords="인공지능, 데이터, 자본주의",
                      s_alert="active")
         assert prefilter.check(event, saved) is None, "제외를 되돌리면 다시 통과"
         rec = process(raw, agent)
         after = agent.seen_profile()
         assert len(agent.calls) == 2
-        assert after["interests"]["dtl_kdc"] == ["00", "31"], after["interests"]
+        assert after["interests"]["kdc"] == ["3"], after["interests"]
+        assert after["interests"]["dtl_kdc"] == ["00", "31", "32"], "관심 세부 주제는 화면에서 뺐으므로 그대로"
         assert after["interests"]["keywords"] == ["인공지능", "데이터", "자본주의"]
         assert after["exclude"]["keywords"] == ["수험서"] and after["alert_level"] == "active"
         assert after == saved, "에이전트가 보는 프로필 = 방금 저장한 프로필"
@@ -201,17 +203,17 @@ def main() -> None:
         # 가짜 모델의 판단(급하지 않은 act)은 1번과 같지만 알림 강도가 '적극'이라 바로 개입
         assert rec["decision"] == "act" and rec["detail"]["alert_level"] == "active", rec
         assert rec["detail"]["agent_decision"] == "act" and rec["detail"]["urgent"] is False
-        print("3. 관심 세부 주제(32 뺌)·키워드('자본주의' 추가)·알림 강도('적극') 저장 → 에이전트가 받은 프로필에 "
+        print("3. 관심 대주제(5 기술과학 뺌)·키워드('자본주의' 추가)·알림 강도('적극') 저장 → 에이전트가 받은 프로필에 "
               f"바뀐 값이 들어 있음 (바뀐 항목: {', '.join(changed)}), 같은 판단이 묶음 → 바로 개입")
 
-        # 4. 제외 세부 주제 추가 → 사전 필터에서 침묵
-        saved = save(at, s_ex_dtl="32")
-        assert saved["exclude"]["dtl_kdc"] == ["32"]
+        # 4. 제외할 주제(대주제 한 자리) 추가 → 사전 필터에서 침묵 (분류번호 322.01이 '3'으로 시작)
+        saved = save(at, s_ex_kdc=["3"])
+        assert saved["exclude"]["dtl_kdc"] == ["3"]
         rec = process(raw, agent)
         assert len(agent.calls) == 2, "제외 조건에 걸린 이벤트는 에이전트를 부르지 않음"
         assert rec["decision"] == "silent" and rec["detail"]["rule"] == "excluded", rec
-        assert "제외한 주제(KDC 32)" in rec["reason"], rec["reason"]
-        print(f"4. 제외 세부 주제 '32' 저장 → 사전 필터 excluded로 침묵, 에이전트 호출 없음 ({rec['reason']})")
+        assert "제외한 주제(KDC 3)" in rec["reason"], rec["reason"]
+        print(f"4. 제외할 주제 '3 사회과학' 저장 → 사전 필터 excluded로 침묵, 에이전트 호출 없음 ({rec['reason']})")
 
     assert not http_calls, http_calls
     print("외부 호출 0번 (requests 차단·정보나루는 가짜 함수, LLM은 가짜 모델, LangSmith 추적 끔)")

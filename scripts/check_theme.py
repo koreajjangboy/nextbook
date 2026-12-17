@@ -140,9 +140,12 @@ def check_css() -> None:
         assert f'[class*="st-key-b_book_{status}_"] .nb-book-title {{ color: var({var}); }}' in base, f"{status} 제목 색"
     assert re.search(r'\[class\*="st-key-b_fav_on_"\] button \{ background-image: var\(--nb-fav-on\)', base), "즐겨찾기 선택 모양"
     assert "var(--nb-fav-off)" in base, "즐겨찾기 기본 모양"
+    for key, var in (("s_up", "--nb-lib-up"), ("s_down", "--nb-lib-down"), ("s_del", "--nb-lib-del")):
+        assert f'[class*="st-key-{key}_"] [data-testid^="stBaseButton-"] {{ background-image: var({var}) !important; }}' \
+            in base, f"주 이용 도서관 {key} 버튼은 테마 그림"
     assert re.search(r'\[data-testid="stSidebarCollapseButton"\] \{[^}]*visibility: visible !important', base) \
         and '[data-testid="stExpandSidebarButton"] * { color: var(--nb-ink) !important; }' in base, "메뉴 숨김·보이기 버튼 늘 보임"
-    print("버튼 누름 효과·입력 안내 숨김·테마 커서·'완료' 색·도서 검색 카드 색·즐겨찾기 모양 OK (공통 CSS라 모든 페이지)")
+    print("버튼 누름 효과·입력 안내 숨김·테마 커서·'완료' 색·도서 검색 카드 색·즐겨찾기 모양·도서관 순위 버튼 그림 OK (공통 CSS라 모든 페이지)")
 
 
 def check_cover() -> None:
