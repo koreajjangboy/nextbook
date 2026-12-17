@@ -153,6 +153,17 @@ def check_css() -> None:
     assert re.search(r'\[data-testid\$="Dropdown"\] \{[^}]*var\(--nb-paper\)[^}]*border-radius: 0 !important', base), \
         "펼친 고르기 목록은 테마 종이"
     print("버튼 누름 효과·입력 안내 숨김·테마 커서·버튼·입력 칸 테마 글꼴·고르기 목록·'완료' 색·도서 검색 카드 색·즐겨찾기 모양·도서관 순위 버튼 그림 OK (공통 CSS라 모든 페이지)")
+    # config.toml primaryColor가 남던 곳을 테마 강조색으로 (U-6, 실제 화면 확인은 scripts/check_accent.py)
+    focus = re.search(r"body :focus-visible:not\(input\):not\(textarea\) \{([^}]*)\}", base)
+    assert focus and "outline: 2px solid var(--nb-accent) !important" in focus.group(1) \
+        and "box-shadow: none !important" in focus.group(1), "키보드 포커스 고리는 강조색 테두리"
+    for sel in ('[data-testid="stCheckbox"] label[data-focus-visible="true"] > div:not([data-testid])',
+                '[data-testid="stSlider"] [role="group"] div[data-focus-visible="true"]',
+                '[data-testid="stTab"] > div:not([data-testid]) { background-color: var(--nb-accent)',
+                '[data-testid="stProgressBarTrack"] > div { background-color: var(--nb-accent)',
+                '[data-testid="stTextAreaRootElement"]:focus-within textarea'):
+        assert sel in base, f"primaryColor 덮기: {sel}"
+    print("포커스·선택 표시 강조색 OK (포커스 고리, 체크박스·라디오·토글, 슬라이더, 탭, 진행 표시, 긴 글자 칸)")
 
 
 def check_cover() -> None:
