@@ -4,7 +4,7 @@ import json
 
 from langchain_core.tools import tool
 
-from nextbook import history_store, library_api, nearby, profile_store
+from nextbook import history_store, library_api, library_store, nearby, profile_store
 from nextbook.db import DatabaseNotConfigured
 
 
@@ -70,6 +70,8 @@ def find_nearby_available(isbn13: str, user_id: str = "sample") -> str:
     radius = profile.get("nearby_radius_km", profile_store.DEFAULT_RADIUS_KM)
     try:
         return _dump(nearby.find_nearby_available(isbn13, point["lat"], point["lon"], radius))
+    except library_store.LibraryListEmpty as e:  # 목록이 비었을 때는 오류 대신 안내 (갱신하지 않음, U-4)
+        return str(e)
     except library_api.LibraryAPIError as e:
         return f"조회 실패: {e}"
 

@@ -17,7 +17,7 @@
 
 import streamlit as st
 
-from nextbook import actions, cards, history_store, library_api, nearby, profile_store
+from nextbook import actions, cards, history_store, library_api, library_store, nearby, profile_store
 from nextbook.events import KST
 from nextbook.names import short_library_name, with_object_particle
 from nextbook.ui import theme
@@ -230,6 +230,8 @@ def _search_nearby(decision_id: int, isbn13: str, profile: dict) -> None:
     store = st.session_state.setdefault("i_nearby", {})
     try:
         store[decision_id] = search_nearby(isbn13, profile)
+    except library_store.LibraryListEmpty as e:  # 목록이 비었으면 '조회 실패' 대신 만드는 명령을 안내 (U-4)
+        store[decision_id] = str(e)
     except library_api.LibraryAPIError as e:
         store[decision_id] = f"근처 도서관 조회 실패: {e}"
     except Exception as e:

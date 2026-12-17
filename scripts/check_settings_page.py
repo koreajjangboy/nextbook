@@ -545,6 +545,34 @@ def check_arrival_notice() -> None:
           "이름 검색·근처에서 찾기 둘 다, 같은 도서관은 다시 확인하지 않음, 예전에 등록한 도서관은 화면을 열 때 한 번 확인)")
 
 
+def check_empty_list() -> None:
+    """U-4: 도서관 목록이 비었으면 화면은 갱신하지 않고(호출 0번) 오류 대신 만드는 명령을 안내한다.
+    주 이용 도서관(이름 검색·근처에서 찾기)과 알림함 '근처 다시 찾기'. 마지막 검사라 목록을 비워도 됨."""
+    from nextbook import library_store
+    from nextbook.ui import inbox
+    with db.connect() as conn:
+        conn.execute("DELETE FROM libraries")
+    settings._libraries_within.clear()
+    settings._homepages_cached.clear()
+    msg = library_store.EMPTY_MESSAGE
+    at = new_app("libraries_page.py")
+    assert lib_codes(at), "등록된 도서관 순위 목록은 그대로 보임 (홈페이지 링크만 없음)"
+    run(at.text_input(key="s_search_q").set_value("구로"))
+    assert at.session_state["s_search_results"] is None
+    assert [x.value for x in at.info if x.value == msg] == [msg], [x.value for x in at.info]
+    assert not at.error, [e.value for e in at.error]
+    at.session_state["s_lib_tab"] = settings.LIB_TABS[1]
+    run(at)
+    assert msg in [x.value for x in at.info] and not at.error, ([x.value for x in at.info], [e.value for e in at.error])
+    assert not [x for x in at.info if "반경 안에" in x.value], "목록이 없을 때 '반경 안에 없음'은 보이지 않음"
+    state: dict = {}
+    profile = {"home_point": {"lat": 37.5, "lon": 127.0, "label": "회사"}, "nearby_radius_km": 3, "libraries": []}
+    with mock.patch.object(inbox.st, "session_state", state):
+        inbox._search_nearby(1, "9780000000001", profile)
+    assert state["i_nearby"][1] == msg, state
+    print(f"빈 도서관 목록 안내 OK (이름 검색·근처에서 찾기·알림함 근처 다시 찾기 모두 '{msg}', 오류 없음, 호출 0번)")
+
+
 def main() -> None:
     seed_libraries()
     with mock.patch.object(library_api, "DATA4LIBRARY_API_KEY", ""), \
@@ -562,6 +590,7 @@ def main() -> None:
         check_unknown_user()
         check_gps_button()
         check_arrival_notice()
+        check_empty_list()
     assert not http_calls, http_calls
     print("외부 호출 0번")
     print("모두 통과")

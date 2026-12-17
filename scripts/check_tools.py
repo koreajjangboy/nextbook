@@ -22,7 +22,7 @@ from psycopg.types.json import Jsonb  # noqa: E402
 
 TEST_CACHE = Path(tempfile.mkdtemp(prefix="nextbook_cache_"))  # 가짜 응답은 진짜 캐시(data/cache)에 쓰지 않음
 
-from nextbook import db, history_store as hs, library_api, profile_store as ps, tools  # noqa: E402
+from nextbook import db, history_store as hs, library_api, library_store, profile_store as ps, tools  # noqa: E402
 from nextbook.db import DatabaseNotConfigured  # noqa: E402
 
 ISBN = "9780000000060"
@@ -80,6 +80,9 @@ def main() -> None:
         assert detail["class_no"] == "005" and "bookImageURL" not in detail  # 표지 URL은 AI 입력 금지
         arrivals = json.loads(call(tools.get_new_arrivals, lib_code="111"))
         assert arrivals[0]["isbn13"] == ISBN and "bookImageURL" not in arrivals[0]
+        # 도서관 목록이 비었으면 갱신하지 않고 만드는 명령을 안내 (U-4)
+        assert call(tools.find_nearby_available, isbn13=ISBN) == library_store.EMPTY_MESSAGE
+        library_store.sync()  # 밤 갱신 명령처럼 먼저 만든다 (가짜 목록)
         assert json.loads(call(tools.find_nearby_available, isbn13=ISBN))["holding"][0]["lib_code"] == "111"
     print("정보나루 도구 5종 OK (표지 URL 제외 확인)")
 

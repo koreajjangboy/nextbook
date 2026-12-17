@@ -187,6 +187,9 @@ def _search() -> None:
         return
     try:
         s["s_search_results"] = library_store.find_libraries_by_name(query)
+    except library_store.LibraryListEmpty as e:  # 목록이 비었으면 오류 대신 만드는 명령을 안내 (U-4)
+        s["s_search_results"] = None
+        s["s_lib_notice"] = ("info", str(e))
     except Exception as e:
         s["s_search_results"] = None
         s["s_lib_notice"] = ("error", f"도서관 검색 실패: {e}")
@@ -521,8 +524,12 @@ def _near_section() -> None:
     tid = theme.current_theme_id()
     c = map_style.colors(tid)
     registered = {str(lib["lib_code"]) for lib in s["s_libs"]}
+    no_list = False
     try:
         libs = _libraries_within(center[0], center[1], s["s_radius"])
+    except library_store.LibraryListEmpty as e:  # 목록이 비었으면 오류 대신 안내, 지도만 보여 줌 (U-4)
+        libs, no_list = [], True
+        st.info(str(e))
     except Exception as e:  # DB 연결 실패 등: 지도만 보여 줌
         libs = []
         st.error(f"도서관 목록을 읽지 못했습니다: {e}")
@@ -558,7 +565,8 @@ def _near_section() -> None:
     low, high = profile_store.NEARBY_RADIUS_KM
     radius_col.slider("반경 (km)", min_value=low, max_value=high, step=1, key="s_radius_w",
                       on_change=_sync, args=("s_radius_w", "s_radius"))
-    _near_list(libs, registered, pick)
+    if not no_list:  # 목록이 없을 때는 위 안내만 ('반경 안에 없음'은 헷갈림)
+        _near_list(libs, registered, pick)
 
 
 def _near_list(libs: list[dict], registered: set[str], pick: str | None) -> None:
