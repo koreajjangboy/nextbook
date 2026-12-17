@@ -144,7 +144,8 @@ def check_pending_shown(at, ids: dict) -> None:
         preview = row["payload"]["preview"]
         assert preview["content"] in all_text, (isbn, "미리보기 내용이 그대로 보여야 함")
         label = actions.ACTIONS[row["action"]]
-        assert f"**{label}** — {preview['title']}" in all_text, (label, preview["title"])
+        title = preview["title"].removeprefix(f"{label}: ")  # 행동 이름이 두 번 보이지 않게
+        assert f"**{label}** — {title}" in all_text, (label, preview["title"])
         assert f"**제안 이유:** {row['payload']['rationale']}" in all_text
         assert {f"i_approve_{aid}", f"i_reject_{aid}", f"i_dismiss_{aid}"} <= button_keys(at), aid
     labels = {b.key: b.label for b in at.button if b.key}
@@ -153,7 +154,7 @@ def check_pending_shown(at, ids: dict) -> None:
         "승인", "이 행동만 거절", "이 책 관심 없음"), labels
     assert any(t.startswith("# 예약 안내: 『승인할 AI 책』") for t in all_text)
     assert any(t.startswith("# 메일 초안") and "발송되지 않았습니다" in t for t in all_text)
-    assert any("'이 행동만 거절'은 이 책에 메일 초안을(를) 다시 제안하지 않고" in t for t in all_text)
+    assert any("'이 행동만 거절'은 이 책에 메일 초안을 다시 제안하지 않고" in t for t in all_text)
     previews = [e for e in at.expander if e.label.startswith("미리보기")]
     assert len(previews) == 4 and all(e.proto.expanded for e in previews), [e.label for e in at.expander]
     assert not list(OUT.glob("*")), "승인 전에 실행되면 안 됨"

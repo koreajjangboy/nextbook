@@ -29,9 +29,19 @@ from pathlib import Path
 from nextbook import history_store
 from nextbook.config import LOG_DIR
 from nextbook.events import Event, now_iso
+from nextbook.names import short_library_name, with_object_particle
 
 ACTIONS = {"reservation_guide": "예약 안내", "email_draft": "메일 초안", "kakao_message": "카톡 알림"}
 OUTPUT_DIR = LOG_DIR / "actions"
+
+
+def _library_name(lib: dict) -> str:
+    return short_library_name(lib.get("lib_name")) or f"도서관 {lib['lib_code']}"
+
+
+def display_title(label: str, title: str) -> str:
+    """행동 이름 옆에 보여 줄 제목: 제목 앞에 같은 행동 이름이 또 있으면 뗀다."""
+    return title.removeprefix(f"{label}: ")
 
 
 def _book_line(card: dict) -> str:
@@ -42,7 +52,7 @@ def _book_line(card: dict) -> str:
 def _where_lines(card: dict) -> list[str]:
     lines = []
     for w in card.get("where", []):
-        name = w.get("lib_name") or f"도서관 {w['lib_code']}"
+        name = _library_name(w)
         if w.get("distance_km") is not None:
             name += f" ({w['distance_km']}km)"
         if w["loan_available"]:
@@ -61,11 +71,11 @@ def _reservation_guide(card: dict) -> dict:
     best = card.get("best")
     status = card.get("status")
     if status == "available" and best:
-        name = best.get("lib_name") or f"도서관 {best['lib_code']}"
+        name = _library_name(best)
         how = (f"{name}에 방문해 대출하세요. 대출 가능 여부는 전날 기준이라, "
                "가기 전에 도서관 홈페이지 소장 검색에서 한 번 더 확인하는 것을 권합니다.")
     elif status == "on_loan" and best:
-        name = best.get("lib_name") or f"도서관 {best['lib_code']}"
+        name = _library_name(best)
         how = f"{name}에서 대출 중입니다. 도서관 홈페이지에서 예약(대출 예약)을 신청하면 반납되는 대로 빌릴 수 있습니다."
     else:
         how = ("주 이용 도서관에서 빌릴 수 있는지 확인하지 못했습니다. 도서관 홈페이지 소장 검색으로 확인하고, "
@@ -82,13 +92,13 @@ def _email_draft(card: dict) -> dict:
     topic = "반납 기한 안내" if card.get("status") == "due_soon" else "대출 안내"
     subject = f"[다음책] {_book_line(card)} {topic}"
     body = ["안녕하세요, 다음책입니다.", "",
-            f"{_book_line(card)}을(를) 알려 드립니다.", "",
+            f"{_book_line(card)} 소식을 알려 드립니다.", "",
             f"- 상태: {card['status_text']}", f"- 추천 이유: {card['reason']}"]
     where = _where_lines(card)
     if where:
         body += ["", "조회한 도서관:", *where]
     body += ["", "이 메일은 초안이며 발송되지 않았습니다."]
-    content = "\n".join([f"# 메일 초안", "", f"**받는 사람:** 사용자 본인", f"**제목:** {subject}", "",
+    content = "\n".join([f"# 메일 초안", "", f"**받는 사람:** 사용자 본인", "", f"**제목:** {subject}", "",
                          "```", *body, "```"])
     return {"title": subject, "content": content}
 
@@ -98,7 +108,7 @@ def _kakao_message(card: dict) -> dict:
     lines = [f"[다음책] {_book_line(card)}", card["status_text"]]
     best = card.get("best")
     if best and card.get("status") in ("available", "on_loan"):
-        lines.append(f"도서관: {best.get('lib_name') or best['lib_code']}")
+        lines.append(f"도서관: {_library_name(best)}")
     lines.append(card["reason"])
     content = "\n".join(["# 카톡 알림", "", "**받는 사람:** 사용자 본인 (나에게 보내기)", "",
                          "```", *lines, "```", "", "카카오톡 연동 전이라 실제로 보내지는 않습니다."])
@@ -124,7 +134,7 @@ def propose(event: Event, action: str, card: dict, profile: dict, decision_id: i
         raise ValueError(f"모르는 행동: {action}")
     if event.isbn13 and history_store.was_rejected(event.user_id, event.isbn13, action):
         return {"approval_id": None, "status": "skipped",
-                "reason": f"이 책의 {ACTIONS[action]}을(를) 전에 거절함"}
+                "reason": f"이 책의 {with_object_particle(ACTIONS[action])} 전에 거절함"}
     preview = prepare(action, card)
     required = action in profile.get("approval_required", list(ACTIONS))
     approval_id = history_store.request_approval(
@@ -186,7 +196,8 @@ def main() -> None:
         rows = history_store.pending_approvals(args.user_id)
         print(f"대기 중인 승인 요청 {len(rows)}건")
         for row in rows:
-            print(f"  #{row['id']} {row['payload'].get('label')}: {row['payload']['preview']['title']}")
+            print(f"  #{row['id']} {row['payload'].get('label')}: "
+                  f"{display_title(row['payload'].get('label') or '', row['payload']['preview']['title'])}")
     elif args.cmd == "show":
         row = history_store.get_approval(args.id)
         if row is None:

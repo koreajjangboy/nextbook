@@ -19,7 +19,7 @@ import streamlit as st
 
 from nextbook import actions, cards, history_store, library_api, nearby, profile_store
 from nextbook.events import KST
-from nextbook.names import short_library_name
+from nextbook.names import short_library_name, with_object_particle
 from nextbook.ui import theme
 
 DEFAULT_USER = "demo"
@@ -160,7 +160,7 @@ def _approval_item(row: dict) -> None:
     label = payload.get("label") or actions.ACTIONS.get(row["action"], row["action"])
     aid = row["id"]
     with st.container(border=True, key=f"i_approval_{aid}"):
-        st.markdown(f"**{label}** — {preview.get('title') or row['action']}")
+        st.markdown(f"**{label}** — {actions.display_title(label, preview.get('title') or row['action'])}")
         st.caption(f"요청 #{aid} · {row['requested_at'].astimezone(KST):%m/%d %H:%M} · "
                    f"ISBN {row.get('isbn13') or '없음'}")
         if payload.get("rationale"):
@@ -168,7 +168,7 @@ def _approval_item(row: dict) -> None:
         with st.expander("미리보기 (승인하면 이 내용 그대로 실행)", expanded=True):
             st.markdown(preview.get("content") or "미리보기가 없습니다.")
         st.text_input("거절 메모 (선택)", key=f"i_note_{aid}")
-        st.caption(f"'이 행동만 거절'은 이 책에 {label}을(를) 다시 제안하지 않고 책 알림은 계속합니다. "
+        st.caption(f"'이 행동만 거절'은 이 책에 {with_object_particle(label)} 다시 제안하지 않고 책 알림은 계속합니다. "
                    "'이 책 관심 없음'은 이 책을 다음부터 알리지 않습니다.")
         c1, c2, c3 = st.columns(3)
         c1.button("승인", key=f"i_approve_{aid}", type="primary", on_click=_decide,

@@ -1,6 +1,8 @@
 """Step 3-1: 선호 설정 페이지와 환경설정 페이지.
 
-- 선호 설정(render): 관심 주제, 제외 조건. (독서 목표는 12/16 화면에서 뺌, 저장된 goal은 그대로 둠)
+- 선호 설정(render): 관심 주제(대주제 고르기 + 관심 키워드), 제외 조건(제외할 주제 고르기 + 제외 키워드).
+  (독서 목표는 12/16 화면에서 뺌, 저장된 goal은 그대로 둠. 관심 세부 주제 입력 칸과 제외할 독자 대상은 12/17 뺌,
+  저장된 exclude.add_code는 그대로 두고, interests.dtl_kdc는 화면에서 뺀 대주제에 속한 것만 함께 지움)
 - 주 이용 도서관(render_libraries): 등록·우선순위, 찾기 탭 '이름으로 검색' / '근처에서 찾기'(지도와 가까운 순 목록).
   근처 도서관 기준점·반경은 12/17 선호 설정에서 이 페이지(근처에서 찾기)로 옮김.
 - 환경설정(render_env, 알림함 아래 메뉴): '내 책 고르기'(화면 테마)와 알림(알림 강도, 승인이 필요한 행동).
@@ -40,11 +42,6 @@ KDC_NAMES = {
     "0": "총류", "1": "철학", "2": "종교", "3": "사회과학", "4": "자연과학",
     "5": "기술과학", "6": "예술", "7": "언어", "8": "문학", "9": "역사",
 }
-# ISBN 부가기호 첫 자리(독자 대상). 정보나루 매뉴얼 '20. 코드'
-ADD_CODE_NAMES = {
-    "0": "교양", "1": "실용", "2": "여성", "3": "(예비)", "4": "청소년",
-    "5": "학습참고서1(중고)", "6": "학습참고서2(초등)", "7": "아동", "8": "(예비)", "9": "전문",
-}
 PREFS, LIBS, ENV = "prefs", "libs", "env"  # build_profile의 part: 각 페이지 항목 (None이면 전부)
 ALERT_NAMES = {"quiet": "조용", "normal": "보통", "active": "적극"}
 # 알림 강도 설명: 라디오의 captions로 넘기고, 화면에서는 마우스를 올리거나 고를 때만 쪽지로 보인다 (base.css)
@@ -67,9 +64,15 @@ def join_list(items) -> str:
     return ", ".join(str(x) for x in items or [])
 
 
-def bad_dtl_kdc(codes: list[str]) -> list[str]:
-    """세부 주제는 KDC 앞 두 자리 숫자여야 한다. 맞지 않는 값을 돌려준다."""
-    return [c for c in codes if not (len(c) == 2 and c.isdigit())]
+def ex_topic_options(exclude: dict | None) -> list[str]:
+    """'제외할 주제' 보기: 대주제 10개 + 예전에 두 자리로 저장한 제외 세부 주제(보이고 뺄 수 있게).
+    사전 필터는 분류번호가 이 코드로 시작하는지 보므로 한 자리('8')도 두 자리('81')도 그대로 동작한다."""
+    legacy = [str(c) for c in (exclude or {}).get("dtl_kdc", []) if str(c) not in KDC_NAMES]
+    return list(KDC_NAMES) + list(dict.fromkeys(legacy))
+
+
+def ex_topic_name(code: str) -> str:
+    return KDC_NAMES[code] if code in KDC_NAMES else f"{code} (예전에 고른 세부 주제)"
 
 
 def renumber(libs: list[dict]) -> list[dict]:
@@ -94,10 +97,8 @@ def fill_state(profile: dict) -> None:
     s["s_base"] = profile
     s["s_libs"] = renumber(sorted(profile.get("libraries", []), key=lambda lib: lib.get("priority") or 99))
     s["s_kdc"] = [str(c) for c in interests.get("kdc", []) if str(c) in KDC_NAMES]
-    s["s_dtl_kdc"] = join_list(interests.get("dtl_kdc"))
     s["s_keywords"] = join_list(interests.get("keywords"))
-    s["s_ex_add"] = [str(c) for c in exclude.get("add_code", []) if str(c) in ADD_CODE_NAMES]
-    s["s_ex_dtl"] = join_list(exclude.get("dtl_kdc"))
+    s["s_ex_kdc"] = list(dict.fromkeys(str(c) for c in exclude.get("dtl_kdc", [])))
     s["s_ex_kw"] = join_list(exclude.get("keywords"))
     s["s_alert"] = profile.get("alert_level") if profile.get("alert_level") in ALERT_NAMES else "normal"
     for action in ACTIONS:
@@ -136,19 +137,20 @@ def build_profile(s, part: str | None = None) -> tuple[dict, list[str]]:
 
 
 def _apply_prefs(s, profile: dict) -> list[str]:
-    """선호 설정 페이지 항목을 profile에 넣는다. 입력 오류 목록을 돌려준다."""
-    errors = []
-    dtl, ex_dtl = parse_list(s["s_dtl_kdc"]), parse_list(s["s_ex_dtl"])
-    for name, codes in (("관심 세부 주제", dtl), ("제외 세부 주제", ex_dtl)):
-        if bad := bad_dtl_kdc(codes):
-            errors.append(f"{name}는 KDC 앞 두 자리 숫자로 적어 주세요: {', '.join(bad)}")
-
+    """선호 설정 페이지 항목을 profile에 넣는다. 입력 오류 목록을 돌려준다 (12/17 숫자 입력 칸을 없애 지금은 늘 빈 목록).
+    관심 세부 주제(interests.dtl_kdc)는 12/17 화면에서 뺐다. 저장된 값은 그대로 두되,
+    사용자가 대주제를 빼면 그 아래 세부 주제도 지운다 (남으면 뺀 주제를 계속 알리는데 사용자는 보거나 지울 수 없음).
+    '제외할 주제'는 exclude.dtl_kdc에 그대로 저장한다 (대주제 한 자리 + 예전 두 자리 값).
+    제외할 독자 대상(exclude.add_code)도 12/17 화면에서 뺐고, 저장된 값은 그대로 둔다."""
     base = s["s_base"]
-    profile["interests"] = {**(base.get("interests") or {}), "kdc": sorted(s["s_kdc"]),
-                            "dtl_kdc": dtl, "keywords": parse_list(s["s_keywords"])}
-    profile["exclude"] = {**(base.get("exclude") or {}), "add_code": sorted(s["s_ex_add"]),
-                          "dtl_kdc": ex_dtl, "keywords": parse_list(s["s_ex_kw"])}
-    return errors
+    interests = base.get("interests") or {}
+    removed = {str(c) for c in interests.get("kdc", [])} - set(s["s_kdc"])
+    profile["interests"] = {**interests, "kdc": sorted(s["s_kdc"]),
+                            "dtl_kdc": [c for c in interests.get("dtl_kdc", []) if str(c)[:1] not in removed],
+                            "keywords": parse_list(s["s_keywords"])}
+    profile["exclude"] = {**(base.get("exclude") or {}),
+                          "dtl_kdc": sorted(s["s_ex_kdc"]), "keywords": parse_list(s["s_ex_kw"])}
+    return []
 
 
 # ---- 버튼 콜백 (스크립트가 다시 돌기 전에 실행됨) ----
@@ -269,9 +271,10 @@ def _libraries_section() -> None:
     homepages = _homepages(tuple(lib["lib_code"] for lib in libs))
     for i, lib in enumerate(libs):
         code = lib["lib_code"]
-        # 한 줄: 순위·이름(조금 크게, 누르면 홈페이지) | 오른쪽 끝에 ↑ ↓ 삭제를 좁은 간격으로 붙여서 (12/17 주소는 뺌)
+        # 한 줄: 순위·이름(조금 크게, 누르면 홈페이지) | 오른쪽 끝에 올리기·내리기·삭제를 테마 그림으로 같은 크기·좁은 간격으로,
+        # 줄바꿈 없이 한 줄에 (base.css .st-key-s_lib_btns_). 12/17 주소는 뺌
         with st.container(key=f"s_lib_row_{code}"):
-            name_col, btn_col = st.columns([3, 2], vertical_alignment="center")
+            name_col, btn_col = st.columns([3, 1], vertical_alignment="center")
             name = html.escape(short_library_name(lib["lib_name"]))
             url = homepages.get(code)
             if url:
@@ -279,12 +282,13 @@ def _libraries_section() -> None:
                         f'rel="noopener" title="도서관 홈페이지 열기">{name}</a>')
             name_col.markdown(f'<span class="nb-lib-rank">{i + 1}순위</span> <span class="nb-lib-name">{name}</span>',
                               unsafe_allow_html=True)
-            with btn_col.container(horizontal=True, horizontal_alignment="right", gap="small"):
+            with btn_col.container(key=f"s_lib_btns_{code}", horizontal=True, horizontal_alignment="right",
+                                   gap="small"):
                 st.button("↑", key=f"s_up_{code}", on_click=_move, args=(i, -1), disabled=i == 0,
                           help="우선순위 올리기")
                 st.button("↓", key=f"s_down_{code}", on_click=_move, args=(i, 1),
                           disabled=i == len(libs) - 1, help="우선순위 내리기")
-                st.button("삭제", key=f"s_del_{code}", on_click=_remove, args=(i,))
+                st.button("×", key=f"s_del_{code}", on_click=_remove, args=(i,), help="목록에서 삭제")
 
 
 def _name_search() -> None:
@@ -590,18 +594,16 @@ def render() -> None:
     if not _open_profile("선호 설정", PREFS, "s_kdc"):
         return
 
+    # 두 부분 모두 '고르기 + 키워드' 모양. 숫자를 직접 적는 칸은 없음 (12/17 세부 주제 입력 칸을 뺌)
     st.header("관심 주제")
-    st.multiselect("대주제 (KDC)", options=list(KDC_NAMES), key="s_kdc",
-                   format_func=lambda c: f"{c} {KDC_NAMES[c]}")
-    st.text_input("세부 주제 (KDC 앞 두 자리, 쉼표로 구분)", key="s_dtl_kdc",
-                  help="예: 00 총류(컴퓨터), 31 통계학, 32 경제학")
-    st.text_input("관심 키워드 (쉼표로 구분)", key="s_keywords")
+    st.multiselect("대주제", options=list(KDC_NAMES), key="s_kdc", format_func=lambda c: KDC_NAMES[c])
+    st.text_input("관심 키워드 (쉼표로 구분)", key="s_keywords", placeholder="예: 인공지능, 통계")
 
     st.header("제외 조건")
-    st.multiselect("제외할 독자 대상 (ISBN 부가기호)", options=list(ADD_CODE_NAMES), key="s_ex_add",
-                   format_func=lambda c: f"{c} {ADD_CODE_NAMES[c]}")
-    st.text_input("제외할 세부 주제 (KDC 앞 두 자리, 쉼표로 구분)", key="s_ex_dtl")
-    st.text_input("제외 키워드 (쉼표로 구분)", key="s_ex_kw")
+    st.multiselect("제외할 주제", options=ex_topic_options(st.session_state["s_base"].get("exclude")),
+                   key="s_ex_kdc", format_func=ex_topic_name, placeholder="알리지 않을 주제를 고르세요")
+    st.text_input("제외 키워드 (쉼표로 구분)", key="s_ex_kw", placeholder="예: 수험서, 만화")
+    st.caption("제목·소개에 이 말이 들어가면 알리지 않아요.")
     _save_button(PREFS)
 
 
@@ -632,11 +634,13 @@ def render_env() -> None:
 
     st.header("알림")
     # 제목은 '승인이 필요한 행동'과 같은 굵은 글씨, 강도는 한 줄에. 설명은 마우스를 올리면 쪽지로 (base.css .st-key-s_alert)
+    # 강도·승인 행동 모두 줄 너비를 같은 칸으로 나눠 각 칸 가운데에 (base.css). 라디오 기본 너비는 글자만큼이라 stretch로
     st.markdown("**알림 강도**")
     st.radio("알림 강도", options=list(ALERT_NAMES), key="s_alert", format_func=ALERT_NAMES.get,
-             captions=[ALERT_HELP[a] for a in ALERT_NAMES], horizontal=True, label_visibility="collapsed")
+             captions=[ALERT_HELP[a] for a in ALERT_NAMES], horizontal=True, label_visibility="collapsed",
+             width="stretch")
     st.markdown("**승인이 필요한 행동**")
-    with st.container(horizontal=True):  # 예약 안내·메일 초안을 한 줄에
+    with st.container(key="s_appr_row", horizontal=True):  # 예약 안내·메일 초안·카톡 알림을 한 줄에
         for action, label in ACTIONS.items():
             st.checkbox(label, key=f"s_appr_{action}")
 

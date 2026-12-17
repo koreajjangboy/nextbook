@@ -396,6 +396,14 @@ def check_errors_and_point_off() -> None:
     saved = profile_store.load_profile(USER)
     assert saved["home_point"] is None and saved["interests"]["keywords"] == ["통계"]
     assert saved["interests"]["dtl_kdc"] == before["interests"]["dtl_kdc"], "관심 세부 주제는 저장된 값 그대로"
+    # 대주제를 빼면 그 아래 세부 주제만 함께 지워진다 (남으면 뺀 주제를 계속 알림)
+    profile_store.save_profile({**saved, "interests": {"kdc": ["3", "5"], "dtl_kdc": ["00", "31", "32", "56"], "keywords": []}})
+    prefs = new_app()
+    prefs.multiselect(key="s_kdc").set_value(["5"])
+    run(prefs.button(key="s_save").click())
+    assert profile_store.load_profile(USER)["interests"] == {"kdc": ["5"], "dtl_kdc": ["00", "56"], "keywords": []}
+    profile_store.save_profile(saved)
+    print("대주제를 빼면 그 세부 주제도 지움 OK")
     # 지도를 클릭하면(set_point) 그때부터 기준점을 쓰고, 이름이 없으면 '지도에서 고른 곳'으로 저장
     settings.set_point(at.session_state, (37.51, 127.02), "")
     run(at)

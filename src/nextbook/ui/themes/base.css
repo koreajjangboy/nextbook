@@ -4,7 +4,9 @@
    - 표지 열기 애니메이션: CSS만 사용, '동작 줄이기'면 회전 없이 짧게
    - 버튼은 누르는 동안 눌림 효과
    - 마우스 커서는 테마 그림(--nb-cursor). PC(마우스)에서만, 글자 입력 칸은 기본 커서
-   - 입력 칸의 'Press Enter to apply' 안내는 숨김 (모든 페이지) */
+   - 입력 칸의 'Press Enter to apply' 안내는 숨김 (모든 페이지)
+   - 버튼·글자 입력 칸·고르기 목록은 위치(본문·사이드바·펼친 목록)와 상관없이 테마 글꼴·색·각진 모서리가 기본.
+     새 버튼·입력 칸은 따로 꾸미지 않아도 테마가 입혀지고, 확인은 scripts/shot_controls.py */
 
 /* ---- 책상과 책 페이지 ---- */
 .stApp,
@@ -213,14 +215,22 @@
 .st-key-s_done [data-testid="stBaseButton-primary"] p { color: var(--nb-paper); }
 /* 환경설정 알림 강도: 강도는 한 줄에, 설명(라디오 caption)은 평소에 숨기고
    마우스를 올리거나 키보드로 옮겨 갈 때만(클릭으로 생긴 포커스에는 남지 않게 focus-visible) 그 강도 아래에 종이 쪽지로 띄운다 (테마 종이·잉크·강조색) */
-/* 세 강도는 줄 너비를 똑같이 셋으로 나눠 각 칸 가운데에 두어 한쪽으로 치우치지 않게 */
-.st-key-s_alert [data-testid="stRadioGroup"] {
+/* 알림 강도·승인이 필요한 행동: 항목들이 줄 너비를 똑같이 나눈 칸 가운데에 와서 한쪽으로 치우치지 않게
+   (라디오는 settings.py에서 width="stretch", 기본값 content면 묶음이 글자 폭만큼이라 칸을 나눠도 왼쪽에 몰림) */
+.st-key-s_alert,
+.st-key-s_alert [data-testid="stRadio"],
+.st-key-s_alert [data-testid="stRadio"] > div { width: 100% !important; }
+.st-key-s_alert [data-testid="stRadioGroup"],
+.st-key-s_appr_row {
   display: grid !important;
-  grid-template-columns: repeat(3, 1fr);
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
   justify-items: center;
-  width: 100%;
-  gap: 0;
+  align-items: center;
+  width: 100% !important;
+  gap: 0 !important;
 }
+.st-key-s_appr_row > * { width: auto !important; min-width: 0 !important; }
 .st-key-s_alert [data-testid="stRadioGroup"] > * { position: relative; margin: 0 !important; }.st-key-s_alert [data-testid="stRadioCaption"],
 .st-key-s_alert [data-testid="stRadioCaptionSpacer"] { display: none; }
 .st-key-s_alert [data-testid="stRadioGroup"] > *:hover [data-testid="stRadioCaption"],
@@ -275,11 +285,36 @@
   color: var(--nb-accent);
   text-decoration: underline solid var(--nb-accent);
 }
-[class*="st-key-s_lib_row_"] [data-testid^="stBaseButton-"] {
-  min-width: 2.6rem;
-  min-height: 2.2rem;
-  padding: 0 0.7rem;
+/* 이름 칸은 남는 너비를 모두 쓰고, 버튼 칸은 버튼 셋만큼만. 좁은 화면에서도 두 칸이 위아래로 나뉘지 않게 */
+[class*="st-key-s_lib_row_"] [data-testid="stHorizontalBlock"] { flex-wrap: nowrap !important; }
+[class*="st-key-s_lib_row_"] [data-testid="stColumn"]:first-child { flex: 1 1 0 !important; min-width: 0 !important; }
+[class*="st-key-s_lib_row_"] [data-testid="stColumn"]:last-child {
+  flex: 0 0 auto !important;
+  width: auto !important;
+  min-width: 0 !important;
 }
+/* 올리기·내리기·삭제 버튼은 줄바꿈 없이 한 줄에, 글자 대신 테마 그림(--nb-lib-up / --nb-lib-down / --nb-lib-del)으로.
+   즐겨찾기 버튼처럼 테두리·바탕 없이 그림만, 마우스를 올리면 살짝 커짐. 더 올리거나 내릴 수 없으면 흐리게 */
+[class*="st-key-s_lib_btns_"] { flex-wrap: nowrap !important; gap: 0.35rem !important; }
+[class*="st-key-s_lib_btns_"] > * { flex: 0 0 auto !important; width: auto !important; }
+[class*="st-key-s_lib_row_"] [data-testid^="stBaseButton-"] {
+  width: 1.9rem !important;
+  min-width: 1.9rem !important;
+  height: 1.9rem !important;
+  min-height: 1.9rem !important;
+  padding: 0 !important;
+  border: none !important;
+  box-shadow: none !important;
+  background: transparent center / 100% 100% no-repeat !important;
+  transition: transform 0.12s ease;
+}
+[class*="st-key-s_up_"] [data-testid^="stBaseButton-"] { background-image: var(--nb-lib-up) !important; }
+[class*="st-key-s_down_"] [data-testid^="stBaseButton-"] { background-image: var(--nb-lib-down) !important; }
+[class*="st-key-s_del_"] [data-testid^="stBaseButton-"] { background-image: var(--nb-lib-del) !important; }
+[class*="st-key-s_lib_row_"] [data-testid^="stBaseButton-"] p,
+[class*="st-key-s_lib_row_"] [data-testid^="stBaseButton-"] div { font-size: 0 !important; color: transparent !important; }
+[class*="st-key-s_lib_row_"] [data-testid^="stBaseButton-"]:not(:disabled):hover { transform: scale(1.15); }
+[class*="st-key-s_lib_row_"] [data-testid^="stBaseButton-"]:disabled { opacity: 0.25; }
 
 /* 근처에서 찾기 목록: 줄마다 아래 괘선, 지도·목록에서 고른 도서관은 맨 위에 강조색 선과 짙은 종이 */
 /* 모든 줄은 같은 높이(2.6rem, 괘선 포함)로 고정하고 내용은 세로 가운데. 넘치는 것은 잘라 괘선을 넘지 않게 */
@@ -488,6 +523,41 @@
 .st-key-b_metric_available [data-testid="stMetricValue"] div { color: var(--nb-ok); }
 .st-key-b_metric_on_loan [data-testid="stMetricValue"],
 .st-key-b_metric_on_loan [data-testid="stMetricValue"] div { color: var(--nb-busy); }
+
+/* ---- 버튼·글자 입력 칸의 기본 테마 (모든 페이지, 사이드바·본문·펼친 목록 모두. 앞으로 만드는 것도 따로 꾸미지 않으면 이 모양) ----
+   Streamlit은 글자 요소마다 자기 글꼴(Source Sans)을 직접 걸어 두어, 상자에만 글꼴을 주면 안쪽 글자는 기본 글꼴로 남았다
+   (사이드바 '사용자 ID'·'불러오기'·'새로 고침', 고르기 목록 항목). 글자를 그리는 요소에 직접 건다.
+   아이콘(stIconMaterial, Material Symbols 글꼴)은 글꼴을 바꾸면 이름 글자로 보이므로 건드리지 않는다 */
+body button p,
+body button [data-testid="stMarkdownContainer"],
+body input,
+body textarea,
+[data-testid="stWidgetLabel"] p,
+[data-testid="stSidebarUserContent"] p,
+[role="listbox"],
+[role="option"],
+[role="option"] *:not([data-testid="stIconMaterial"]) {
+  font-family: var(--nb-font-body) !important;
+}
+/* 고르기(selectbox·multiselect)를 펼친 목록: 둥근 흰 상자(config.toml 색) 대신 그 테마의 종이 쪽지.
+   목록은 앱 영역 밖(body 바로 아래)에 그려지므로 data-testid로 고른다 (stMultiSelectDropdown, stSelectboxDropdown 등) */
+[data-testid$="Dropdown"] {
+  background-color: var(--nb-paper) !important;
+  background-image: var(--nb-paper-texture) !important;
+  border: 1px solid var(--nb-ink-soft) !important;
+  border-radius: 0 !important;
+  box-shadow: 1px 3px 0 rgba(0, 0, 0, 0.3) !important;
+  color: var(--nb-ink);
+}
+[data-testid$="Dropdown"] [role="option"] { color: var(--nb-ink) !important; border-radius: 0 !important; }
+[data-testid$="Dropdown"] [role="option"] * { color: inherit !important; }
+[data-testid$="Dropdown"] [role="option"]:hover,
+[data-testid$="Dropdown"] [role="option"][data-focused="true"],
+[data-testid$="Dropdown"] [role="option"][data-focus-visible="true"] {
+  background: var(--nb-paper-deep) !important;
+  box-shadow: inset 3px 0 0 var(--nb-accent);
+}
+[data-testid$="Dropdown"] [role="option"][aria-selected="true"] { color: var(--nb-accent) !important; font-weight: 700; }
 
 /* 입력 칸 안의 'Press Enter to apply' 같은 안내는 보이지 않게 */
 [data-testid="InputInstructions"] { display: none !important; }

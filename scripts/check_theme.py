@@ -145,7 +145,14 @@ def check_css() -> None:
             in base, f"주 이용 도서관 {key} 버튼은 테마 그림"
     assert re.search(r'\[data-testid="stSidebarCollapseButton"\] \{[^}]*visibility: visible !important', base) \
         and '[data-testid="stExpandSidebarButton"] * { color: var(--nb-ink) !important; }' in base, "메뉴 숨김·보이기 버튼 늘 보임"
-    print("버튼 누름 효과·입력 안내 숨김·테마 커서·'완료' 색·도서 검색 카드 색·즐겨찾기 모양·도서관 순위 버튼 그림 OK (공통 CSS라 모든 페이지)")
+    # 버튼·입력 칸 글자는 어디서든(사이드바·펼친 목록 포함) 테마 글꼴, 펼친 고르기 목록은 테마 종이·각진 모서리
+    # (실제 화면 확인은 scripts/shot_controls.py)
+    fonts = re.search(r"body button p,(.*?)\{\s*font-family: var\(--nb-font-body\) !important;", base, re.S)
+    assert fonts and all(s in fonts.group(0) for s in ("body input", "body textarea", '[role="option"]',
+                                                       '[data-testid="stWidgetLabel"] p')), "버튼·입력 칸 글자는 테마 글꼴"
+    assert re.search(r'\[data-testid\$="Dropdown"\] \{[^}]*var\(--nb-paper\)[^}]*border-radius: 0 !important', base), \
+        "펼친 고르기 목록은 테마 종이"
+    print("버튼 누름 효과·입력 안내 숨김·테마 커서·버튼·입력 칸 테마 글꼴·고르기 목록·'완료' 색·도서 검색 카드 색·즐겨찾기 모양·도서관 순위 버튼 그림 OK (공통 CSS라 모든 페이지)")
 
 
 def check_cover() -> None:

@@ -100,6 +100,7 @@ def main() -> None:
         o = run(raw_event("new_arrival", PLAIN), action="email_draft")
         mail = hs.get_approval(o.action["approval_id"])["payload"]["preview"]
         assert mail["title"].startswith("[다음책]") and "발송되지 않았습니다" in mail["content"]
+        assert "사용자 본인\n\n**제목:**" in mail["content"], "받는 사람과 제목은 다른 줄"
         from nextbook import cards
         due = cards.build_card(validate(raw_event("due_soon", LOAN, due_date="2026-12-18", days_left=3)),
                                "반납일이 3일 남음", [], ps.load_profile("sample"))

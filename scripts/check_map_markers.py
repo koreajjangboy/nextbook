@@ -28,9 +28,12 @@ for tid in theme.THEMES:
     page = fmap.get_root().render()
     assert ".leaflet-tooltip {" in page and c["mine"] in page and "border-radius: 0" in page, tid
     assert 'a[href*="leafletjs"]' in page and "OpenStreetMap" in page, "Leaflet 글자만 숨기고 OSM 출처는 남김"
+    cursor = map_style.theme_vars(tid)["cursor"]
+    assert cursor.startswith('url("data:image/svg+xml') and f"cursor: {cursor} 2 30, auto !important" in page, \
+        f"{tid}: 지도 안에도 테마 커서"
     tips = [t for m in markers for t in m._children.values() if isinstance(t, folium.Tooltip)]
     assert tips and all("<b>" in t.text and "km" in t.text for t in tips), tid
-    print(f"{tid}: 도서관 {len(markers)}곳, 주 이용 {c['mine']} / 그 밖 {c['other']}, 이름표·버튼·저작권 표시 테마 스타일")
+    print(f"{tid}: 도서관 {len(markers)}곳, 주 이용 {c['mine']} / 그 밖 {c['other']}, 이름표·버튼·저작권 표시·커서 테마 스타일")
 
 print(f"기준점 {center}, 반경 {radius}km")
 print("OK")

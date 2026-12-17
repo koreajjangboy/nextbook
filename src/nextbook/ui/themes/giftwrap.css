@@ -167,6 +167,14 @@
 }
 [data-testid="stBaseButton-primary"]:hover,
 [data-testid="stBaseButton-primary"]:focus-visible { background: #8a1f18; color: var(--nb-accent-ink); }
+/* 좁은 화면의 나란한 칸: base.css가 줄인 좌우 여백(0.35rem)이면 V자 홈이 글자를 덮으므로, 홈을 얕게 하고 여백은 홈보다 넓게 */
+@media (max-width: 640px) {
+  [data-testid="stColumn"] [data-testid="stBaseButton-primary"] {
+    padding-left: 0.8rem;
+    padding-right: 0.8rem;
+    clip-path: polygon(0 0, 100% 0, calc(100% - 0.45rem) 50%, 100% 100%, 0 100%, 0.45rem 50%);
+  }
+}
 
 /* 알림 상자: 꼬리표 종이 */
 [data-testid="stAlertContainer"] {
