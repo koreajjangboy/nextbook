@@ -5,8 +5,10 @@ Step 3: 소제목·전날 기준 안내가 있는지, 도서관 칸·상태 도�
 
 네 경우: A 표지 있음·즐겨찾기 안 됨(도서 검색 'UML' → 첫 책 표지 누름) / B 표지 있음·즐겨찾기 됨(A에서 '내 책장에 담기')
          C 표지 없음·즐겨찾기 됨(주소로 바로, demo 즐겨찾기의 책) / D 표지 없음·즐겨찾기 안 됨(주소로 바로, 다른 책)
-폭: 휴대폰 375px, 넓은 화면 1280px.
+폭: 휴대폰 375px, 넓은 화면 1200px.
 잰 것: 표지·내 책장 표시(버튼)가 본문 가운데(±2px)에 있는지, 표지 폭, 가로 넘침 없음, 표지 그림이 실제로 그려졌는지(A·B).
+Step 4 테마 꾸밈: 뒤로 버튼·제목 글자가 가려지지 않는지(그 자리의 맨 위 요소), 휴대폰에서 뒤로 버튼이 상단 바(3rem) 아래인지,
+바닥 장식·표지 뒤 무대·뒤로 화살표 그림이 그려졌는지.
 
 정보나루는 부르지 않는다: 서버를 DATA4LIBRARY_MODE=cache로 띄워 저장된 응답(data/cache, 예시 캐시)만 읽는다
 (도서관별 대출 여부는 캐시가 없으면 '확인 못 함'). 표지 그림은 브라우저가 알라딘에서 받아 그린다(앱과 같음).
@@ -38,7 +40,7 @@ from nextbook.config import PROFILE_DIR  # noqa: E402
 PORT = 8613
 OUT = ROOT / "logs" / "shots"
 THEMES = ("manuscript", "seonjang", "passport", "giftwrap")
-WIDTHS = {"375": (375, 812), "1280": (1280, 900)}
+WIDTHS = {"375": (375, 812), "1200": (1200, 900)}
 QUERY = "UML"                     # 캐시에 첫 쪽(30권, 표지 주소 포함)이 있는 검색어
 FAV_ISBN = "9788936434120"        # demo 즐겨찾기의 책 (상세 캐시 있음)
 OTHER_ISBN = "9791156644781"      # 즐겨찾기가 아닌 책 (상세 캐시 있음)
@@ -79,6 +81,27 @@ MEASURE_JS = """() => {
                 || q('.nb-bookinfo-libs-title').getBoundingClientRect().bottom <= rows[0].top,
               none: !!q('.nb-bookinfo-libs-none'), note: note ? note.innerText.trim() : null,
               noteBelow: note && rows.length ? note.getBoundingClientRect().top >= rows[rows.length - 1].bottom : true};
+    })(),
+    // Step 4 테마 꾸밈: 머리 줄(뒤로 버튼·제목 글자)이 상단 바·제목 머리띠 등에 가려지지 않는지(그 자리에서 맨 위 요소),
+    // 머리·바닥 장식과 표지 뒤 무대가 그려졌는지, 뒤로 버튼 화살표 그림
+    head: (() => {
+      const hit = (x, y, sel) => { const e = document.elementFromPoint(x, y); return !!(e && e.closest(sel)); };
+      const back = [...document.querySelectorAll('.st-key-bk_back_btn button')].find(b => b.getBoundingClientRect().width > 0);
+      const bb = back && back.getBoundingClientRect();
+      const h1 = q('.st-key-bk_head h1');
+      const hb = h1 && h1.getBoundingClientRect(), hs = h1 && getComputedStyle(h1);
+      const textY = hb && hb.bottom - parseFloat(hs.paddingBottom) - 8;  // 제목 글자 줄 (머리띠 아래 여백 위)
+      const bodyEl = q('.st-key-bk_body');
+      const pseudo = p => bodyEl ? getComputedStyle(bodyEl, p) : null;
+      const stage = q('.nb-bookinfo-cover') ? getComputedStyle(q('.nb-bookinfo-cover'), '::before') : null;
+      const backPic = back ? getComputedStyle(back.querySelector('p'), '::before').backgroundImage : 'none';
+      return {backFree: !!bb && hit(bb.left + bb.width / 2, bb.top + bb.height / 2, '.st-key-bk_back_btn'),
+              titleFree: !!hb && hit(hb.left + Math.min(40, hb.width / 2), textY, '[data-testid="stHeading"]'),
+              backTop: bb ? bb.top : null, titleTextY: textY,
+              headDeco: pseudo('::before') ? pseudo('::before').backgroundImage : null,
+              footDeco: pseudo('::after') ? pseudo('::after').backgroundImage : null,
+              footH: pseudo('::after') ? parseFloat(pseudo('::after').height) : 0,
+              stage: stage ? stage.backgroundImage.slice(0, 30) : null, backPic: backPic.slice(0, 30)};
     })(),
     overflow: document.documentElement.scrollWidth > window.innerWidth + 1,
     viewW: window.innerWidth,
@@ -146,6 +169,21 @@ def check(case: str, m: dict) -> list[str]:
             bad.append(f"도서관 칸이 본문 밖 {r['name']}")
         if r["tagRight"] > r["right"] or r["tagTop"] < r["top"]:
             bad.append(f"상태 도장이 칸 밖 {r['name']}")
+    head = m["head"]
+    if not head["backFree"]:
+        bad.append(f"뒤로 버튼이 가려짐 (위 {head['backTop']})")
+    if not head["titleFree"]:
+        bad.append(f"제목 글자가 가려짐 (글자 줄 {head['titleTextY']})")
+    if m["viewW"] <= 544 and head["backTop"] is not None and head["backTop"] < 48:
+        bad.append(f"휴대폰 상단 바(3rem) 아래로 뒤로 버튼이 들어감 {head['backTop']}")
+    if not head["footDeco"] or head["footDeco"] == "none" or head["footH"] < 20:
+        bad.append("바닥 장식 없음")
+    if head["headDeco"] is None:
+        bad.append("머리 장식 자리 없음")
+    if not head["stage"] or head["stage"] == "none":
+        bad.append("표지 뒤 무대 그림 없음")
+    if not head["backPic"].startswith("url("):
+        bad.append("뒤로 버튼 화살표 그림 없음")
     return bad
 
 

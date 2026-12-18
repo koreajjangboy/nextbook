@@ -5,6 +5,8 @@
 주소로 바로 들어오거나 새로고침하면(새 세션) bk_book이 없으므로 ISBN만으로 보이고, '뒤로'는 도서 검색으로.
 
 화면: 위쪽에 '뒤로' 버튼과 '도서 정보' 제목, 그 아래 화면 가운데에 본문(st-key-bk_body, base.css).
+페이지 전체는 st-key-bi_page 안에 있고, 테마 꾸밈(Step 4: 표지 뒤 무대·그림자, 내 책장 표시, 도서관 칸, 뒤로 화살표,
+머리·바닥 장식)은 base.css의 .st-key-bi_page 규칙과 테마 변수 --nb-bi-*로만 정한다.
 본문 윗부분(st-key-bk_top, Step 2): 큰 책 표지(book_search._cover를 그대로, 크기만 base.css에서 키움),
 책 제목, 지은이 · 출판사 · 발행 연도, ISBN, 그 아래 '내 책장에 담긴 책' 표시(프로필 wishlist에 있을 때)
 또는 같은 자리에 '내 책장에 담기' 버튼(누르면 book_search._toggle_fav로 담고 표시로 바뀜).
@@ -110,7 +112,7 @@ def _detail(isbn: str) -> dict:
 def _head() -> None:
     """위쪽 줄: 뒤로 버튼 + 제목 (휴대폰에서도 한 줄, 가로 컨테이너)."""
     with st.container(horizontal=True, vertical_alignment="center", key="bk_head"):
-        if st.button("‹ 뒤로", key="bk_back_btn", help="온 화면으로 돌아가기"):
+        if st.button("뒤로", key="bk_back_btn", help="온 화면으로 돌아가기"):  # 앞 화살표는 테마 그림(--nb-bi-back)
             _back()
         st.title("도서 정보")
 
@@ -224,15 +226,18 @@ def _libraries(isbn: str, profile: dict | None) -> None:
 
 def render() -> None:
     profile = _profile()
-    _head()
-    isbn = valid_isbn(st.query_params.get("isbn"))
-    with st.container(key="bk_body"):
-        if not isbn:
-            st.info("어떤 책인지 알 수 없습니다. 주소에 ISBN13(숫자 13자리)이 없거나 잘못되었습니다. "
-                    "도서 검색에서 책을 찾아 표지나 제목을 눌러 주세요.")
-            if st.button("도서 검색으로", key="bk_to_search"):
-                st.session_state.pop("bk_from", None)
-                st.switch_page(SEARCH_PAGE)
-            return
-        _top(book_for(isbn, profile), profile)
-        _libraries(isbn, profile)
+    # 페이지 전체를 bi_page로 감싼다: 테마 꾸밈(Step 4: 표지 무대·그림자, 내 책장 표시, 도서관 칸, 뒤로 버튼,
+    # 머리·바닥 장식)은 base.css의 .st-key-bi_page 규칙과 테마 변수(--nb-bi-*)로만 정한다
+    with st.container(key="bi_page"):
+        _head()
+        isbn = valid_isbn(st.query_params.get("isbn"))
+        with st.container(key="bk_body"):
+            if not isbn:
+                st.info("어떤 책인지 알 수 없습니다. 주소에 ISBN13(숫자 13자리)이 없거나 잘못되었습니다. "
+                        "도서 검색에서 책을 찾아 표지나 제목을 눌러 주세요.")
+                if st.button("도서 검색으로", key="bk_to_search"):
+                    st.session_state.pop("bk_from", None)
+                    st.switch_page(SEARCH_PAGE)
+                return
+            _top(book_for(isbn, profile), profile)
+            _libraries(isbn, profile)

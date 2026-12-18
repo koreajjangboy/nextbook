@@ -57,6 +57,22 @@
   --nb-lib-del: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='20' viewBox='0 0 20 20'%3E%3Crect x='3' y='3' width='14' height='14' fill='%23b23a22'/%3E%3Cpath d='M6.5 6.5 L13.5 13.5 M13.5 6.5 L6.5 13.5' stroke='%23f0e9d8' stroke-width='1.6'/%3E%3C/svg%3E");
   /* 커서: 붓 (대나무 붓대, 먹 묻은 붓털) */
   --nb-cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='32' viewBox='0 0 32 32'%3E%3Cpath d='M15 17 L29 3' stroke='%231e1c1a' stroke-width='4.6' stroke-linecap='round'/%3E%3Cpath d='M15 17 L29 3' stroke='%23b48d4c' stroke-width='3' stroke-linecap='round'/%3E%3Cpath d='M12.5 15.5 L16.5 19.5' stroke='%231e1c1a' stroke-width='2.4'/%3E%3Cpath d='M2 30 C4 25 8 20 12 16 L16 20 C12 24 7 28 2 30 Z' fill='%231e1c1a' stroke='%23f0e9d8' stroke-width='0.9'/%3E%3C/svg%3E");
+  /* 도서 정보 페이지 (U-11 Step 4): 표지는 먹 테두리 한 줄 + 옅은 그림자, 뒤에 한지에 번진 먹과 먼 산 두 겹, 붉은 해(산수화).
+     내 책장 표시는 인주 테두리에 옅은 인주 물, 도서관 칸은 세로 계선(界線)을 친 한지. 뒤로는 굵은 붓 획 꺾쇠.
+     머리 장식은 구름 말림 획과 가운데 붉은 장서인, 바닥 장식은 판심의 어미(魚尾)와 굵고 가는 두 줄(사주쌍변) */
+  --nb-bi-cover-shadow: 0 0 0 1px rgba(30, 28, 26, 0.55), 4px 6px 12px rgba(30, 28, 26, 0.35);
+  --nb-bi-stage: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 240 200'%3E%3CradialGradient id='w'%3E%3Cstop offset='0' stop-color='%231e1c1a' stop-opacity='.12'/%3E%3Cstop offset='1' stop-color='%231e1c1a' stop-opacity='0'/%3E%3C/radialGradient%3E%3Cellipse cx='120' cy='96' rx='118' ry='92' fill='url(%23w)'/%3E%3Ccircle cx='222' cy='30' r='11' fill='%23b23a22' opacity='.3'/%3E%3Cpath d='M8 200 Q30 150 58 156 T112 136 T170 152 Q204 150 232 200 Z' fill='%231e1c1a' opacity='.09'/%3E%3Cpath d='M0 200 Q34 170 70 176 T140 166 Q190 164 240 200 Z' fill='%231e1c1a' opacity='.13'/%3E%3C/svg%3E") center / contain no-repeat;
+  --nb-bi-badge: linear-gradient(rgba(178, 58, 34, 0.08), rgba(178, 58, 34, 0.08)), var(--nb-paper);
+  --nb-bi-badge-line: 2px solid var(--nb-accent);
+  --nb-bi-card: repeating-linear-gradient(90deg, transparent 0 1.75rem, rgba(122, 110, 93, 0.16) 1.75rem calc(1.75rem + 1px)), var(--nb-paper);
+  --nb-bi-card-line: 1px solid var(--nb-rule);
+  --nb-bi-back: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='20' viewBox='0 0 20 20'%3E%3Cpath d='M12.5 3.5 L5.5 10 L12.5 16.5' fill='none' stroke='%231e1c1a' stroke-width='2.6'/%3E%3Cpath d='M8.5 10 H17.5' stroke='%231e1c1a' stroke-width='1.4'/%3E%3C/svg%3E");
+  --nb-bi-head: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 24'%3E%3Cpath d='M14 12 H74 M126 12 H186' stroke='%237a6e5d' stroke-width='1'/%3E%3Cpath d='M74 12 C74 4 86 4 86 11 C86 17 78 17 78.5 12.5 M126 12 C126 4 114 4 114 11 C114 17 122 17 121.5 12.5' fill='none' stroke='%231e1c1a' stroke-width='1.5' stroke-linecap='round'/%3E%3Crect x='93' y='5' width='14' height='14' fill='%23b23a22' opacity='.85'/%3E%3Cpath d='M96 8 H104 V16 H96 Z M100 8 V16' fill='none' stroke='%23f0e9d8' stroke-width='1'/%3E%3C/svg%3E") center / contain no-repeat;
+  --nb-bi-foot: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 60 30'%3E%3Cpath d='M6 8 H54 V22 L30 14 L6 22 Z' fill='%231e1c1a' opacity='.82'/%3E%3Cpath d='M10 11 H50' stroke='%23f0e9d8' stroke-width='.8' opacity='.7'/%3E%3C/svg%3E") center / auto 100% no-repeat,
+                linear-gradient(var(--nb-ink-soft), var(--nb-ink-soft)) left 0 top 42% / calc(50% - 2.1rem) 2px no-repeat,
+                linear-gradient(var(--nb-ink-soft), var(--nb-ink-soft)) right 0 top 42% / calc(50% - 2.1rem) 2px no-repeat,
+                linear-gradient(var(--nb-rule), var(--nb-rule)) left 0 top 62% / calc(50% - 2.1rem) 1px no-repeat,
+                linear-gradient(var(--nb-rule), var(--nb-rule)) right 0 top 62% / calc(50% - 2.1rem) 1px no-repeat;
 }
 
 /* ---- 내용 페이지 ---- */

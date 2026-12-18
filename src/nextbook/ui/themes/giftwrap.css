@@ -62,6 +62,18 @@
     repeating-linear-gradient(90deg, rgba(31, 59, 44, 0.75) 0 6px, transparent 6px 14px,
                               rgba(242, 196, 109, 0.5) 14px 15px, transparent 15px 22px),
     repeating-linear-gradient(0deg, rgba(31, 59, 44, 0.6) 0 4px, transparent 4px 8px);
+  /* 도서 정보 페이지 (U-11 Step 4): 표지는 전나무빛 그림자, 뒤에 호랑가시 열매·금 방울을 단 전나무 화환과 아래 다홍 리본.
+     내 책장 표시는 선물 꼬리표 종이 아래에 줄무늬 끈, 도서관 칸은 꼬리표 종이. 뒤로는 사탕 줄무늬 화살표(순위 버튼과 같은 꼴).
+     머리 장식은 없음(페이지 제목 머리띠가 그 자리), 바닥 장식은 구분선과 같은 전나무 가지 화환 */
+  --nb-bi-cover-shadow: 3px 8px 16px rgba(31, 59, 44, 0.45);
+  --nb-bi-stage: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 200'%3E%3Ccircle cx='100' cy='100' r='86' fill='none' stroke='%232f5a3a' stroke-width='15' stroke-dasharray='3 4' opacity='.5'/%3E%3Ccircle cx='100' cy='100' r='86' fill='none' stroke='%233b6b45' stroke-width='6' opacity='.55'/%3E%3Cg opacity='.85'%3E%3Ccircle cx='100' cy='14' r='5' fill='%23c8322a'/%3E%3Ccircle cx='161' cy='39' r='5' fill='%23e8c27a'/%3E%3Ccircle cx='186' cy='100' r='5' fill='%23c8322a'/%3E%3Ccircle cx='161' cy='161' r='5' fill='%23e8c27a'/%3E%3Ccircle cx='39' cy='161' r='5' fill='%23e8c27a'/%3E%3Ccircle cx='14' cy='100' r='5' fill='%23c8322a'/%3E%3Ccircle cx='39' cy='39' r='5' fill='%23e8c27a'/%3E%3C/g%3E%3Cpath d='M100 186 C90 176 80 180 84 190 C88 198 96 192 100 186 C104 192 112 198 116 190 C120 180 110 176 100 186 Z' fill='%23b52a22'/%3E%3C/svg%3E") center / contain no-repeat;
+  --nb-bi-badge: repeating-linear-gradient(115deg, #c8322a 0 4px, #f6efe2 4px 7px) 0 100% / 100% 4px no-repeat, var(--nb-tag);
+  --nb-bi-badge-line: 1.5px solid var(--nb-accent);
+  --nb-bi-card: var(--nb-tag);
+  --nb-bi-card-line: 1px solid var(--nb-tag-line);
+  --nb-bi-back: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='20' viewBox='0 0 20 20'%3E%3Cg transform='rotate(-90 10 10)'%3E%3Cpath d='M10 18 V8' stroke='%232b241d' stroke-width='4.2'/%3E%3Cpath d='M10 17.5 V8' stroke='%23fbf6ea' stroke-width='3'/%3E%3Cpath d='M10 17.5 V8' stroke='%23b52a22' stroke-width='3' stroke-dasharray='1.5 1.5'/%3E%3Cpath d='M10 2 L15.5 9 H4.5 Z' fill='%231f3b2c' stroke='%232b241d' stroke-width='0.6' stroke-linejoin='round'/%3E%3C/g%3E%3C/svg%3E");
+  --nb-bi-head: none;
+  --nb-bi-foot: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 350 30' preserveAspectRatio='none'%3E%3Cpath d='M0 8c60 18 120 18 175 6s115-12 175 4' stroke='%232f5a3a' stroke-width='7' stroke-linecap='round' stroke-dasharray='2 3' fill='none'/%3E%3Cpath d='M0 8c60 18 120 18 175 6s115-12 175 4' stroke='%233b6b45' stroke-width='3' fill='none'/%3E%3Ccircle cx='58' cy='20' r='5' fill='%23c8322a'/%3E%3Ccircle cx='130' cy='21' r='5' fill='%23e8c27a'/%3E%3Ccircle cx='210' cy='13' r='5' fill='%23c8322a'/%3E%3Ccircle cx='290' cy='12' r='5' fill='%23e8c27a'/%3E%3C/svg%3E") center / 100% 100% no-repeat;
 }
 
 /* ---- 내용 페이지 ---- */
@@ -124,6 +136,22 @@
   background-color: #a3271f;
   background-image: var(--nb-tartan);
 }
+
+/* 도서 정보 페이지 (U-11 Step 4): 머리 줄('뒤로' + 제목)에 제목 머리띠가 끼면 머리띠가 '뒤로'를 덮고(넓은 화면)
+   휴대폰에서는 상단 바와 이어지지 못해 거의 가려졌다. 이 테마만 제목을 먼저 한 줄 전체로(다른 페이지처럼 종이 위쪽 끝까지),
+   '뒤로'는 머리띠 아래 줄 왼쪽에 둔다. 공통 규칙이 지운 머리띠 안쪽 여백도 되살린다 */
+.st-key-bi_page .st-key-bk_head { flex-wrap: wrap !important; row-gap: 0 !important; }
+.st-key-bi_page .st-key-bk_head [data-testid="stElementContainer"]:has([data-testid="stHeading"]) {
+  order: -1;
+  flex: 1 0 100% !important;
+  width: 100% !important;
+}
+.st-key-bi_page .st-key-bk_head [data-testid="stHeading"] h1 { padding: 3.3rem 1.6rem 1.25rem !important; }
+@media (max-width: 34rem) {
+  .st-key-bi_page .st-key-bk_head [data-testid="stHeading"] h1 { padding: 3.6rem 1.1rem 1.2rem !important; }
+}
+/* 머리 장식이 없으므로(--nb-bi-head: none) 그 자리도 비우지 않는다 ('뒤로'와 표지 사이가 벌어지지 않게) */
+.st-key-bi_page .st-key-bk_body::before { display: none; }
 
 /* 단락 제목: 앞에 작은 선물 상자, 전나무색 */
 [data-testid="stHeading"] h2 {

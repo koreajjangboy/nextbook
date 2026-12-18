@@ -57,6 +57,11 @@ REQUIRED_VARS = (
     "--nb-press-from", "--nb-press-to", "--nb-press-motion", "--nb-press-opacity",
     # 휴대폰 폭 상단 바 (U-7): 바탕(background 값, 맨 아래 층은 불투명한 색)과 아래 선(border 값)
     "--nb-topbar", "--nb-topbar-line",
+    # 도서 정보 페이지 꾸밈 (U-11 Step 4): 큰 표지 그림자(box-shadow 값)·표지 뒤 무대 그림(background 값),
+    # '내 책장에 담긴 책' 표시 바탕·테두리, 도서관 칸 바탕·테두리(border 값), 뒤로 버튼 그림(20px SVG),
+    # 머리 장식(뒤로·제목 아래 가운데, background 값, 없으면 none)·바닥 장식(맨 아래 한 줄, background 값)
+    "--nb-bi-cover-shadow", "--nb-bi-stage", "--nb-bi-badge", "--nb-bi-badge-line",
+    "--nb-bi-card", "--nb-bi-card-line", "--nb-bi-back", "--nb-bi-head", "--nb-bi-foot",
 )
 
 
