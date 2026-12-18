@@ -175,7 +175,7 @@ def check_new_library_baseline_all_or_nothing() -> None:
 
 def check_filter() -> None:
     today = date(2026, 12, 16)  # 12/17은 위 검사에서 이미 상한을 넘게 판단함
-    set_profile(interests={"kdc": ["3"], "dtl_kdc": ["00"], "keywords": ["인공지능"]})
+    set_profile(interests={"kdc": ["0", "3"], "keywords": ["인공지능"]})
     novel = book("813")
     ai_novel = book("813", name="인공지능 소설")
     computer = book("004")
@@ -188,10 +188,12 @@ def check_filter() -> None:
     assert result["filtered"] == 2 and result["judged"] == 3, result
     assert statuses()[novel["isbn13"]] == "filtered" and statuses()[no_class["isbn13"]] == "filtered"
 
+    # 예전 관심 세부 주제(interests.dtl_kdc, 12/18 뺌)가 남아 있어도 쓰지 않음
+    assert not prefilter.matches_interests({"class_no": "004"}, {"kdc": ["3"], "dtl_kdc": ["00"], "keywords": []})
     # 관심 설정이 비어 있으면 거르지 않음
-    assert prefilter.matches_interests({"class_no": "813"}, {"kdc": [], "dtl_kdc": [], "keywords": []})
+    assert prefilter.matches_interests({"class_no": "813"}, {"kdc": [], "keywords": []})
     assert prefilter.matches_interests({"class_no": "813"}, None)
-    set_profile(interests={"kdc": [], "dtl_kdc": [], "keywords": []})
+    set_profile(interests={"kdc": [], "keywords": []})
     novel2 = book("813")
     FEED[(LIB, DEC)] = [novel2] + FEED[(LIB, DEC)]
     judge.seen.clear()
@@ -199,17 +201,17 @@ def check_filter() -> None:
     assert judge.seen == [novel2["isbn13"]], judge.seen
 
     # 재생 시나리오의 판단 경로(prefilter.check)는 관심 밖 책도 그대로 넘김
-    set_profile(interests={"kdc": ["3"], "dtl_kdc": [], "keywords": []})
+    set_profile(interests={"kdc": ["3"], "keywords": []})
     raw = {"event_id": "replay-novel", "user_id": USER, "type": "new_arrival",
            "occurred_at": "2026-12-17T09:00:00+09:00", "source": "replay",
            "payload": {"lib_code": LIB, "book": {"isbn13": "9780000999999", "bookname": "소설",
                                                   "class_no": "813"}}}
     assert prefilter.check(validate(raw), ps.load_profile(USER)) is None
-    print("관심 필터 OK (KDC·세부 KDC·키워드 중 하나라도 맞으면 판단, 아니면 LLM 0번, 비어 있으면 거르지 않음, 재생 경로 그대로)")
+    print("관심 필터 OK (KDC 대주제·키워드 중 하나라도 맞으면 판단, 아니면 LLM 0번, 비어 있으면 거르지 않음, 재생 경로 그대로)")
 
 
 def check_limit_and_carry() -> None:
-    set_profile(interests={"kdc": [], "dtl_kdc": [], "keywords": []})
+    set_profile(interests={"kdc": [], "keywords": []})
     day1, day2 = date(2026, 12, 18), date(2026, 12, 19)
     first = [book() for _ in range(5)]
     FEED[(LIB, DEC)] = first + FEED[(LIB, DEC)]
@@ -291,7 +293,7 @@ if __name__ == "__main__":
     try:
         db.migrate()
         set_profile(libraries=[{"lib_code": LIB, "lib_name": "테스트도서관", "priority": 1}],
-                    interests={"kdc": [], "dtl_kdc": [], "keywords": []},
+                    interests={"kdc": [], "keywords": []},
                     read_books=[], wishlist=[], loans=[])
         with mock.patch.object(requests, "get", side_effect=no_network), \
              mock.patch.object(requests, "post", side_effect=no_network), \

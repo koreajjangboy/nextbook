@@ -25,5 +25,7 @@ page = st.navigation([
     st.Page("settings_page.py", title="선호 설정", url_path="settings"),
     st.Page("libraries_page.py", title="주 이용 도서관", url_path="libraries"),
     st.Page("preferences_page.py", title="환경설정", url_path="preferences"),
+    # 메뉴에 없는 페이지: 도서 검색·즐겨찾기의 책 카드에서 연다 (/book?isbn=…)
+    st.Page("book_page.py", title="도서 정보", url_path="book", visibility="hidden"),
 ])
 page.run()

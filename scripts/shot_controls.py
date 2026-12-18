@@ -48,6 +48,8 @@ PAGES = [
     ("libraries_search", "libraries", "search"),  # 이름으로 검색 결과 목록 (DB만 읽음, 정보나루 호출 없음)
     ("libraries_near", "libraries", "near"),
     ("preferences", "preferences", None),
+    ("book", "book?isbn=9788966262472", None),  # 도서 정보(U-11, 메뉴에 없음): 뒤로 버튼 + 자리표시 본문 (정보나루 호출 없음)
+    ("book_none", "book", None),  # ISBN 없음: 안내 + '도서 검색으로' 버튼
     ("settings_dropdown", "settings", "dropdown"),  # '제외할 주제' 고르기 목록을 펼친 모습
 ]
 

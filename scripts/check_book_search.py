@@ -58,8 +58,13 @@ BOOKS = [
     {"bookname": "빌릴 수 있는 책(중복)", "isbn13": "001"},
     {"bookname": "ISBN 없는 책", "isbn13": ""},
     {"bookname": "다음 쪽 책", "isbn13": "005"},
+    # 도서 정보 페이지(U-11) 확인용: ISBN13 모양, 표지 주소 있음. 이름에 '책'이 없어 위 검색들에는 걸리지 않음
+    {"bookname": "정보 페이지 시험", "authors": "정", "isbn13": "9788966262472",
+     "bookImageURL": "http://image.example.kr/cover.jpg"},
 ]
+INFO_ISBN = "9788966262472"
 HOLDERS = {  # (ISBN, 지역) → 소장 도서관. "fail"이면 조회 실패
+    (INFO_ISBN, 11): ["L1"],
     ("001", 11): ["L1", "X9"], ("001", 31): ["L3"],
     ("002", 11): ["L2"],
     ("004", 31): "fail",
@@ -70,6 +75,7 @@ EXISTS = {  # (도서관, ISBN) → (소장, 대출 가능). "fail"이면 조회
     ("L2", "002"): (True, False),
     ("L3", "004"): "fail",
     ("L1", "005"): (True, True),
+    ("L1", INFO_ISBN): (True, True),
 }
 http_calls: list[str] = []
 exist_calls: list[tuple] = []
@@ -93,6 +99,16 @@ def fake_holding(isbn13, region, **kwargs):
     if found == "fail":
         raise library_api.LibraryAPIError("가짜 실패")
     return [{"libCode": c} for c in found]
+
+
+detail_calls: list[str] = []
+DETAIL = {INFO_ISBN: {"bookname": "정보 페이지 시험 ", "authors": "정 지음", "publisher": "시험출판",
+                      "publication_year": "2024", "isbn13": INFO_ISBN}}  # 표지 주소는 book_detail이 지우고 줌
+
+
+def fake_book_detail(isbn13):
+    detail_calls.append(isbn13)
+    return dict(DETAIL.get(isbn13, {}))
 
 
 def fake_book_exists(lib_code, isbn13):
@@ -283,6 +299,171 @@ def check_favorites() -> None:
     print("즐겨찾기 메뉴 OK (도서관별 상태·권수 요약, 소장 안 함도 표시, 해제해도 화면에 남고 다시 누르면 되돌림)")
 
 
+def calls() -> int:
+    return len(exist_calls) + len(holder_calls) + len(detail_calls)
+
+
+def info_text(at) -> str:
+    return "\n".join(m.value for m in at.markdown)
+
+
+def check_book_top() -> None:
+    """U-11 Step 2: 도서 정보 윗부분 (표지·제목·서지·내 책장 표시), 정보나루 호출 횟수."""
+    PROFILE["wishlist"] = []
+    detail_calls.clear()  # 앞의 check_book_page(주소로 바로 열기)에서 부른 것
+    # 1) 검색에서 (표지 있음, 즐겨찾기 안 됨): 큰 표지 그림, 제목·지은이, 담기 버튼 → 누르면 표시. 상세 호출 0번
+    at = AppTest.from_file(APP, default_timeout=60)
+    at.run()
+    at = at.switch_page("book_search_page.py").run()
+    at = at.text_input(key="b_q").set_value("정보 페이지").run()
+    before = calls()
+    at = at.button(key="b_open_cover_0").click().run()
+    assert not at.exception, at.exception
+    text = info_text(at)
+    assert '<div class="nb-bookinfo-cover"><img class="nb-book-cover" src="https://image.example.kr/cover.jpg"' in text, text
+    assert '<p class="nb-bookinfo-meta">정</p>' in text, "검색 결과의 지은이 (출판사·연도는 없어도 상세를 부르지 않음)"
+    assert "내 책장에 담긴 책" not in text and [b for b in at.button if b.key == "bk_fav_add"]
+    at = at.button(key="bk_fav_add").click().run()
+    assert not at.exception, at.exception
+    assert [b["isbn13"] for b in PROFILE["wishlist"]] == [INFO_ISBN]
+    saved = PROFILE["wishlist"][0]
+    assert saved["title"] == "정보 페이지 시험" and "bookImageURL" not in saved, "표지 주소는 저장하지 않음"
+    assert "내 책장에 담긴 책" in info_text(at) and not [b for b in at.button if b.key == "bk_fav_add"], "같은 자리가 표시로"
+    assert at.session_state["b_profile"]["wishlist"] == PROFILE["wishlist"]
+    assert calls() == before, ("검색에서 넘어오면 정보나루 0번", detail_calls)
+    # 뒤로 → 검색 결과 그대로, 카드의 즐겨찾기 버튼도 선택됨
+    at = at.button(key="bk_back_btn").click().run()
+    assert at.title[0].value == "도서 검색" and fav_keys(at) == [f"b_fav_on_{INFO_ISBN}"], fav_keys(at)
+    # 2) 즐겨찾기에서 (표지 없음, 즐겨찾기 됨): 테마 빈 표지에 제목, 표시
+    at = at.switch_page("favorites_page.py").run()
+    at = at.button(key="b_open_title_0").click().run()
+    text = info_text(at)
+    assert '<div class="nb-bookinfo-cover"><div class="nb-book-cover nb-book-cover-none" aria-hidden="true"><span>정보 페이지 시험</span>' in text, text
+    assert "내 책장에 담긴 책" in text and not detail_calls, "즐겨찾기에서 와도 상세 0번 (즐겨찾기 화면 자체의 대출 조회는 기존 동작)"
+    print("도서 정보 윗부분 OK (검색: 표지 그림·담기 버튼 → 표시, 표지 주소 저장 안 함 / 즐겨찾기: 빈 표지·표시, 정보나루 0번)")
+
+    # 3) 주소로 바로 (프로필에 제목뿐): 빠진 서지를 상세 1번으로 채움, 다시 그려도 더 묻지 않음
+    PROFILE["wishlist"] = [{"isbn13": INFO_ISBN, "title": "정보 페이지 시험"}]
+    detail_calls.clear()
+    at = AppTest.from_file(APP, default_timeout=60)
+    at.run()
+    at = at.switch_page("book_page.py")
+    at.query_params["isbn"] = INFO_ISBN
+    at = at.run()
+    assert not at.exception, at.exception
+    text = info_text(at)
+    assert '<p class="nb-bookinfo-meta">정 지음 · 시험출판 · 2024</p>' in text, text
+    assert ">정보 페이지 시험</h2>" in text and "nb-book-cover-none" in text and "내 책장에 담긴 책" in text
+    at = at.run()
+    assert detail_calls == [INFO_ISBN], ("주소로 바로 열면 상세 1번 이하", detail_calls)
+    # 4) 주소로 바로 (프로필에 없음): 제목까지 상세로, 담기 버튼 → 표시
+    PROFILE["wishlist"] = []
+    detail_calls.clear()
+    at = AppTest.from_file(APP, default_timeout=60)
+    at.run()
+    at = at.switch_page("book_page.py")
+    at.query_params["isbn"] = INFO_ISBN
+    at = at.run()
+    assert ">정보 페이지 시험</h2>" in info_text(at), "상세 제목(끝 공백 없이)"
+    at = at.button(key="bk_fav_add").click().run()
+    assert PROFILE["wishlist"][0]["publisher"] == "시험출판" and "내 책장에 담긴 책" in info_text(at)
+    assert detail_calls == [INFO_ISBN], detail_calls
+    # 5) 프로필에 서지가 다 있으면 0번, 상세가 실패해도 화면은 뜸 (제목 정보 없음, 다시 묻지 않음)
+    PROFILE["wishlist"] = [{"isbn13": INFO_ISBN, "title": "정보 페이지 시험", "authors": "정",
+                            "publisher": "시험출판", "publication_year": "2024"}]
+    detail_calls.clear()
+    at = AppTest.from_file(APP, default_timeout=60)
+    at.run()
+    at = at.switch_page("book_page.py")
+    at.query_params["isbn"] = INFO_ISBN
+    at = at.run()
+    assert detail_calls == [] and '<p class="nb-bookinfo-meta">정 · 시험출판 · 2024</p>' in info_text(at)
+    PROFILE["wishlist"] = []
+    with mock.patch.object(library_api, "book_detail", side_effect=library_api.LibraryAPIError("가짜 실패")) as failed:
+        at = AppTest.from_file(APP, default_timeout=60)
+        at.run()
+        at = at.switch_page("book_page.py")
+        at.query_params["isbn"] = INFO_ISBN
+        at = at.run().run()
+        assert not at.exception, at.exception
+        assert "제목 정보 없음</h2>" in info_text(at) and failed.call_count == 1
+    # 6) 즐겨찾기 저장 실패 → 이 페이지에 오류, 표시로 바뀌지 않음
+    with mock.patch.object(profile_store, "add_book", side_effect=RuntimeError("DB 없음")):
+        at = at.button(key="bk_fav_add").click().run()
+        assert any("즐겨찾기 저장 실패" in e.value for e in at.error) and "b_error" not in at.session_state
+        assert [b for b in at.button if b.key == "bk_fav_add"]
+    print("주소로 바로 열기 OK (빠진 서지만 상세 1번, 다시 그려도 그대로, 서지가 다 있으면 0번, 상세 실패·저장 실패 안내)")
+
+
+def check_book_page() -> None:
+    """U-11: 책 카드 표지·제목 → 도서 정보(?isbn=) → 뒤로 → 같은 결과 (다시 검색하지 않음). 즐겨찾기도 같음. 주소로 바로 열기."""
+    at = AppTest.from_file(APP, default_timeout=60)
+    at.run()
+    at = at.switch_page("book_search_page.py").run()
+    at = at.text_input(key="b_q").set_value("정보 페이지").run()
+    keys = sorted(b.key for b in at.button if b.key and b.key.startswith("b_open_"))
+    assert keys == ["b_open_cover_0", "b_open_title_0"], keys
+    text = "\n".join(m.value for m in at.markdown)
+    assert 'class="nb-book-title">정보 페이지 시험</strong>' in text and 'src="https://image.example.kr/cover.jpg"' in text
+    before = calls()
+    for kind in ("title", "cover"):
+        at = at.button(key=f"b_open_{kind}_0").click().run()
+        assert not at.exception, at.exception
+        assert at.title[0].value == "도서 정보", [t.value for t in at.title]
+        assert at.query_params.get("isbn") in (INFO_ISBN, [INFO_ISBN]), at.query_params
+        assert at.session_state["bk_book"]["bookImageURL"] == "http://image.example.kr/cover.jpg", "표지 주소도 넘김"
+        text = "\n".join(m.value for m in at.markdown)
+        assert ">정보 페이지 시험</h2>" in text and f"ISBN {INFO_ISBN}" in text, text
+        at = at.button(key="bk_back_btn").click().run()
+        assert not at.exception, at.exception
+        assert at.title[0].value == "도서 검색"
+        assert at.text_input(key="b_q").value == "정보 페이지", "검색어도 그대로"
+        assert {m.label: m.value for m in at.metric} == {"대출 가능": "1권", "대출 중": "0권"}, "같은 결과"
+        assert ">정보 페이지 시험</strong>" in "\n".join(m.value for m in at.markdown)
+    assert calls() == before, "도서 정보 페이지·뒤로는 정보나루를 다시 부르지 않음"
+    # 뒤로 돌아온 뒤에도 메뉴로 다시 들어오면 초기 화면 (기존 규칙 그대로)
+    at = at.switch_page("book_search_page.py").run()
+    assert at.text_input(key="b_q").value == "" and not at.metric
+    print("도서 검색 → 도서 정보 → 뒤로 OK (표지·제목 모두, 검색어·결과 그대로, 다시 검색 안 함, 정보나루 호출 0번)")
+
+    # 즐겨찾기에서: 즐겨찾기 화면으로 돌아옴
+    PROFILE["wishlist"] = [{"isbn13": INFO_ISBN, "title": "정보 페이지 시험"}]
+    at = at.switch_page("favorites_page.py").run()
+    at = at.button(key="b_open_title_0").click().run()
+    assert not at.exception, at.exception
+    assert at.title[0].value == "도서 정보" and f"ISBN {INFO_ISBN}" in "\n".join(m.value for m in at.markdown)
+    at = at.button(key="bk_back_btn").click().run()
+    assert at.title[0].value == "즐겨찾기" and fav_keys(at) == [f"b_fav_on_{INFO_ISBN}"]
+    print("즐겨찾기 → 도서 정보 → 뒤로 OK")
+
+    # 주소로 바로 열기(새 세션 = 새로고침): 제목은 프로필 즐겨찾기에서, 뒤로는 도서 검색(초기 화면)
+    at = AppTest.from_file(APP, default_timeout=60)
+    at.query_params["isbn"] = INFO_ISBN
+    at.run()
+    at = at.switch_page("book_page.py")
+    at.query_params["isbn"] = INFO_ISBN
+    at = at.run()
+    assert not at.exception, at.exception
+    assert at.title[0].value == "도서 정보"
+    text = "\n".join(m.value for m in at.markdown)
+    assert ">정보 페이지 시험</h2>" in text and f"ISBN {INFO_ISBN}" in text, text
+    at = at.button(key="bk_back_btn").click().run()
+    assert at.title[0].value == "도서 검색" and not at.metric
+    PROFILE["wishlist"] = []
+    for bad in (None, "12345", "97889662624x2"):
+        at = AppTest.from_file(APP, default_timeout=60)
+        at.run()
+        at = at.switch_page("book_page.py")
+        if bad:
+            at.query_params["isbn"] = bad
+        at = at.run()
+        assert not at.exception, at.exception
+        assert any("ISBN13" in x.value for x in at.info), [x.value for x in at.info]
+        at = at.button(key="bk_to_search").click().run()
+        assert at.title[0].value == "도서 검색"
+    print("주소로 바로 열기 OK (/book?isbn=, 뒤로는 도서 검색, ISBN 없음·잘못됨은 안내 + 도서 검색 버튼)")
+
+
 def main() -> None:
     db.migrate()
     try:
@@ -290,6 +471,7 @@ def main() -> None:
              mock.patch.object(library_api, "search_books_page", fake_search_books_page), \
              mock.patch.object(library_api, "libraries_holding_book", fake_holding), \
              mock.patch.object(library_api, "book_exists", fake_book_exists), \
+             mock.patch.object(library_api, "book_detail", fake_book_detail), \
              mock.patch.object(library_store, "library_regions", return_value=REGIONS), \
              mock.patch.object(library_store, "library_homepages", return_value=HOMEPAGES), \
              mock.patch.object(profile_store, "load_profile", return_value=PROFILE), \
@@ -300,6 +482,8 @@ def main() -> None:
             check_function()
             check_page()
             check_favorites()
+            check_book_page()
+            check_book_top()
         assert not http_calls, http_calls
         print("외부 호출 0번")
         print("모두 통과")

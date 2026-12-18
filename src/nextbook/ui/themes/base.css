@@ -640,6 +640,115 @@
   -webkit-box-orient: vertical;
   overflow: hidden;
 }
+/* 책 카드의 표지·제목을 누르면 도서 정보 (U-11). 표지·제목(st-key-b_link_*) 위에 투명한 버튼(st-key-b_open_*)을
+   꽉 차게 겹친다. 버튼 글자('… 도서 정보')는 화면에 안 보이고 읽기 도구만 읽음. 마우스를 올리면 제목에 밑줄 */
+[class*="st-key-b_link_"] { position: relative; }
+[class*="st-key-b_link_"] [class*="st-key-b_open_"] {
+  position: absolute !important;
+  inset: 0;
+  z-index: 1;
+  margin: 0 !important;
+}
+[data-testid="stMainBlockContainer"] [class*="st-key-b_open_"] button,
+[data-testid="stMainBlockContainer"] [class*="st-key-b_open_"] button:hover,
+[data-testid="stMainBlockContainer"] [class*="st-key-b_open_"] button:active {
+  width: 100% !important;
+  height: 100% !important;
+  min-height: 0 !important;
+  padding: 0 !important;
+  border: none !important;
+  box-shadow: none !important;
+  background: transparent !important;
+  transform: none !important;
+}
+[class*="st-key-b_open_"] button p,
+[class*="st-key-b_open_"] button div { font-size: 0 !important; color: transparent !important; }
+[data-testid="stMainBlockContainer"] [class*="st-key-b_open_"] button:focus-visible {
+  outline: 2px solid var(--nb-accent) !important;
+  outline-offset: 2px;
+}
+[class*="st-key-b_link_title_"]:hover .nb-book-title { text-decoration: underline; text-underline-offset: 0.2em; }
+[class*="st-key-b_link_cover_"]:hover .nb-book-cover { outline: 2px solid var(--nb-accent); outline-offset: 1px; }
+
+/* 도서 정보 페이지 (U-11): 위쪽 뒤로 버튼 + 제목은 휴대폰에서도 한 줄, 본문은 화면 가운데 (넓은 화면에서도 책 한 권 폭) */
+.st-key-bk_head { flex-wrap: nowrap !important; gap: 0.75rem !important; }
+.st-key-bk_head [data-testid="stHeading"] h1 { padding: 0 !important; }
+.st-key-bk_body {
+  max-width: 34rem;
+  margin: 0 auto;
+  text-align: center;
+  align-items: center;
+}
+.st-key-bk_body [data-testid="stMarkdownContainer"],
+.st-key-bk_body [data-testid="stCaptionContainer"],
+.st-key-bk_body [data-testid="stMarkdownContainer"] p { text-align: center !important; }
+[data-testid="stMainBlockContainer"] .nb-bookinfo-title {
+  color: var(--nb-ink);
+  font-family: var(--nb-font-title);
+  font-size: 1.5rem;
+  line-height: 1.35;
+  word-break: keep-all;
+  padding: 0.75rem 0 0.25rem;
+}
+[data-testid="stMainBlockContainer"] .nb-bookinfo-isbn { color: var(--nb-ink-soft); font-size: 0.9rem; margin: 0; }
+/* 도서 정보 윗부분 (Step 2): 가운데 세로 줄로 큰 표지 → 제목 → 서지 → ISBN → 내 책장 표시(또는 담기 버튼).
+   표지는 책 카드와 같은 .nb-book-cover(그림 또는 테마 빈 표지)를 감싼 칸 폭만 키운다 (휴대폰 약 9rem, 넓은 화면 11rem) */
+.st-key-bk_top { align-items: center; gap: 0.5rem !important; }
+.st-key-bk_top [data-testid="stElementContainer"] { width: 100% !important; display: flex; justify-content: center; }
+.st-key-bk_top [data-testid="stElementContainer"] > * { width: auto; max-width: 100%; }
+.st-key-bk_top [data-testid="stMarkdown"] { width: 100%; }
+[data-testid="stMainBlockContainer"] .nb-bookinfo-cover {
+  width: clamp(8.5rem, 40vw, 11rem);
+  margin: 0.5rem auto 0.25rem;
+}
+[data-testid="stMainBlockContainer"] .nb-bookinfo-cover .nb-book-cover {
+  box-shadow: 4px 6px 14px color-mix(in srgb, var(--nb-ink) 32%, transparent);
+}
+[data-testid="stMainBlockContainer"] .nb-bookinfo-cover .nb-book-cover-none {
+  padding: 1rem 0.8rem;
+  font-size: 1.05rem;
+  line-height: 1.4;
+}
+[data-testid="stMainBlockContainer"] .nb-bookinfo-cover .nb-book-cover-none span { -webkit-line-clamp: 6; }
+[data-testid="stMainBlockContainer"] .nb-bookinfo-meta {
+  color: var(--nb-ink-soft);
+  font-size: 0.95rem;
+  line-height: 1.5;
+  word-break: keep-all;
+  margin: 0 0 0.15rem;
+}
+/* '내 책장에 담긴 책': 테마 즐겨찾기 그림(--nb-fav-on) + 글자, 강조색 테두리의 알약 모양 표시 (버튼 아님) */
+[data-testid="stMainBlockContainer"] .nb-bookinfo-fav {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  margin: 0.35rem 0 0;
+  padding: 0.4rem 1.1rem;
+  border: 1.5px solid var(--nb-accent);
+  border-radius: 999px;
+  background: var(--nb-paper);
+  color: var(--nb-ink);
+  font-family: var(--nb-font-title);
+  font-weight: 700;
+}
+[data-testid="stMainBlockContainer"] .nb-bookinfo-fav-icon {
+  width: 1.25rem;
+  height: 1.25rem;
+  flex: 0 0 1.25rem;
+  background: var(--nb-fav-on) center / 100% 100% no-repeat;
+}
+/* '내 책장에 담기' 버튼: 공통 버튼 테마 그대로, 앞에 선택 안 됨 그림(--nb-fav-off). 표시와 같은 자리·비슷한 크기 */
+.st-key-bk_fav_add { margin-top: 0.35rem; }
+.st-key-bk_fav_add button { padding-left: 1.1rem !important; padding-right: 1.1rem !important; }
+.st-key-bk_fav_add button p { display: inline-flex; align-items: center; gap: 0.45rem; font-weight: 700; }
+.st-key-bk_fav_add button p::before {
+  content: "";
+  width: 1.25rem;
+  height: 1.25rem;
+  flex: 0 0 1.25rem;
+  background: var(--nb-fav-off) center / 100% 100% no-repeat;
+}
+
 .st-key-b_metric_available [data-testid="stMetricValue"],
 .st-key-b_metric_available [data-testid="stMetricValue"] div { color: var(--nb-ok); }
 .st-key-b_metric_on_loan [data-testid="stMetricValue"],
