@@ -259,7 +259,7 @@ src/nextbook/           에이전트와 처리 흐름
   ui/                     화면 모듈과 테마 CSS
 sql/                    마이그레이션 (001_init.sql ~ 004_library_arrival_support.sql)
 data/profiles/          선호 프로필 (demo.json 예시, video.json 영상용, sample.json 검사용, 형식은 README.md)
-data/events/            재생용 이벤트 시나리오 (demo_basic.json, 보류 demo_hold.json, 영상용 video_basic.json·video_again.json)
+data/events/            재생용 이벤트 시나리오 (demo_basic.json, 보류 demo_hold.json, 영상용 video_basic.json·video_again.json·video_settings.json)
 data/example_cache/     재현용 정보나루 응답 (커밋함, 책표지 URL 제외)
 data/cache/             실행 중 생기는 정보나루 응답 캐시 (커밋 안 함)
 scripts/                점검(check_*.py), 실행 기록·개인화 비교, 예시 데이터 스크립트
