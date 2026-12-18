@@ -47,9 +47,10 @@ NONE_HELD = "주 이용 도서관 중 이 책을 가진 곳이 없어요."
 
 
 def valid_isbn(value: str | None) -> str | None:
-    """주소의 isbn 값이 ISBN13(숫자 13자리, 하이픈·공백은 무시)이면 숫자만 돌려주고 아니면 None."""
+    """주소의 isbn 값이 ISBN13(숫자 13자리, 하이픈·공백은 무시)이면 숫자만 돌려주고 아니면 None.
+    숫자는 ASCII 0~9만 (str.isdigit은 전각 숫자·위 첨자도 참이라 isascii를 함께 본다)."""
     digits = "".join(str(value or "").replace("-", "").split())
-    return digits if len(digits) == 13 and digits.isdigit() else None
+    return digits if len(digits) == 13 and digits.isascii() and digits.isdigit() else None
 
 
 def _profile() -> dict | None:
