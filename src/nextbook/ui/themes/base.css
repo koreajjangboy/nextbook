@@ -596,6 +596,50 @@
 [class*="st-key-b_fav_"] button p,
 [class*="st-key-b_fav_"] button div { font-size: 0 !important; color: transparent !important; }
 [class*="st-key-b_fav_"] button:not(:disabled):hover { transform: scale(1.12); }
+/* 책 카드 왼쪽의 책 표지 (도서 검색). 표지 칸은 표지 폭만큼만, 나머지 칸(제목·도서관 줄)이 남은 폭을 다 쓴다.
+   나머지 칸 안에 즐겨찾기 버튼이 있어 위의 '버튼이 든 칸' 규칙에도 걸리므로 여기서 다시 넓힌다.
+   표지 주소가 없는 책은 테마 표지 색·질감(--nb-cover*)에 제목을 적은 빈 표지 */
+[data-testid="stColumn"]:has(.nb-book-cover) {
+  flex: 0 0 var(--nb-book-cover-w) !important;
+  width: var(--nb-book-cover-w) !important;
+  min-width: var(--nb-book-cover-w) !important;
+}
+[data-testid="stColumn"]:has(.nb-book-cover) + [data-testid="stColumn"] {
+  flex: 1 1 0 !important;
+  width: auto !important;
+  min-width: 0 !important;
+}
+[class*="st-key-b_book_"] { --nb-book-cover-w: 5.25rem; }
+@media (max-width: 640px) { [class*="st-key-b_book_"] { --nb-book-cover-w: 4.25rem; } }
+[data-testid="stMainBlockContainer"] .nb-book-cover {
+  display: block;
+  width: 100%;
+  height: auto;
+  border: 1px solid var(--nb-rule);
+  box-shadow: 2px 3px 6px color-mix(in srgb, var(--nb-ink) 28%, transparent);
+}
+[data-testid="stMainBlockContainer"] .nb-book-cover-none {
+  aspect-ratio: 2 / 3;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0.35rem;
+  overflow: hidden;
+  background-color: var(--nb-cover);
+  background-image: var(--nb-cover-texture);
+  color: var(--nb-cover-ink);
+  font-family: var(--nb-font-title);
+  font-size: 0.7rem;
+  line-height: 1.3;
+  text-align: center;
+  word-break: keep-all;
+}
+[data-testid="stMainBlockContainer"] .nb-book-cover-none span {
+  display: -webkit-box;
+  -webkit-line-clamp: 5;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
 .st-key-b_metric_available [data-testid="stMetricValue"],
 .st-key-b_metric_available [data-testid="stMetricValue"] div { color: var(--nb-ok); }
 .st-key-b_metric_on_loan [data-testid="stMetricValue"],

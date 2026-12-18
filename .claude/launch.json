@@ -6,6 +6,12 @@
       "runtimeExecutable": "uv",
       "runtimeArgs": ["run", "streamlit", "run", "app/streamlit_app.py", "--server.headless", "true", "--server.port", "8510"],
       "port": 8510
+    },
+    {
+      "name": "nextbook-app-cache",
+      "runtimeExecutable": "cmd",
+      "runtimeArgs": ["/c", "set DATA4LIBRARY_MODE=cache&& uv run streamlit run app/streamlit_app.py --server.headless true --server.port 8511"],
+      "port": 8511
     }
   ]
 }
