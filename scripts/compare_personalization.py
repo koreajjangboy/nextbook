@@ -3,7 +3,7 @@
 data/events/demo_basic.json의 이벤트 7건을 아래 네 경우로 각각 재생한다 (처리 흐름은 재생기와 같음:
 replay.process → 사전 필터 → 에이전트 판단).
   기준  data/profiles/demo.json 그대로
-  (가)  관심 주제에서 사회과학(KDC 3) 제거. 화면(settings._apply_prefs)과 같이 그 아래 세부 주제(31, 32)도 함께 지움
+  (가)  관심 주제에서 사회과학(KDC 3) 제거
   (나)  알림 강도 normal → active
   (다)  제외 키워드에 '자본주의' 추가
 
@@ -58,10 +58,9 @@ REAL_NOTE = ("실제 모델 실행 결과입니다. 모델의 판단은 실행�
 
 
 def remove_interest_topic(profile: dict, code: str = "3") -> dict:
-    """(가) 관심 대주제를 뺀다. 화면(settings._apply_prefs)처럼 그 대주제에 속한 관심 세부 주제도 지운다."""
+    """(가) 관심 대주제를 뺀다."""
     interests = profile["interests"]
     interests["kdc"] = [c for c in interests.get("kdc", []) if str(c) != code]
-    interests["dtl_kdc"] = [c for c in interests.get("dtl_kdc", []) if str(c)[:1] != code]
     return profile
 
 
@@ -82,8 +81,8 @@ def add_exclude_keyword(profile: dict, keyword: str = "자본주의") -> dict:
 
 # (id, 제목, 바꾸는 함수, 바뀌어야 하는 설정 경로)
 VARIANTS = [
-    ("no_social_science", "(가) 관심 주제에서 사회과학(KDC 3) 제거 (세부 주제 31·32도 함께)",
-     remove_interest_topic, ("interests.kdc", "interests.dtl_kdc")),
+    ("no_social_science", "(가) 관심 주제에서 사회과학(KDC 3) 제거",
+     remove_interest_topic, ("interests.kdc",)),
     ("alert_active", "(나) 알림 강도 normal → active", set_alert_active, ("alert_level",)),
     ("exclude_capitalism", "(다) 제외 키워드에 '자본주의' 추가", add_exclude_keyword, ("exclude.keywords",)),
 ]

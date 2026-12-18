@@ -18,8 +18,10 @@ REQUIRED_KEYS = (
     "user_id", "reader", "libraries", "interests", "exclude",
     "alert_level", "approval_required", *BOOK_LISTS,
 )
-# 지금은 쓰지 않는 필드 (12/17 결정). 예전에 저장된 프로필에 있어도 불러올 때 무시하고 저장할 때 뺀다.
+# 지금은 쓰지 않는 필드. 예전에 저장된 프로필에 있어도 불러올 때 무시하고 저장할 때 뺀다.
+# goal(독서 목표)은 12/17, interests.dtl_kdc(관심 세부 주제, 화면에 없음)는 12/18 결정
 DROPPED_KEYS = ("goal",)
+DROPPED_INTEREST_KEYS = ("dtl_kdc",)
 # 주 이용 도서관 수는 제한하지 않는다 (12/15 결정). 감지기 호출량은 도서관 수에 비례한다.
 NEARBY_RADIUS_KM = (1, 10)  # 근처 도서관 찾기 반경 범위
 DEFAULT_RADIUS_KM = 3
@@ -79,8 +81,11 @@ def validate_profile(profile: dict) -> None:
 
 
 def without_dropped(profile: dict) -> dict:
-    """쓰지 않는 필드(DROPPED_KEYS)를 뺀 사본. 원본은 바꾸지 않는다."""
-    return {k: v for k, v in profile.items() if k not in DROPPED_KEYS}
+    """쓰지 않는 필드(DROPPED_KEYS, interests의 DROPPED_INTEREST_KEYS)를 뺀 사본. 원본은 바꾸지 않는다."""
+    out = {k: v for k, v in profile.items() if k not in DROPPED_KEYS}
+    if isinstance(out.get("interests"), dict):
+        out["interests"] = {k: v for k, v in out["interests"].items() if k not in DROPPED_INTEREST_KEYS}
+    return out
 
 
 def read_seed(user_id: str) -> dict | None:

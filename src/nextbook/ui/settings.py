@@ -2,7 +2,7 @@
 
 - 선호 설정(render): 관심 주제(대주제 고르기 + 관심 키워드), 제외 조건(제외할 주제 고르기 + 제외 키워드).
   (관심 세부 주제 입력 칸과 제외할 독자 대상은 12/17 뺌,
-  저장된 exclude.add_code는 그대로 두고, interests.dtl_kdc는 화면에서 뺀 대주제에 속한 것만 함께 지움)
+  저장된 exclude.add_code는 그대로 둠. 관심 세부 주제 interests.dtl_kdc는 12/18 판단에서도 뺌)
 - 주 이용 도서관(render_libraries): 등록·우선순위, 찾기 탭 '이름으로 검색' / '근처에서 찾기'(지도와 가까운 순 목록).
   근처 도서관 기준점·반경은 12/17 선호 설정에서 이 페이지(근처에서 찾기)로 옮김.
   등록할 때 그 도서관이 신착 정보를 주는지 한 번 확인해 DB에 남기고(library_store.check_arrival_support, U-2),
@@ -148,16 +148,13 @@ def build_profile(s, part: str | None = None) -> tuple[dict, list[str]]:
 
 def _apply_prefs(s, profile: dict) -> list[str]:
     """선호 설정 페이지 항목을 profile에 넣는다. 입력 오류 목록을 돌려준다 (12/17 숫자 입력 칸을 없애 지금은 늘 빈 목록).
-    관심 세부 주제(interests.dtl_kdc)는 12/17 화면에서 뺐다. 저장된 값은 그대로 두되,
-    사용자가 대주제를 빼면 그 아래 세부 주제도 지운다 (남으면 뺀 주제를 계속 알리는데 사용자는 보거나 지울 수 없음).
+    관심 세부 주제(interests.dtl_kdc)는 12/17 화면에서, 12/18 판단에서도 뺐다 (저장할 때 profile_store가 지움).
     '제외할 주제'는 exclude.dtl_kdc에 그대로 저장한다 (대주제 한 자리 + 예전 두 자리 값).
     제외할 독자 대상(exclude.add_code)도 12/17 화면에서 뺐고, 저장된 값은 그대로 둔다."""
     base = s["s_base"]
     interests = base.get("interests") or {}
-    removed = {str(c) for c in interests.get("kdc", [])} - set(s["s_kdc"])
-    profile["interests"] = {**interests, "kdc": sorted(s["s_kdc"]),
-                            "dtl_kdc": [c for c in interests.get("dtl_kdc", []) if str(c)[:1] not in removed],
-                            "keywords": parse_list(s["s_keywords"])}
+    profile["interests"] = {**interests, "kdc": sorted(s["s_kdc"]), "keywords": parse_list(s["s_keywords"])}
+    profile["interests"].pop("dtl_kdc", None)
     profile["exclude"] = {**(base.get("exclude") or {}),
                           "dtl_kdc": sorted(s["s_ex_kdc"]), "keywords": parse_list(s["s_ex_kw"])}
     return []
