@@ -646,8 +646,19 @@
 [class*="st-key-b_link_"] [class*="st-key-b_open_"] {
   position: absolute !important;
   inset: 0;
+  width: 100% !important;
+  height: 100% !important;
   z-index: 1;
   margin: 0 !important;
+}
+/* 버튼을 감싼 칸(stButton과 그 안 칸, 넓은 화면에서는 도움말 툴팁 칸)도 꽉 차게.
+   없으면 실제 브라우저에서 버튼이 폭 16px·높이 0이 되어 눌리지 않음 (12/18 확인) */
+[class*="st-key-b_open_"] [data-testid="stButton"],
+[class*="st-key-b_open_"] [data-testid="stButton"] > div,
+[class*="st-key-b_open_"] [data-testid="stTooltipIcon"],
+[class*="st-key-b_open_"] [data-testid="stTooltipHoverTarget"] {
+  width: 100% !important;
+  height: 100% !important;
 }
 [data-testid="stMainBlockContainer"] [class*="st-key-b_open_"] button,
 [data-testid="stMainBlockContainer"] [class*="st-key-b_open_"] button:hover,
@@ -691,9 +702,11 @@
   padding: 0.75rem 0 0.25rem;
 }
 [data-testid="stMainBlockContainer"] .nb-bookinfo-isbn { color: var(--nb-ink-soft); font-size: 0.9rem; margin: 0; }
+/* 아래 칸(내 책장 표시·담기 버튼)과 띄움. 마크다운 칸 아래의 Streamlit 음수 여백 때문에 칸 바깥 여백은 먹지 않아 글자 줄에 준다 */
+.st-key-bk_top .nb-bookinfo-isbn { margin-bottom: 0.9rem !important; }
 /* 도서 정보 윗부분 (Step 2): 가운데 세로 줄로 큰 표지 → 제목 → 서지 → ISBN → 내 책장 표시(또는 담기 버튼).
    표지는 책 카드와 같은 .nb-book-cover(그림 또는 테마 빈 표지)를 감싼 칸 폭만 키운다 (휴대폰 약 9rem, 넓은 화면 11rem) */
-.st-key-bk_top { align-items: center; gap: 0.5rem !important; }
+.st-key-bk_top { align-items: center; gap: 0.5rem !important; margin-bottom: 0.75rem; }
 .st-key-bk_top [data-testid="stElementContainer"] { width: 100% !important; display: flex; justify-content: center; }
 .st-key-bk_top [data-testid="stElementContainer"] > * { width: auto; max-width: 100%; }
 .st-key-bk_top [data-testid="stMarkdown"] { width: 100%; }
@@ -702,7 +715,8 @@
   margin: 0.5rem auto 0.25rem;
 }
 [data-testid="stMainBlockContainer"] .nb-bookinfo-cover .nb-book-cover {
-  box-shadow: 4px 6px 14px color-mix(in srgb, var(--nb-ink) 32%, transparent);
+  box-shadow: var(--nb-bi-cover-shadow);  /* 테마마다 (Step 4) */
+  object-fit: contain;  /* Streamlit 기본 scale-down이면 작은 원본(알라딘 108px 등)이 칸보다 작게 남음 */
 }
 [data-testid="stMainBlockContainer"] .nb-bookinfo-cover .nb-book-cover-none {
   padding: 1rem 0.8rem;
@@ -717,16 +731,15 @@
   word-break: keep-all;
   margin: 0 0 0.15rem;
 }
-/* '내 책장에 담긴 책': 테마 즐겨찾기 그림(--nb-fav-on) + 글자, 강조색 테두리의 알약 모양 표시 (버튼 아님) */
+/* '내 책장에 담긴 책': 테마 즐겨찾기 그림(--nb-fav-on) + 글자, 강조색 테두리의 표시 (버튼 아님, 테마 규칙대로 모서리 없음) */
 [data-testid="stMainBlockContainer"] .nb-bookinfo-fav {
   display: inline-flex;
   align-items: center;
   gap: 0.45rem;
-  margin: 0.35rem 0 0;
+  margin: 0;
   padding: 0.4rem 1.1rem;
-  border: 1.5px solid var(--nb-accent);
-  border-radius: 999px;
-  background: var(--nb-paper);
+  border: var(--nb-bi-badge-line);  /* 바탕·테두리는 테마마다 (Step 4) */
+  background: var(--nb-bi-badge);
   color: var(--nb-ink);
   font-family: var(--nb-font-title);
   font-weight: 700;
@@ -738,7 +751,6 @@
   background: var(--nb-fav-on) center / 100% 100% no-repeat;
 }
 /* '내 책장에 담기' 버튼: 공통 버튼 테마 그대로, 앞에 선택 안 됨 그림(--nb-fav-off). 표시와 같은 자리·비슷한 크기 */
-.st-key-bk_fav_add { margin-top: 0.35rem; }
 .st-key-bk_fav_add button { padding-left: 1.1rem !important; padding-right: 1.1rem !important; }
 .st-key-bk_fav_add button p { display: inline-flex; align-items: center; gap: 0.45rem; font-weight: 700; }
 .st-key-bk_fav_add button p::before {
@@ -747,6 +759,128 @@
   height: 1.25rem;
   flex: 0 0 1.25rem;
   background: var(--nb-fav-off) center / 100% 100% no-repeat;
+}
+/* 도서 정보 아랫부분 (Step 3): 주 이용 도서관 목록. 본문 폭(가운데) 안에서 왼쪽 맞춤, 도서관마다 한 칸
+   (왼쪽 이름·거리, 오른쪽 상태 도장). 칸 왼쪽 굵은 선은 책 카드처럼 상태 색, 색만으로 구분하지 않도록 도장 글자는 그대로 */
+.st-key-bk_libs { width: 100%; align-items: stretch !important; gap: 0.6rem !important; text-align: left; }
+.st-key-bk_libs [data-testid="stMarkdownContainer"],
+.st-key-bk_libs [data-testid="stMarkdownContainer"] p { text-align: left !important; }
+[data-testid="stMainBlockContainer"] .nb-bookinfo-libs-title {
+  color: var(--nb-ink);
+  font-family: var(--nb-font-title);
+  font-size: 1.2rem;
+  line-height: 1.4;
+  padding: 0;
+  margin: 0.5rem 0 0;
+}
+/* 마크다운 칸 아래의 Streamlit 음수 여백 때문에 소제목·목록이 아래 칸과 겹쳐 글자 요소에 아래 여백을 준다 (Step 2 ISBN 줄과 같음) */
+.st-key-bk_libs .nb-bookinfo-libs-title,
+.st-key-bk_libs .nb-bookinfo-libs,
+.st-key-bk_libs .nb-bookinfo-libs-none { margin-bottom: 1rem !important; }
+[data-testid="stMainBlockContainer"] .nb-bookinfo-libs { display: flex; flex-direction: column; gap: 0.55rem; }
+[data-testid="stMainBlockContainer"] .nb-bookinfo-lib {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.65rem 0.9rem;
+  border: var(--nb-bi-card-line);  /* 바탕·테두리는 테마마다 (Step 4), 왼쪽 굵은 선만 상태 색 */
+  border-left: 4px solid var(--nb-ink-soft);
+  background: var(--nb-bi-card);
+}
+[data-testid="stMainBlockContainer"] .nb-bookinfo-lib-available {
+  border-left-color: var(--nb-ok);
+  background: linear-gradient(color-mix(in srgb, var(--nb-ok) 9%, transparent),
+                              color-mix(in srgb, var(--nb-ok) 9%, transparent)), var(--nb-bi-card);
+}
+[data-testid="stMainBlockContainer"] .nb-bookinfo-lib-on_loan { border-left-color: var(--nb-busy); }
+[data-testid="stMainBlockContainer"] .nb-bookinfo-lib-unknown { border-left-style: dashed; }
+[data-testid="stMainBlockContainer"] .nb-bookinfo-lib-text { display: flex; flex-direction: column; min-width: 0; }
+[data-testid="stMainBlockContainer"] .nb-bookinfo-lib-name {
+  color: var(--nb-ink);
+  font-family: var(--nb-font-title);
+  font-weight: 700;
+  line-height: 1.4;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+[data-testid="stMainBlockContainer"] .nb-bookinfo-lib-name a.nb-lib-link { color: var(--nb-ink); }
+[data-testid="stMainBlockContainer"] .nb-bookinfo-lib-name a.nb-lib-link:hover { color: var(--nb-accent); }
+[data-testid="stMainBlockContainer"] .nb-bookinfo-lib-dist { color: var(--nb-ink-soft); font-size: 0.85rem; line-height: 1.4; }
+[data-testid="stMainBlockContainer"] .nb-bookinfo-lib .nb-status { flex: 0 0 auto; font-size: 0.85rem; padding: 0.1rem 0.55rem; }
+[data-testid="stMainBlockContainer"] .nb-bookinfo-libs-none { color: var(--nb-ink-soft); margin: 0; }
+[data-testid="stMainBlockContainer"] .nb-bookinfo-libs-note {
+  color: var(--nb-ink-soft);
+  font-size: 0.85rem;
+  margin: 0.25rem 0 0;
+  padding-top: 0.6rem;
+  border-top: 1px solid var(--nb-rule);
+}
+/* ---- 도서 정보 페이지 테마 꾸밈 (U-11 Step 4). 페이지 전체가 st-key-bi_page 안에 있다.
+   그림·모양은 테마 변수(--nb-bi-*)로만: 표지 뒤 무대(--nb-bi-stage)와 그림자, 내 책장 표시·담기 버튼,
+   도서관 칸(위 규칙), 뒤로 버튼 화살표(--nb-bi-back), 머리 장식(뒤로·제목 아래 가운데)·바닥 장식(맨 아래 한 줄).
+   장식은 본문 칸(bk_body)의 앞뒤 가상 요소라 Python 요소가 늘지 않고 누르기도 막지 않는다 */
+/* 뒤로 버튼: 테두리 옅은 작은 버튼 + 테마 화살표 그림, 글자는 '뒤로' */
+.st-key-bi_page .st-key-bk_back_btn [data-testid^="stBaseButton-"] {
+  min-height: 2.25rem;
+  padding: 0.2rem 0.75rem 0.2rem 0.5rem;
+  border-color: var(--nb-rule);
+  background: transparent;
+}
+.st-key-bi_page .st-key-bk_back_btn [data-testid^="stBaseButton-"]:hover,
+.st-key-bi_page .st-key-bk_back_btn [data-testid^="stBaseButton-"]:focus-visible {
+  border-color: var(--nb-ink);
+  background: var(--nb-paper-deep);
+}
+.st-key-bi_page .st-key-bk_back_btn button p { display: inline-flex; align-items: center; gap: 0.3rem; white-space: nowrap; }
+.st-key-bi_page .st-key-bk_back_btn button p::before {
+  content: "";
+  width: 1.15rem;
+  height: 1.15rem;
+  flex: 0 0 1.15rem;
+  background: var(--nb-bi-back) center / 100% 100% no-repeat;
+}
+/* 머리 장식(본문 맨 앞, 가운데 작은 띠)과 바닥 장식(본문 맨 뒤, 본문 폭 한 줄) */
+.st-key-bi_page .st-key-bk_body::before,
+.st-key-bi_page .st-key-bk_body::after {
+  content: "";
+  display: block;
+  flex: 0 0 auto;
+  pointer-events: none;
+}
+.st-key-bi_page .st-key-bk_body::before {
+  width: min(13rem, 70%);
+  height: 1.5rem;
+  margin: 0.1rem auto -0.25rem;
+  background: var(--nb-bi-head);
+}
+.st-key-bi_page .st-key-bk_body::after {
+  align-self: stretch;
+  height: 1.9rem;
+  margin-top: 0.5rem;
+  background: var(--nb-bi-foot);
+}
+/* 표지 뒤 무대: 표지보다 넓은 칸에 테마 그림(후광·먹 산수·무늬 인쇄·화환). 표지 칸 안에서만 쌓이게(isolation) */
+.st-key-bi_page .nb-bookinfo-cover { position: relative; isolation: isolate; margin-top: 1.1rem; margin-bottom: 0.9rem; }
+.st-key-bi_page .nb-bookinfo-cover::before {
+  content: "";
+  position: absolute;
+  inset: -1.1rem -3.2rem -0.9rem;
+  z-index: -1;
+  pointer-events: none;
+  background: var(--nb-bi-stage);
+}
+/* 내 책장에 담기 버튼: 표시와 같은 자리, 강조색 테두리 + 종이 바탕. 마우스를 올리면 담긴 표시의 테마 바탕 */
+.st-key-bi_page .st-key-bk_fav_add [data-testid^="stBaseButton-"] {
+  border-color: var(--nb-accent);
+  background: var(--nb-paper);
+}
+.st-key-bi_page .st-key-bk_fav_add [data-testid^="stBaseButton-"]:hover,
+.st-key-bi_page .st-key-bk_fav_add [data-testid^="stBaseButton-"]:focus-visible { background: var(--nb-bi-badge); }
+/* 휴대폰(34rem 이하): 표지 무대가 종이 밖으로 나가지 않게 옆 폭을 줄임. 상단 바(3rem)는 종이 위쪽 여백(3.5rem) 위에 있어
+   머리 줄과 겹치지 않음 (선물 포장은 제목 머리띠가 상단 바와 이어지도록 테마 CSS에서 머리 줄 순서를 바꿈) */
+@media (max-width: 34rem) {
+  .st-key-bi_page .nb-bookinfo-cover::before { inset: -0.9rem -2.2rem -0.8rem; }
 }
 
 .st-key-b_metric_available [data-testid="stMetricValue"],
