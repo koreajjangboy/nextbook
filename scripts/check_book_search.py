@@ -61,10 +61,15 @@ BOOKS = [
     # 도서 정보 페이지(U-11) 확인용: ISBN13 모양, 표지 주소 있음. 이름에 '책'이 없어 위 검색들에는 걸리지 않음
     {"bookname": "정보 페이지 시험", "authors": "정", "isbn13": "9788966262472",
      "bookImageURL": "http://image.example.kr/cover.jpg"},
+    # 도서 정보 페이지 주 이용 도서관 목록(Step 3) 확인용: L1 대출 가능, L2 대출 중, L3 확인 못 함, L4 소장 안 함
+    {"bookname": "도서관 상태 시험", "authors": "상", "isbn13": "9790000000011"},
 ]
 INFO_ISBN = "9788966262472"
+LIBS_ISBN = "9790000000011"
+NONE_ISBN = "9790000000028"  # 주 이용 도서관 어디에도 없음
 HOLDERS = {  # (ISBN, 지역) → 소장 도서관. "fail"이면 조회 실패
     (INFO_ISBN, 11): ["L1"],
+    (LIBS_ISBN, 11): ["L1", "L2"], (LIBS_ISBN, 31): ["L3"],
     ("001", 11): ["L1", "X9"], ("001", 31): ["L3"],
     ("002", 11): ["L2"],
     ("004", 31): "fail",
@@ -76,7 +81,10 @@ EXISTS = {  # (도서관, ISBN) → (소장, 대출 가능). "fail"이면 조회
     ("L3", "004"): "fail",
     ("L1", "005"): (True, True),
     ("L1", INFO_ISBN): (True, True),
+    ("L1", LIBS_ISBN): (True, True), ("L2", LIBS_ISBN): (True, False), ("L3", LIBS_ISBN): "fail",
 }
+POINT = {"lat": 37.5665, "lon": 126.9780}  # 기준점 (시험용)
+POINTS = {"L1": (37.5765, 126.9780), "L2": (37.5665, 127.0080)}  # L3·L4는 좌표 없음 → 거리 숨김
 http_calls: list[str] = []
 exist_calls: list[tuple] = []
 holder_calls: list[tuple] = []
@@ -395,6 +403,103 @@ def check_book_top() -> None:
     print("주소로 바로 열기 OK (빠진 서지만 상세 1번, 다시 그려도 그대로, 서지가 다 있으면 0번, 상세 실패·저장 실패 안내)")
 
 
+def open_direct(isbn: str):
+    """새 세션으로 /book?isbn=<isbn> (주소로 바로 열기)."""
+    at = AppTest.from_file(APP, default_timeout=60)
+    at.run()
+    at = at.switch_page("book_page.py")
+    at.query_params["isbn"] = isbn
+    at = at.run()
+    assert not at.exception, at.exception
+    return at
+
+
+def lib_calls() -> int:
+    return len(exist_calls) + len(holder_calls)
+
+
+def check_book_libs() -> None:
+    """U-11 Step 3: 도서 정보 아랫부분 주 이용 도서관 목록 (상태·거리·홈페이지·전날 기준 안내), 정보나루 호출 수."""
+    from nextbook import nearby
+    from nextbook.ui import book_info
+    PROFILE["wishlist"] = []
+    ok, busy = '<span class="nb-status nb-status-available">대출 가능</span>', '<span class="nb-status nb-status-on_loan">대출 중</span>'
+    unknown = '<span class="nb-status nb-status-unknown">확인 못 함</span>'
+    # 1) 도서 검색에서 같은 책을 찾을 때의 호출 수 → 책 카드를 눌러 들어오면 0번 더
+    at = AppTest.from_file(APP, default_timeout=60)
+    at.run()
+    at = at.switch_page("book_search_page.py").run()
+    start = lib_calls()
+    at = at.text_input(key="b_q").set_value("도서관 상태").run()
+    search_cost = lib_calls() - start
+    assert search_cost == 6, ("지역 2곳 소장 목록 + 소장한 L1·L2·L3 bookExist + 지역 모름 L4", search_cost)
+    before = lib_calls()
+    with mock.patch.object(library_store, "library_points", return_value=POINTS), \
+         mock.patch.object(profile_store, "load_profile", side_effect=lambda *a, **k: {**PROFILE, "home_point": POINT}):
+        at = at.button(key="b_open_title_0").click().run()
+        assert not at.exception, at.exception
+        text = info_text(at)
+        assert '<h3 class="nb-bookinfo-libs-title">주 이용 도서관</h3>' in text
+        # 우선순위 순 L1 → L2 → L3, 소장 안 한 L4는 빠짐
+        i1, i2, i3 = text.find(">가 도서관</span>"), text.find(">나 도서관</span>"), text.find(">다 도서관</a>")
+        assert -1 < i1 < i2 < i3, (i1, i2, i3, text)
+        assert "라 도서관" not in text and "소장 안 함" not in text
+        km1 = nearby.distance_km(POINT["lat"], POINT["lon"], *POINTS["L1"])
+        km2 = nearby.distance_km(POINT["lat"], POINT["lon"], *POINTS["L2"])
+        assert (f'<div class="nb-bookinfo-lib nb-bookinfo-lib-available"><div class="nb-bookinfo-lib-text">'
+                f'<span class="nb-bookinfo-lib-name">가 도서관</span><span class="nb-bookinfo-lib-dist">{km1:.1f}km</span></div>{ok}</div>') in text, text
+        assert f'나 도서관</span><span class="nb-bookinfo-lib-dist">{km2:.1f}km</span></div>{busy}' in text
+        assert ('<span class="nb-bookinfo-lib-name"><a class="nb-lib-link" href="https://da.example.kr" target="_blank" '
+                f'rel="noopener">다 도서관</a></span></div>{unknown}') in text, "홈페이지 새 탭 링크, 좌표 없으면 거리만 숨김"
+        assert f'<p class="nb-bookinfo-libs-note">{book_info.LIBS_NOTE}</p>' in text
+        assert lib_calls() == before, ("책 카드에서 들어오면 도서관 조회 0번 더", lib_calls() - before)
+        # 담기 버튼으로 다시 그려도 다시 묻지 않음
+        at = at.button(key="bk_fav_add").click().run()
+        assert lib_calls() == before and "내 책장에 담긴 책" in info_text(at)
+    print(f"주 이용 도서관 목록 OK (우선순위 순 대출 가능·대출 중·확인 못 함, 소장 안 함 빠짐, 거리 {km1:.1f}·{km2:.1f}km, "
+          f"홈페이지 새 탭, 전날 기준 안내 / 도서 검색 {search_cost}번, 카드에서 들어오면 0번 더)")
+
+    # 2) 주소로 바로: 도서 검색에서 그 책 한 권을 확인할 때와 같은 수, 다시 그려도 더 묻지 않음. 기준점 없음 → 거리 숨김
+    PROFILE["wishlist"] = []
+    before = lib_calls()
+    with mock.patch.object(library_store, "library_points", return_value=POINTS) as points:
+        at = open_direct(LIBS_ISBN)
+        direct_cost = lib_calls() - before
+        assert direct_cost == search_cost, (direct_cost, search_cost)
+        text = info_text(at)
+        assert ok in text and busy in text and unknown in text and "nb-bookinfo-lib-dist" not in text, "기준점 없음 → 거리만 숨김"
+        assert not points.called, "기준점이 없으면 좌표도 읽지 않음"
+        at = at.run()
+        assert lib_calls() - before == direct_cost
+    # 좌표를 못 읽어도 거리만 숨기고 목록은 그대로
+    with mock.patch.object(library_store, "library_points", side_effect=RuntimeError("DB 없음")), \
+         mock.patch.object(profile_store, "load_profile", return_value={**PROFILE, "home_point": POINT}):
+        at = open_direct(LIBS_ISBN)
+        text = info_text(at)
+        assert ok in text and "nb-bookinfo-lib-dist" not in text
+    print(f"주소로 바로 열기 OK (도서관 조회 {direct_cost}번 = 도서 검색과 같음, 다시 그려도 그대로, 기준점·좌표 없으면 거리만 숨김)")
+
+    # 3) 모두 소장 안 함 → 안내 문구, 도장 없음. 전날 기준 안내는 그대로
+    at = open_direct(NONE_ISBN)
+    text = info_text(at)
+    assert f'<p class="nb-bookinfo-libs-none">{book_info.NONE_HELD}</p>' in text and "nb-bookinfo-lib " not in text, text
+    assert "nb-status" not in text and book_info.LIBS_NOTE in text
+    # 4) 대출 가능 한 곳뿐 (INFO_ISBN: L1만 소장)
+    at = open_direct(INFO_ISBN)
+    text = info_text(at)
+    assert ok in text and busy not in text and unknown not in text and "나 도서관" not in text
+    # 5) 주 이용 도서관이 없음 / 프로필 못 읽음 → 안내, 조회 0번
+    before = lib_calls()
+    with mock.patch.object(profile_store, "load_profile", return_value={**PROFILE, "libraries": []}):
+        at = open_direct(LIBS_ISBN)
+        assert any("주 이용 도서관이 없습니다" in x.value for x in at.info)
+    with mock.patch.object(profile_store, "load_profile", side_effect=RuntimeError("DB 없음")):
+        at = open_direct(LIBS_ISBN)
+        assert any("프로필을 불러오지 못해" in x.value for x in at.info)
+    assert lib_calls() == before
+    print("모두 소장 안 함 안내·대출 가능만·주 이용 도서관 없음·프로필 못 읽음 OK")
+
+
 def check_book_page() -> None:
     """U-11: 책 카드 표지·제목 → 도서 정보(?isbn=) → 뒤로 → 같은 결과 (다시 검색하지 않음). 즐겨찾기도 같음. 주소로 바로 열기."""
     at = AppTest.from_file(APP, default_timeout=60)
@@ -484,6 +589,7 @@ def main() -> None:
             check_favorites()
             check_book_page()
             check_book_top()
+            check_book_libs()
         assert not http_calls, http_calls
         print("외부 호출 0번")
         print("모두 통과")

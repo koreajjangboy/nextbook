@@ -8,7 +8,17 @@
 본문 윗부분(st-key-bk_top, Step 2): 큰 책 표지(book_search._cover를 그대로, 크기만 base.css에서 키움),
 책 제목, 지은이 · 출판사 · 발행 연도, ISBN, 그 아래 '내 책장에 담긴 책' 표시(프로필 wishlist에 있을 때)
 또는 같은 자리에 '내 책장에 담기' 버튼(누르면 book_search._toggle_fav로 담고 표시로 바뀜).
-주 이용 도서관 목록은 Step 3에서.
+본문 아랫부분(st-key-bk_libs, Step 3): '주 이용 도서관' 소제목, 도서관마다 한 칸(이름 → 홈페이지 새 탭, 기준점에서의 거리,
+상태 도장 대출 가능·대출 중·확인 못 함), 맨 아래 '대출 정보는 전날 기준이에요.' 안내.
+도서 검색 화면처럼 이 책을 소장하지 않은 도서관은 빼고, 모두 소장하지 않으면 안내 문구만.
+거리는 프로필 home_point와 DB의 도서관 좌표(library_store.library_points)로 nearby.distance_km, 소수 한 자리 km.
+기준점이나 그 도서관 좌표가 없으면 거리만 숨긴다.
+
+도서관별 상태 (정보나루 호출이 같은 책을 도서 검색할 때보다 늘지 않게):
+- 책 카드에서 들어오면 그 카드가 이미 확인한 상태(book_search._open_book이 남긴 bk_states) → 0번
+- 주소로 바로 들어오면 book_search.book_states 1번 (지역별 소장 도서관 목록 + 소장한 곳만 bookExist,
+  도서 검색에서 책 한 권을 확인하는 것과 같은 수. library_api 하루 캐시도 그대로 쓰임)
+결과는 세션 bk_states(날짜·ISBN·주 이용 도서관 코드가 키)에 남겨 다시 그려도(담기 버튼 등) 다시 묻지 않는다.
 
 책 정보를 얻는 곳 (정보나루 호출 최소):
 1. 책 카드에서 넘겨받은 책(bk_book) → 정보나루 0번 (빠진 값이 있어도 부르지 않음)
@@ -22,7 +32,7 @@ import html
 
 import streamlit as st
 
-from nextbook import library_api, profile_store
+from nextbook import library_api, library_store, nearby, profile_store
 from nextbook.ui import book_search, theme
 
 DEFAULT_USER = "demo"
@@ -30,6 +40,8 @@ SEARCH_PAGE = "book_search_page.py"
 FAVORITES_PAGE = "favorites_page.py"
 ORIGIN_PAGES = {"search": SEARCH_PAGE, "favorites": FAVORITES_PAGE}
 INFO_FIELDS = ("bookname", "authors", "publisher", "publication_year")  # 화면에 쓰는 서지 (빠지면 상세로 채움)
+LIBS_NOTE = "대출 정보는 전날 기준이에요."
+NONE_HELD = "주 이용 도서관 중 이 책을 가진 곳이 없어요."
 
 
 def valid_isbn(value: str | None) -> str | None:
@@ -142,6 +154,74 @@ def _top(book: dict, profile: dict | None) -> None:
             st.error(st.session_state.pop("bk_error"))
 
 
+def library_states(isbn: str, libraries: list[dict]) -> list[dict]:
+    """주 이용 도서관(우선순위 순)마다 이 책의 상태 (book_search.book_states 결과 모양).
+    책 카드가 남긴 것이나 앞서 물은 것이 세션에 있으면 그대로(0번), 없으면 스피너와 함께 한 번 묻고 남긴다."""
+    libs = sorted(libraries, key=lambda x: x.get("priority") or 99)
+    key = book_search.states_key(isbn, libs)
+    done = st.session_state.setdefault("bk_states", {})
+    if key not in done:
+        try:
+            regions = library_store.library_regions()
+        except Exception:  # DB를 못 읽으면 도서관마다 직접 묻는다 (도서 검색과 같음)
+            regions = {}
+        with st.spinner("주 이용 도서관에서 찾고 있습니다..."):
+            done[key] = book_search.book_states(isbn, libs, regions)
+    return done[key]
+
+
+def distances(profile: dict, codes: list[str]) -> dict[str, float]:
+    """도서관 코드 → 기준점(home_point)에서의 거리(km). 기준점이 없거나 좌표를 못 읽으면 빈 값(거리만 숨김)."""
+    point = profile.get("home_point") or {}
+    lat, lon = point.get("lat"), point.get("lon")
+    if lat is None or lon is None:
+        return {}
+    try:
+        points = library_store.library_points(codes)
+    except Exception:
+        return {}
+    return {code: nearby.distance_km(lat, lon, p[0], p[1]) for code, p in points.items()}
+
+
+def _state_of(lib: dict) -> str:
+    if lib["has_book"] is None:
+        return "unknown"
+    return "available" if lib["loan_available"] else ("on_loan" if lib["has_book"] else "not_held")
+
+
+def _lib_row(lib: dict, status: str, homepages: dict[str, str], km: float | None) -> str:
+    """도서관 한 칸 HTML: 왼쪽에 이름(홈페이지 링크)·거리, 오른쪽에 상태 도장."""
+    dist = f'<span class="nb-bookinfo-lib-dist">{km:.1f}km</span>' if km is not None else ""
+    return (f'<div class="nb-bookinfo-lib nb-bookinfo-lib-{status}">'
+            f'<div class="nb-bookinfo-lib-text"><span class="nb-bookinfo-lib-name">'
+            f'{book_search._lib_link(lib, homepages)}</span>{dist}</div>{book_search._tag(status)}</div>')
+
+
+def _libraries(isbn: str, profile: dict | None) -> None:
+    """본문 아랫부분: 주 이용 도서관별 이 책의 상태."""
+    with st.container(key="bk_libs"):
+        st.markdown('<h3 class="nb-bookinfo-libs-title">주 이용 도서관</h3>', unsafe_allow_html=True)
+        if not profile:
+            st.info("프로필을 불러오지 못해 주 이용 도서관의 대출 상태를 볼 수 없습니다.")
+            return
+        libraries = profile.get("libraries") or []
+        if not libraries:
+            st.info("등록된 주 이용 도서관이 없습니다. '주 이용 도서관' 메뉴에서 먼저 등록하세요.")
+            return
+        states = library_states(isbn, libraries)
+        shown = [(x, _state_of(x)) for x in states if _state_of(x) != "not_held"]  # 소장 안 함은 뺌 (도서 검색과 같음)
+        if shown:
+            codes = [x["lib_code"] for x, _ in shown]
+            homepages = book_search._homepages([{"lib_code": c} for c in codes])
+            km = distances(profile, codes)
+            st.markdown('<div class="nb-bookinfo-libs">'
+                        + "".join(_lib_row(x, status, homepages, km.get(x["lib_code"])) for x, status in shown)
+                        + "</div>", unsafe_allow_html=True)
+        else:
+            st.markdown(f'<p class="nb-bookinfo-libs-none">{NONE_HELD}</p>', unsafe_allow_html=True)
+        st.markdown(f'<p class="nb-bookinfo-libs-note">{LIBS_NOTE}</p>', unsafe_allow_html=True)
+
+
 def render() -> None:
     profile = _profile()
     _head()
@@ -155,4 +235,4 @@ def render() -> None:
                 st.switch_page(SEARCH_PAGE)
             return
         _top(book_for(isbn, profile), profile)
-        st.caption("주 이용 도서관별 대출 상태는 준비 중입니다.")
+        _libraries(isbn, profile)

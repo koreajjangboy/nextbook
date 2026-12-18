@@ -296,16 +296,25 @@ def _cover(book: dict) -> str:
 # 온 화면(bk_from: search/favorites)과 책 정보(bk_book, 검색 결과면 표지 주소 포함)를 남기고 도서 정보 페이지로.
 # 페이지 이동은 콜백에서 할 수 없어(st.switch_page는 콜백 안에서 동작 안 함) 할 일(bk_goto)만 적고
 # 다음 실행의 맨 앞(_goto_book)에서 옮긴다. 돌아올 때는 도서 정보 페이지가 bk_back을 남긴다.
+# 이 카드에서 이미 확인한 주 이용 도서관별 상태(row["libs"])도 bk_states에 남겨, 도서 정보 페이지가 다시 묻지 않게 한다.
 BOOK_PAGE = "book_page.py"
 BOOK_FIELDS = ("isbn13", "bookname", "authors", "publisher", "publication_year", "bookImageURL")
 
 
-def _open_book(book: dict, origin: str) -> None:
-    """책 카드의 표지·제목 버튼 콜백."""
+def states_key(isbn: str, libs: list[dict]) -> str:
+    """도서관별 상태(book_states 결과)를 세션에 남길 때의 키: 날짜(KST, 정보나루는 하루 한 번 갱신) + ISBN +
+    주 이용 도서관 코드(우선순위 순). 주 이용 도서관을 바꾸거나 날짜가 바뀌면 다시 묻는다."""
+    return f"{theme.kst_today().isoformat()}|{isbn}|{','.join(str(x['lib_code']) for x in libs)}"
+
+
+def _open_book(book: dict, origin: str, libs: list[dict] | None = None) -> None:
+    """책 카드의 표지·제목 버튼 콜백. libs: 이 카드의 도서관별 상태 (주 이용 도서관 우선순위 순)."""
     s = st.session_state
     s["bk_book"] = {k: book[k] for k in BOOK_FIELDS if book.get(k)}
     s["bk_from"] = origin
     s["bk_goto"] = book["isbn13"]
+    if libs:
+        s.setdefault("bk_states", {})[states_key(book["isbn13"], libs)] = libs
 
 
 def _goto_book() -> None:
@@ -324,13 +333,14 @@ def _came_back(origin: str) -> bool:
     return False
 
 
-def _link(kind: str, i: int, inner: str, book: dict, act_key: str) -> None:
+def _link(kind: str, i: int, inner: str, row: dict, act_key: str) -> None:
     """inner(HTML) 위에 투명한 '도서 정보' 버튼을 겹쳐 누를 수 있게 한다."""
+    book = row["book"]
     origin = "favorites" if act_key == "f_act" else "search"
     with st.container(key=f"b_link_{kind}_{i}"):
         st.markdown(inner, unsafe_allow_html=True)
         st.button(f"{(book.get('bookname') or '').strip()} 도서 정보", key=f"b_open_{kind}_{i}",
-                  on_click=_open_book, args=(book, origin), help="도서 정보 보기")
+                  on_click=_open_book, args=(book, origin, row.get("libs")), help="도서 정보 보기")
 
 
 def _book_item(i: int, row: dict, homepages: dict[str, str], favorites: set[str] | None = None,
@@ -344,7 +354,7 @@ def _book_item(i: int, row: dict, homepages: dict[str, str], favorites: set[str]
         if "bookImageURL" in b:
             cover_col, body_col = st.columns([0.2, 1], vertical_alignment="top")
             with cover_col:
-                _link("cover", i, _cover(b), b, act_key)
+                _link("cover", i, _cover(b), row, act_key)
             with body_col:
                 _book_body(i, row, homepages, favorites, act_key)
         else:
@@ -358,12 +368,12 @@ def _book_body(i: int, row: dict, homepages: dict[str, str], favorites: set[str]
     title = html.escape((b.get("bookname") or "제목 없음").strip())
     title_html = f'<strong class="nb-book-title">{title}</strong> {_tag(row["status"])}'
     if favorites is None:
-        _link("title", i, title_html, b, act_key)
+        _link("title", i, title_html, row, act_key)
     else:
         on = b["isbn13"] in favorites
         title_col, fav_col = st.columns([1, 0.14], vertical_alignment="top")
         with title_col:
-            _link("title", i, title_html, b, act_key)
+            _link("title", i, title_html, row, act_key)
         fav_col.button("즐겨찾기 해제" if on else "즐겨찾기", key=f"b_fav_{'on' if on else 'off'}_{b['isbn13']}",
                        on_click=_toggle_fav, args=(b, not on, act_key),
                        help="즐겨찾기 해제" if on else "즐겨찾기에 추가")

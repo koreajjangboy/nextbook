@@ -1,4 +1,7 @@
-"""도서 정보 페이지 윗부분(U-11 Step 2)을 실제 브라우저(Playwright, Edge)로 네 경우 × 두 폭 × 테마로 찍고 배치를 잰다.
+"""도서 정보 페이지(U-11 Step 2 윗부분, Step 3 주 이용 도서관 목록)를 실제 브라우저(Playwright, Edge)로
+네 경우 × 두 폭 × 테마로 찍고 배치를 잰다.
+Step 3: 소제목·전날 기준 안내가 있는지, 도서관 칸·상태 도장이 본문 안에 있는지. 거리는 demo 기준점과
+실제 도서관 좌표(public.libraries에서 읽기만 해 임시 스키마에 복사).
 
 네 경우: A 표지 있음·즐겨찾기 안 됨(도서 검색 'UML' → 첫 책 표지 누름) / B 표지 있음·즐겨찾기 됨(A에서 '내 책장에 담기')
          C 표지 없음·즐겨찾기 됨(주소로 바로, demo 즐겨찾기의 책) / D 표지 없음·즐겨찾기 안 됨(주소로 바로, 다른 책)
@@ -59,6 +62,24 @@ MEASURE_JS = """() => {
     meta: (q('.nb-bookinfo-meta') || {}).innerText || null,
     favGap: favEl && q('.nb-bookinfo-isbn') ? box(favEl).top - box(q('.nb-bookinfo-isbn')).bottom : null,
     imgFit: img ? getComputedStyle(img).objectFit : null,
+    // Step 3 주 이용 도서관 목록: 본문 폭 안, 칸마다 이름·거리·도장이 칸 안에, 맨 아래 안내
+    libs: (() => {
+      const sec = box(q('.st-key-bk_libs'));
+      const rows = [...document.querySelectorAll('.nb-bookinfo-lib')].map(r => {
+        const b = r.getBoundingClientRect(), t = r.querySelector('.nb-status').getBoundingClientRect();
+        const d = r.querySelector('.nb-bookinfo-lib-dist');
+        return {left: b.left, right: b.right, tagRight: t.right, tagTop: t.top, top: b.top, bottom: b.bottom,
+                name: r.querySelector('.nb-bookinfo-lib-name').innerText.trim(), dist: d ? d.innerText.trim() : null,
+                status: r.querySelector('.nb-status').innerText.trim(), link: !!r.querySelector('a.nb-lib-link[target="_blank"]')};
+      });
+      const note = q('.nb-bookinfo-libs-note');
+      return {secLeft: sec && sec.left, secRight: sec && sec.right, rows,
+              title: (q('.nb-bookinfo-libs-title') || {}).innerText || null,
+              titleClear: !q('.nb-bookinfo-libs-title') || !rows.length
+                || q('.nb-bookinfo-libs-title').getBoundingClientRect().bottom <= rows[0].top,
+              none: !!q('.nb-bookinfo-libs-none'), note: note ? note.innerText.trim() : null,
+              noteBelow: note && rows.length ? note.getBoundingClientRect().top >= rows[rows.length - 1].bottom : true};
+    })(),
     overflow: document.documentElement.scrollWidth > window.innerWidth + 1,
     viewW: window.innerWidth,
   };
@@ -66,13 +87,21 @@ MEASURE_JS = """() => {
 
 
 def seed() -> None:
+    """demo 주 이용 도서관을 임시 스키마에 넣는다. 좌표·홈페이지는 실제 목록(public.libraries)에서 읽기만 한다 (거리·링크용)."""
     db.migrate()
     demo = json.loads((PROFILE_DIR / "demo.json").read_text(encoding="utf-8"))
+    codes = [lib["lib_code"] for lib in demo.get("libraries") or []]
     with db.connect() as conn:
+        real = {r["lib_code"]: r for r in conn.execute(
+            'SELECT lib_code, homepage, latitude, longitude FROM "public".libraries WHERE lib_code = ANY(%s)',
+            (codes,)).fetchall()}
         conn.execute("DELETE FROM libraries")
         for lib in demo.get("libraries") or []:
-            conn.execute("INSERT INTO libraries (lib_code, lib_name, address, region, synced_at) "
-                         "VALUES (%s, %s, %s, 11, now())", (lib["lib_code"], lib.get("lib_name") or lib["lib_code"], "서울"))
+            r = real.get(lib["lib_code"]) or {}
+            conn.execute("INSERT INTO libraries (lib_code, lib_name, address, homepage, latitude, longitude, region, synced_at) "
+                         "VALUES (%s, %s, %s, %s, %s, %s, 11, now())",
+                         (lib["lib_code"], lib.get("lib_name") or lib["lib_code"], "서울",
+                          r.get("homepage"), r.get("latitude"), r.get("longitude")))
 
 
 def set_profile(theme_id: str) -> None:
@@ -103,6 +132,20 @@ def check(case: str, m: dict) -> list[str]:
         bad.append("표지 그림을 받지 못함")
     if m["marked"] != want_marked:
         bad.append(f"내 책장 표시 {m['marked']} (기대 {want_marked})")
+    libs = m["libs"]
+    if libs["title"] != "주 이용 도서관":
+        bad.append(f"주 이용 도서관 소제목 없음 {libs['title']}")
+    if not libs["titleClear"]:
+        bad.append("소제목이 첫 도서관 칸과 겹침")
+    if libs["note"] != "대출 정보는 전날 기준이에요." or not libs["noteBelow"]:
+        bad.append(f"전날 기준 안내가 없거나 목록 위에 있음 {libs['note']}")
+    if not libs["rows"] and not libs["none"]:
+        bad.append("도서관 칸도 '소장 안 함' 안내도 없음")
+    for r in libs["rows"]:
+        if r["left"] < libs["secLeft"] - 1 or r["right"] > libs["secRight"] + 1 or r["right"] > m["viewW"]:
+            bad.append(f"도서관 칸이 본문 밖 {r['name']}")
+        if r["tagRight"] > r["right"] or r["tagTop"] < r["top"]:
+            bad.append(f"상태 도장이 칸 밖 {r['name']}")
     return bad
 
 
@@ -137,8 +180,10 @@ def main() -> None:
                         page.screenshot(path=str(OUT / f"book_info_{theme_id}_{wname}_{case}.png"), full_page=True)
                         bad = check(case, m)
                         total += bool(bad)
+                        libs = "; ".join(f"{r['name']} {r['dist'] or '-'} {r['status']}{' (링크)' if r['link'] else ''}"
+                                         for r in m["libs"]["rows"]) or ("소장 안 함 안내" if m["libs"]["none"] else "-")
                         print(f"[{theme_id}/{wname}/{case}] 표지 {m['coverW']:.0f}x{m['coverH']:.0f} 그림={m['img']} "
-                              f"'{m['title'][:20]}' / {m['meta']} / {m['fav']}: {', '.join(bad) or 'OK'}")
+                              f"'{m['title'][:20]}' / {m['meta']} / {m['fav']} / 도서관: {libs}: {', '.join(bad) or 'OK'}")
 
                     page.goto(f"http://localhost:{PORT}/search")
                     page.wait_for_timeout(5500)  # 표지 애니메이션
