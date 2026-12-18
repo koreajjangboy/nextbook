@@ -244,6 +244,22 @@ def library_homepages(codes: list[str]) -> dict[str, str]:
     return out
 
 
+def library_points(codes: list[str]) -> dict[str, tuple[float, float]]:
+    """도서관 코드 → (위도, 경도). 도서 정보 페이지의 거리에 쓴다. 좌표가 없거나 목록에 없는 도서관은 빠진다.
+    호출하지 않는다 (DB만 읽음)."""
+    if not codes:
+        return {}
+    with db.connect() as conn:
+        rows = conn.execute("SELECT lib_code, latitude, longitude FROM libraries WHERE lib_code = ANY(%s)",
+                            (list(codes),)).fetchall()
+    out = {}
+    for r in rows:
+        lat, lon = _coord(r["latitude"]), _coord(r["longitude"])
+        if lat is not None and lon is not None:
+            out[r["lib_code"]] = (lat, lon)
+    return out
+
+
 def find_libraries_by_name(name: str, limit: int = 20) -> list[dict]:
     """도서관 이름(부분 일치, 띄어쓰기 무시)으로 전체 지역에서 검색한다."""
     needle = "".join(name.split())

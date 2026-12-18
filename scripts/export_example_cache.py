@@ -1,6 +1,6 @@
 """시연·재현용 예시 캐시를 만든다: data/cache/ → data/example_cache/ (커밋함).
 
-정보나루 키 없이도 예시 프로필(demo)과 예시 시나리오를 재생할 수 있게, 그에 필요한 응답만 고른다.
+정보나루 키 없이도 예시 프로필(demo, 영상용 video)과 예시 시나리오를 재생할 수 있게, 그에 필요한 응답만 고른다.
 - 전국 도서관 목록(libSrch, 조건 없는 페이지): 도서관 목록 DB를 만드는 데 씀
 - 예시 프로필·시나리오에 나오는 ISBN이나 도서관 코드가 들어간 요청
 책표지 URL(bookImageURL)은 저장·재배포가 금지되어 있어 지운다. 인증키는 원래 캐시에도 없다.
@@ -17,8 +17,8 @@ sys.stdout.reconfigure(errors="replace")
 
 from nextbook.config import CACHE_DIR, EVENT_DIR, EXAMPLE_CACHE_DIR, PROFILE_DIR  # noqa: E402
 
-PROFILE = PROFILE_DIR / "demo.json"
-SCENARIOS = sorted(EVENT_DIR.glob("demo_*.json"))
+PROFILES = [PROFILE_DIR / "demo.json", PROFILE_DIR / "video.json"]
+SCENARIOS = sorted([*EVENT_DIR.glob("demo_*.json"), *EVENT_DIR.glob("video_*.json")])
 
 
 def strip_images(value):
@@ -46,7 +46,7 @@ def wanted() -> tuple[set[str], set[str]]:
             for v in value:
                 walk(v)
 
-    for path in [PROFILE, *SCENARIOS]:
+    for path in [*PROFILES, *SCENARIOS]:
         walk(json.loads(path.read_text(encoding="utf-8")))
     return isbns, libs
 

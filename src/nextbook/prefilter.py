@@ -56,19 +56,18 @@ excluded = _excluded  # 도서 검색 화면의 '선호 도서 검색'도 같은
 
 
 def matches_interests(book: dict, interests: dict | None) -> bool:
-    """관심 대주제(KDC 첫 자리)·세부주제(앞 두 자리)·키워드 중 하나라도 맞으면 True.
+    """관심 대주제(KDC 첫 자리)·키워드 중 하나라도 맞으면 True. (관심 세부 주제는 12/18 뺌)
     관심 설정이 모두 비어 있으면 거르지 않는다(True).
 
     실시간 신착 감지에서만 쓴다 (LLM에 보내기 전 거르기). 재생 시나리오의 판단 경로(check)는 그대로다.
     """
     interests = interests or {}
     kdc = [str(c) for c in interests.get("kdc", []) if str(c)]
-    dtl_kdc = [str(c) for c in interests.get("dtl_kdc", []) if str(c)]
     keywords = [k for k in interests.get("keywords", []) if k]
-    if not (kdc or dtl_kdc or keywords):
+    if not (kdc or keywords):
         return True
     class_no = str(book.get("class_no") or "").strip()
-    if class_no and any(class_no.startswith(code) for code in kdc + dtl_kdc):
+    if class_no and any(class_no.startswith(code) for code in kdc):
         return True
     text = " ".join(str(book.get(k) or "") for k in ("bookname", "description", "class_nm"))
     return any(keyword in text for keyword in keywords)

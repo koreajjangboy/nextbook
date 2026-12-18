@@ -5,6 +5,7 @@ DB에 프로필이 없으면 data/profiles/<user_id>.json을 초기 데이터로
 """
 
 import json
+from datetime import date
 
 from psycopg.types.json import Jsonb
 
@@ -17,14 +18,18 @@ REQUIRED_KEYS = (
     "user_id", "reader", "libraries", "interests", "exclude",
     "alert_level", "approval_required", *BOOK_LISTS,
 )
-# 지금은 쓰지 않는 필드 (12/17 결정). 예전에 저장된 프로필에 있어도 불러올 때 무시하고 저장할 때 뺀다.
+# 지금은 쓰지 않는 필드. 예전에 저장된 프로필에 있어도 불러올 때 무시하고 저장할 때 뺀다.
+# goal(독서 목표)은 12/17, interests.dtl_kdc(관심 세부 주제, 화면에 없음)는 12/18 결정
 DROPPED_KEYS = ("goal",)
+DROPPED_INTEREST_KEYS = ("dtl_kdc",)
 # 주 이용 도서관 수는 제한하지 않는다 (12/15 결정). 감지기 호출량은 도서관 수에 비례한다.
 NEARBY_RADIUS_KM = (1, 10)  # 근처 도서관 찾기 반경 범위
 DEFAULT_RADIUS_KM = 3
 # 화면 겉모습 '내 책 고르기' (선택 항목, 없으면 첫 번째). 이름·CSS는 nextbook.ui.theme.THEMES
-# giftwrap은 이벤트 테마: 기간(12/1~12/25)에만 화면에서 고를 수 있고, 기간 밖에서는 기본 테마로 보임
+# giftwrap은 이벤트 테마: 기간(12/1~12/25)에만 화면에서 고를 수 있고, 기간이 끝나면 고르기 전 책으로 보임 (U-8)
 UI_THEMES = ("manuscript", "seonjang", "passport", "giftwrap")
+EVENT_UI_THEMES = ("giftwrap",)  # 기간이 있는 테마 (theme.THEMES의 period와 같아야 함, check_theme.py가 확인)
+NEW_USER_UI_THEME = "passport"  # 신규 사용자의 처음 책 (초기 데이터 파일에 ui_theme이 없으면 이 값, U-8)
 
 
 class ProfileError(ValueError):
@@ -57,6 +62,18 @@ def validate_profile(profile: dict) -> None:
         raise ProfileError(f"nearby_radius_km는 {low}~{high} 사이: {radius!r}")
     if "ui_theme" in profile and profile["ui_theme"] not in UI_THEMES:
         raise ProfileError(f"ui_theme은 {UI_THEMES} 중 하나: {profile['ui_theme']!r}")
+    # 이벤트 테마를 고르기 전 책과 이번 기간 끝 날짜 (선택 항목, ui_theme이 이벤트 테마일 때만)
+    before, until = profile.get("ui_theme_before_event"), profile.get("ui_theme_event_until")
+    if (before is not None or until is not None) and profile.get("ui_theme") not in EVENT_UI_THEMES:
+        raise ProfileError("ui_theme_before_event·ui_theme_event_until은 ui_theme이 이벤트 테마일 때만")
+    regular = tuple(t for t in UI_THEMES if t not in EVENT_UI_THEMES)
+    if before is not None and before not in regular:
+        raise ProfileError(f"ui_theme_before_event는 {regular} 중 하나: {before!r}")
+    if until is not None:
+        try:
+            date.fromisoformat(until)
+        except (TypeError, ValueError):
+            raise ProfileError(f"ui_theme_event_until은 'YYYY-MM-DD': {until!r}") from None
     for name in BOOK_LISTS:
         for book in profile[name]:
             if not book.get("isbn13"):
@@ -64,16 +81,22 @@ def validate_profile(profile: dict) -> None:
 
 
 def without_dropped(profile: dict) -> dict:
-    """쓰지 않는 필드(DROPPED_KEYS)를 뺀 사본. 원본은 바꾸지 않는다."""
-    return {k: v for k, v in profile.items() if k not in DROPPED_KEYS}
+    """쓰지 않는 필드(DROPPED_KEYS, interests의 DROPPED_INTEREST_KEYS)를 뺀 사본. 원본은 바꾸지 않는다."""
+    out = {k: v for k, v in profile.items() if k not in DROPPED_KEYS}
+    if isinstance(out.get("interests"), dict):
+        out["interests"] = {k: v for k, v in out["interests"].items() if k not in DROPPED_INTEREST_KEYS}
+    return out
 
 
 def read_seed(user_id: str) -> dict | None:
-    """초기 데이터 파일 data/profiles/<user_id>.json (쓰지 않는 필드는 뺌). 없으면 None."""
+    """초기 데이터 파일 data/profiles/<user_id>.json (쓰지 않는 필드는 뺌). 없으면 None.
+    화면 테마(ui_theme)가 없으면 신규 사용자 책(NEW_USER_UI_THEME, 독서 여권)으로 채운다."""
     path = PROFILE_DIR / f"{user_id}.json"
     if not path.exists():
         return None
-    return without_dropped(json.loads(path.read_text(encoding="utf-8")))
+    profile = without_dropped(json.loads(path.read_text(encoding="utf-8")))
+    profile.setdefault("ui_theme", NEW_USER_UI_THEME)
+    return profile
 
 
 def load_profile(user_id: str = "sample") -> dict | None:

@@ -53,7 +53,7 @@ RECORD_FORMAT = "nextbook-run-record/1"
 
 WISHLIST_EVENT = "wishlist_available:111009:9788936434120"  # 찜한 책 대출 가능
 READ_EVENT = "new_arrival:111525:9791169095501"             # 이미 읽은 책의 신착
-SETTINGS_EVENT = "new_arrival:111525:9791193482155"         # 관심 세부 주제(경제) 신착
+SETTINGS_EVENT = "new_arrival:111525:9791193482155"         # 관심 주제(사회과학, 경제) 신착
 SETTINGS_VARIANT = "exclude_capitalism"                     # compare_personalization.VARIANTS의 (다)
 
 KINDS = [  # (번호, 파일 이름, 제목)
@@ -520,9 +520,8 @@ def to_markdown(rec: dict) -> str:
     lines += ["", "## 설정 요약", "",
               f"- 주 이용 도서관: " + ", ".join(f"{x['lib_name']}({x['lib_code']})" for x in s["libraries"]),
               f"- 기준점: {s['home_point']}, 근처 반경 {s['nearby_radius_km']}km",
-              f"- 관심 주제: KDC {s['interests'].get('kdc')}, 세부 {s['interests'].get('dtl_kdc')}, "
-              f"키워드 {s['interests'].get('keywords')}",
-              f"- 제외 조건: 부가기호 {s['exclude'].get('add_code')}, 세부 주제 {s['exclude'].get('dtl_kdc')}, "
+              f"- 관심 주제: KDC {s['interests'].get('kdc')}, 키워드 {s['interests'].get('keywords')}",
+              f"- 제외 조건: 부가기호 {s['exclude'].get('add_code')}, 주제 {s['exclude'].get('dtl_kdc')}, "
               f"키워드 {s['exclude'].get('keywords')}",
               f"- 알림 강도: {s['alert_level']}, 승인이 필요한 행동: {s['approval_required']}",
               f"- 읽은 책 {len(s['read_books'])}권, 찜한 책 {len(s['wishlist'])}권, 대출 중 {len(s['loans'])}권"]

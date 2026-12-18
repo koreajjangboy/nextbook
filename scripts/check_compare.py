@@ -1,7 +1,7 @@
 """Step 4-1 검사: scripts/compare_personalization.py (개인화 비교)가 약속을 지키는지 확인한다.
 
 1. 경우마다 설정이 정확히 1개만 다름
-   - (가) 관심 주제: interests.kdc에서 3을 빼고, 화면(settings._apply_prefs)과 똑같이 세부 주제 31·32도 함께 빠짐
+   - (가) 관심 주제: interests.kdc에서 3을 뺌 (화면 settings._apply_prefs의 저장과 같음)
    - (나) alert_level만, (다) exclude.keywords만
    - 두 설정을 한꺼번에 바꾸면 비교 실행이 거부함
 2. 경우마다 새 임시 스키마(compare_*)에서 재생하고, 끝나면(실패해도) 지워짐. NEXTBOOK_DB_SCHEMA는 원래 값으로 돌아옴
@@ -85,7 +85,7 @@ def recording_process(original):
 def check_variants() -> None:
     base = cp.load_base_profile()
     assert base == json.loads((ROOT / "data/profiles/demo.json").read_text(encoding="utf-8"))
-    expected = {"no_social_science": ["interests.dtl_kdc", "interests.kdc"],
+    expected = {"no_social_science": ["interests.kdc"],
                 "alert_active": ["alert_level"], "exclude_capitalism": ["exclude.keywords"]}
     for vid, _, change, paths in cp.VARIANTS:
         variant = cp.make_variant(base, change)
@@ -94,7 +94,7 @@ def check_variants() -> None:
         assert len({p.split(".")[0] for p in diff}) == 1, (vid, diff)
         assert base == cp.load_base_profile(), "기준 프로필을 바꾸지 않음 (깊은 복사)"
     a = cp.make_variant(base, cp.remove_interest_topic)
-    assert a["interests"]["kdc"] == ["5"] and a["interests"]["dtl_kdc"] == ["00"], a["interests"]
+    assert a["interests"]["kdc"] == ["5"] and "dtl_kdc" not in a["interests"], a["interests"]
     assert a["interests"]["keywords"] == base["interests"]["keywords"]
     assert cp.make_variant(base, cp.set_alert_active)["alert_level"] == "active"
     assert cp.make_variant(base, cp.add_exclude_keyword)["exclude"]["keywords"] == ["수험서", "자본주의"]
@@ -107,7 +107,7 @@ def check_variants() -> None:
     screen = copy.deepcopy(base)
     settings._apply_prefs(s, screen)
     assert screen == a, cp.diff_paths(screen, a)
-    print("1. 설정 1개만 다름: (가) interests.kdc·dtl_kdc(화면 저장과 같음, 31·32 함께 빠짐) / (나) alert_level / "
+    print("1. 설정 1개만 다름: (가) interests.kdc(화면 저장과 같음) / (나) alert_level / "
           "(다) exclude.keywords")
 
     # 두 설정을 한꺼번에 바꾸면 실행이 거부함 (실행 전에 막혀 DB를 쓰지 않음)
@@ -158,7 +158,7 @@ def check_run(out_dir: Path) -> None:
     for v in variants.values():
         assert len(v["report"]["handled"]) == 7 and v["profile_matches"] and v["agent_saw_saved_profile"], v["id"]
         assert len(v["comparison"]) == 7
-    assert variants["no_social_science"]["after"] == {"interests.dtl_kdc": ["00"], "interests.kdc": ["5"]}
+    assert variants["no_social_science"]["after"] == {"interests.kdc": ["5"]}
     assert not any(r["differs"] for r in variants["no_social_science"]["comparison"]), "가짜 모델은 설정을 보지 않음"
     assert "개인화 여부와 무관함" in md
 
@@ -180,7 +180,7 @@ def check_run(out_dir: Path) -> None:
     seen = result["_seen_profiles"]
     assert len(seen["baseline"]) == 6 and len(seen["exclude_capitalism"]) == 5, {k: len(v) for k, v in seen.items()}
     assert all(p["alert_level"] == "active" for p in seen["alert_active"])
-    assert all(p["interests"]["dtl_kdc"] == ["00"] for p in seen["no_social_science"])
+    assert all(p["interests"]["kdc"] == ["5"] and "dtl_kdc" not in p["interests"] for p in seen["no_social_science"])
     assert all("자본주의" in p["exclude"]["keywords"] for p in seen["exclude_capitalism"])
     print("4. 가짜 모델 결과: (가) 차이 0건 / (나) 묶음 → 개입 4건(알림 강도 규칙) / (다) 자본주의 신착 → 사전 필터 침묵 1건. "
           "에이전트가 받은 프로필 = 각 경우에 저장한 프로필")

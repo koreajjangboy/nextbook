@@ -1,0 +1,32 @@
+{
+  "description": "영상 5-1용 시나리오: video_basic.json의 첫 신착 『자본주의는 계속 살아남을 것인가?』 1건만 (같은 event_id). 선호 설정에서 제외 키워드 '자본주의'를 넣고 저장한 뒤 --reset으로 재생하면 이 신착의 예전 판단(이번 주 묶음)을 지우고 다시 판단해 사전 필터 excluded로 침묵한다. AI 호출 없음.",
+  "expected": {
+    "new_arrival:111525:9791193482155": "제외 키워드 '자본주의'가 있으면 silent (사전 필터 excluded), 없으면 digest (video_basic.json과 같음)"
+  },
+  "events": [
+    {
+      "event_id": "new_arrival:111525:9791193482155",
+      "user_id": "video",
+      "type": "new_arrival",
+      "occurred_at": "2026-12-18T08:00:00+09:00",
+      "source": "replay",
+      "payload": {
+        "lib_code": "111525",
+        "lib_name": "신대방누리도서관",
+        "book": {
+          "bookname": "자본주의는 계속 살아남을 것인가?",
+          "authors": "울리케 헤르만 지음;강영옥 옮김",
+          "publisher": "갈라파고스",
+          "publication_year": "2025",
+          "isbn13": "9791193482155",
+          "set_isbn13": "",
+          "addition_symbol": "0",
+          "vol": "",
+          "class_no": "322.01",
+          "class_nm": "사회과학 > 경제학 > 경제정책",
+          "reg_date": "2026-12-02"
+        }
+      }
+    }
+  ]
+}

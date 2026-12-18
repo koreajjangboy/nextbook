@@ -106,7 +106,9 @@ def main() -> None:
     assert d["checked_availability"] == {"main": {}, "nearby": None}, d  # 대출 조회 도구를 안 불렀음
     # U-3: 카드와 이유 문장이 같은 조회 결과에서 나오도록 프롬프트가 조회 순서·감지기 사실·같은 결과 사용을 안내
     for rule in ("우선순위 순서대로", "주 이용 도서관 어디에서도 빌릴 수 없을 때만 find_nearby_available",
-                 "payload loan_available은 감지기가 방금 확인한 사실", "알림 카드도 같은 조회 결과로"):
+                 "payload loan_available은 감지기가 방금 확인한 사실", "알림 카드도 같은 조회 결과로",
+                 # 12/18 결정: 관련 있지만 지금 못 빌리는 책은 예약 안내 개입, 보류는 근거가 약할 때만
+                 "대출 중이라는 이유로 hold하지 않습니다", "지금 빌릴 수 있는지는 hold의 이유가 아닙니다"):
         assert rule in judge.JUDGE_PROMPT, rule
     print("판단 기록 OK (근거, 확인한 사실, 호출한 도구, 확인한 대출 사실, 알림 강도, LangSmith 실행 id)")
 
@@ -126,6 +128,32 @@ def main() -> None:
 
     # 묶음은 알린 것으로 세어 다음 신착 알림을 막는다 (반복 한도)
     assert hs.notification_count("sample", "9780000000320") == 1
+
+    # 4. 모델이 판단 결과 없이 끝나면 한 번 더 묻고, 그래도 없으면 JudgeError (12/18 실제 모델에서 한 번 있었음)
+    class Flaky:
+        def __init__(self, inner, misses):
+            self.inner, self.misses, self.calls = inner, misses, 0
+
+        def invoke(self, payload, config=None):
+            self.calls += 1
+            if self.calls <= self.misses:
+                return {"messages": [], "structured_response": None}
+            return self.inner.invoke(payload, config=config)
+
+    once = Flaky(fake_agent("act", False, "다시 물어 받은 판단"), misses=1)
+    from nextbook.events import validate
+    o = judge.judge(validate(event("new_arrival", "9780000000339")), once)
+    assert once.calls == 2 and o.judgment.decision == "act" and o.judgment.reason == "다시 물어 받은 판단", o
+    never = Flaky(fake_agent("act", False, "x"), misses=judge.JUDGE_ATTEMPTS)
+    raw = event("new_arrival", "9780000000347")
+    try:
+        replay.process([raw], judge.make_handler(never))
+        raise AssertionError("JudgeError가 나야 함")
+    except judge.JudgeError:
+        pass
+    assert never.calls == judge.JUDGE_ATTEMPTS
+    assert not hs.is_event_processed("sample", raw["event_id"]), "판단 못 한 이벤트는 다음에 다시 처리"
+    print(f"판단 결과 없음 OK (한 번 더 물어 판단, {judge.JUDGE_ATTEMPTS}번 모두 없으면 JudgeError·처리 완료 표시 안 함)")
 
 
 if __name__ == "__main__":

@@ -1,0 +1,90 @@
+{
+  "user_id": "video",
+  "reader": {
+    "age": "30",
+    "gender": null
+  },
+  "libraries": [
+    {
+      "lib_code": "111009",
+      "lib_name": "서울특별시교육청구로도서관",
+      "address": "서울특별시 구로구 공원로 15",
+      "priority": 1
+    },
+    {
+      "lib_code": "111314",
+      "lib_name": "서울도서관",
+      "address": "서울특별시 중구 세종대로 110",
+      "priority": 2
+    },
+    {
+      "lib_code": "111525",
+      "lib_name": "신대방누리도서관",
+      "address": "서울특별시 동작구 신대방1다길 19",
+      "priority": 3
+    }
+  ],
+  "home_point": {
+    "lat": 37.48525,
+    "lon": 126.90148,
+    "label": "구로디지털단지역"
+  },
+  "nearby_radius_km": 3,
+  "interests": {
+    "kdc": [
+      "0",
+      "3",
+      "5"
+    ],
+    "keywords": [
+      "인공지능",
+      "데이터",
+      "UML"
+    ]
+  },
+  "exclude": {
+    "add_code": [
+      "5",
+      "6"
+    ],
+    "dtl_kdc": [],
+    "keywords": [
+      "수험서"
+    ]
+  },
+  "alert_level": "normal",
+  "approval_required": [
+    "reservation_guide",
+    "email_draft",
+    "kakao_message"
+  ],
+  "ui_theme": "manuscript",
+  "read_books": [
+    {
+      "isbn13": "9791169095501",
+      "title": "셋. 바깥을 향한 열망:우정 예찬",
+      "finished_on": "2026-11-20"
+    }
+  ],
+  "wishlist": [
+    {
+      "isbn13": "9788992649520",
+      "title": "(UML과 Java로 배우는) 객체지향 설계 및 구현 ",
+      "added_on": "2026-12-10"
+    }
+  ],
+  "loans": [
+    {
+      "isbn13": "9791168331754",
+      "title": "(실무에서 사용하는) UML기반의 소프트웨어 아키텍처 설계 =AI시대의 SW아키텍트 입문 필독서 /UML-based software architecture design used in practice ",
+      "lib_code": "111314",
+      "due_date": "2026-12-21"
+    },
+    {
+      "isbn13": "9791156644781",
+      "title": "(객체 지향 설계와 분석을 위한) UML 기초와 응용 ",
+      "lib_code": "111314",
+      "due_date": "2026-12-28"
+    }
+  ]
+}

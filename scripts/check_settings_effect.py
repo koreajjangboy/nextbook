@@ -6,9 +6,9 @@
 
 1. 처음(demo 그대로): 사전 필터 통과 → 에이전트가 get_user_profile로 원래 프로필을 봄 → 묶음 (알림 강도 '보통')
 2. 제외 키워드에 '자본주의' 추가 후 저장: 사전 필터 excluded로 침묵, 에이전트를 부르지 않음
-3. 제외 키워드를 되돌리고 관심 세부 주제·키워드와 알림 강도('적극')를 바꿔 저장: 사전 필터 통과,
+3. 제외 키워드를 되돌리고 관심 대주제·키워드와 알림 강도('적극')를 바꿔 저장: 사전 필터 통과,
    에이전트가 보는 프로필에 바꾼 값이 들어 있음. 같은 가짜 판단(급하지 않은 act)이 이번에는 바로 개입(act)
-4. 제외 세부 주제에 '32' 추가 후 저장: 사전 필터 excluded (KDC 32)로 침묵
+4. 제외할 주제에 '3'(사회과학) 추가 후 저장: 사전 필터 excluded (KDC 3)로 침묵
 앱을 다시 띄우거나 캐시를 지우지 않는다 (사전 필터·판단이 이벤트마다 DB에서 프로필을 새로 읽기 때문).
 
 임시 DB 스키마에서만 쓰고 끝나면 지운다. LLM은 GenericFakeChatModel(정해진 답), 정보나루는 가짜 함수로 대체하고
@@ -86,7 +86,7 @@ class RecordingAgent:
             AIMessage(content="", tool_calls=[{"name": "get_user_profile", "args": {"user_id": USER},
                                                "id": f"p{next(_seq)}"}]),
             AIMessage(content="", tool_calls=[{"name": "Judgment", "id": f"j{next(_seq)}", "args": {
-                "decision": "act", "urgent": False, "reason": "관심 세부 주제(경제학)와 맞는 신착",
+                "decision": "act", "urgent": False, "reason": "관심 주제(사회과학)와 맞는 신착",
                 "evidence": ["KDC 322.01", "신대방누리도서관 신착"]}}]),
         ]))
         result = judge.build_judge_agent(model=model).invoke(inputs, config=config)
@@ -170,7 +170,7 @@ def main() -> None:
         rec = process(raw, agent)
         before = agent.seen_profile()
         assert len(agent.calls) == 1
-        assert before["interests"]["dtl_kdc"] == ["00", "31", "32"], before["interests"]
+        assert "dtl_kdc" not in before["interests"], before["interests"]
         assert before["interests"]["keywords"] == ["인공지능", "데이터"]
         assert before["exclude"]["keywords"] == ["수험서"] and before["alert_level"] == "normal"
         assert rec["decision"] == "digest" and rec["detail"]["stage"] == "agent", rec
@@ -194,7 +194,6 @@ def main() -> None:
         after = agent.seen_profile()
         assert len(agent.calls) == 2
         assert after["interests"]["kdc"] == ["3"], after["interests"]
-        assert after["interests"]["dtl_kdc"] == ["00", "31", "32"], "관심 세부 주제는 화면에서 뺐으므로 그대로"
         assert after["interests"]["keywords"] == ["인공지능", "데이터", "자본주의"]
         assert after["exclude"]["keywords"] == ["수험서"] and after["alert_level"] == "active"
         assert after == saved, "에이전트가 보는 프로필 = 방금 저장한 프로필"

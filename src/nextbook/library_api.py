@@ -8,7 +8,8 @@ API 명세는 정보나루 API 매뉴얼(v20260620)을 따른다.
 - 전체 도서관 목록은 DB에 두고 월 1회 갱신한다 (library_store.py).
 
 이용 조건: bookImageURL(책표지)은 비영리 화면 표시에만 쓸 수 있고 AI 입력은 금지되어 있다.
-그래서 응답을 정리할 때 bookImageURL을 기본으로 지운다.
+그래서 응답을 정리할 때 bookImageURL을 기본으로 지운다. 화면에 표지를 그리는 곳(도서 검색 책 카드)만
+keep_image=True로 받고, 그 값은 화면 밖(에이전트·판단 모델·프로필 저장)으로 넘기지 않는다.
 """
 
 import hashlib
@@ -351,11 +352,13 @@ def search_books(title: str | None = None, author: str | None = None,
 
 def search_books_page(title: str | None = None, author: str | None = None,
                       keyword: str | None = None, isbn13: str | None = None,
-                      page: int = 1, page_size: int = 10) -> tuple[list[dict], int]:
-    """도서 검색 (srchBooks)의 한 페이지. (책 목록, 전체 건수). 도서 검색 페이지의 '더 보기'에 쓴다."""
+                      page: int = 1, page_size: int = 10,
+                      keep_image: bool = False) -> tuple[list[dict], int]:
+    """도서 검색 (srchBooks)의 한 페이지. (책 목록, 전체 건수). 도서 검색 페이지의 '더 보기'에 쓴다.
+    keep_image=True면 책표지 URL(bookImageURL)을 남긴다. 화면 표시 전용 (이용 조건, 맨 위 설명)."""
     response = call("srchBooks", title=title, author=author, keyword=keyword,
                     isbn13=isbn13, pageNo=page, pageSize=page_size)
-    return _items(response, "docs", "doc"), int(response.get("numFound") or 0)
+    return _items(response, "docs", "doc", keep_image=keep_image), int(response.get("numFound") or 0)
 
 
 def popular_loans(start: str | None = None, end: str | None = None,

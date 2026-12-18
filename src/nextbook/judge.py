@@ -59,7 +59,10 @@ JUDGE_PROMPT = """당신은 사용자의 도서관 독서 비서 "다음책"입�
   반납 기한 임박, 찜한 책 대출 가능은 사용자 자신의 일이라 보통 act입니다.
   다 읽음(finished_reading)은 다 읽은 책이 선호 주제(KDC)·관심 키워드로 이어져 다음에 읽을 책을 권할 수 있으면
   act(급하지 않음, 이번 주 묶음 대상), 선호 주제·관심 키워드와 이어지지 않으면 silent입니다.
-- hold: 관련은 있지만 근거가 약하거나(주제가 애매함, 책 정보 부족), 지금은 빌릴 수 없어 알려도 쓸모가 적음.
+  선호 주제·관심 키워드와 분명히 맞는데 주 이용 도서관 어디에서도 지금 빌릴 수 없는 책(찜한 책이 아닌 신착·인기 순위 등)도
+  act이고, proposed_action은 reservation_guide(예약 안내)입니다. 대출 중이라는 이유로 hold하지 않습니다.
+- hold: 관련은 있어 보이지만 근거가 약함(주제가 애매하거나 일부만 겹침, 책 정보가 부족해 판단하기 어려움).
+  지금 빌릴 수 있는지는 hold의 이유가 아닙니다.
 - silent: 선호 주제·관심 키워드와 맞지 않거나 제외 조건에 해당하거나, 이미 알린 책이라 알릴 이유가 없음.
 - urgent: act일 때, 지금 알리지 않으면 기회를 놓치는 경우만 true (대출 가능해진 찜한 책, 반납 기한, 인기 급상승으로 곧 대출될 책).
   반납 기한(due_soon)은 며칠 남았든 항상 true, 일반 신착 추천은 false입니다.
@@ -74,6 +77,7 @@ JUDGE_PROMPT = """당신은 사용자의 도서관 독서 비서 "다음책"입�
 
 ## 답변
 - reason은 사용자에게 그대로 보여 줄 한국어 한두 문장입니다. 책 제목과 핵심 근거를 담습니다.
+- 지금 빌릴 수 없는 책을 알릴 때는 reason에 대출 중(또는 미소장)이라는 사실과 예약을 권하는 말을 함께 씁니다.
 - reason의 표현은 decision과 맞춥니다. silent이면 '보류', hold이면 '알림을 생략'처럼 다른 결정으로 읽히는 말을 쓰지 않습니다.
 - evidence에는 도구로 확인한 사실만 적습니다.
 - 도서관을 안내할 때는 도구로 확인한 도서관과 대출 상태를 그대로 씁니다. 알림 카드도 같은 조회 결과로 만들어집니다."""
@@ -210,17 +214,35 @@ def _safe_token_usage(messages) -> dict | None:
         return None
 
 
+class JudgeError(RuntimeError):
+    """에이전트가 다시 물어도 판단 결과(Judgment)를 내지 않음."""
+
+
+JUDGE_ATTEMPTS = 2  # 판단 결과 없이 끝나면 한 번 더 묻는다
+
+
+def _invoke(event: Event, agent) -> tuple[str, dict]:
+    """에이전트에 묻고 (LangSmith 실행 id, 결과)를 돌려준다.
+    모델이 판단 결과 도구를 부르지 않고 끝나면(structured_response 없음, 12/18 실제 모델에서 한 번 있었음)
+    새 실행으로 한 번 더 묻는다. 그래도 없으면 JudgeError — 재생은 이 이벤트를 처리 완료로 표시하지 않아 다음에 다시 판단한다."""
+    for attempt in range(1, JUDGE_ATTEMPTS + 1):
+        run_id = str(uuid.uuid4())
+        config = {
+            "run_id": run_id,
+            "run_name": f"judge:{event.type}",
+            "tags": ["judge", event.type, event.source] + (["retry"] if attempt > 1 else []),
+            "metadata": {"event_id": event.event_id, "user_id": event.user_id,
+                         "isbn13": event.isbn13, "lib_code": event.lib_code, "attempt": attempt},
+        }
+        result = agent.invoke({"messages": [{"role": "user", "content": event_message(event)}]}, config=config)
+        if result.get("structured_response") is not None:
+            return run_id, result
+    raise JudgeError(f"{event.event_id}: 에이전트가 {JUDGE_ATTEMPTS}번 모두 판단 결과를 내지 않음")
+
+
 def judge(event: Event, agent) -> Outcome:
     """이벤트 하나를 판단하고 기록한다."""
-    run_id = str(uuid.uuid4())
-    config = {
-        "run_id": run_id,
-        "run_name": f"judge:{event.type}",
-        "tags": ["judge", event.type, event.source],
-        "metadata": {"event_id": event.event_id, "user_id": event.user_id,
-                     "isbn13": event.isbn13, "lib_code": event.lib_code},
-    }
-    result = agent.invoke({"messages": [{"role": "user", "content": event_message(event)}]}, config=config)
+    run_id, result = _invoke(event, agent)
     judgment: Judgment = result["structured_response"]
 
     profile = profile_store.load_profile(event.user_id) or {}

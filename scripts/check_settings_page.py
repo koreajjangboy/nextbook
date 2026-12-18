@@ -335,8 +335,8 @@ def check_save_and_reload(at: AppTest, demo: dict) -> None:
         ],
         "home_point": {"lat": 37.5, "lon": 127.0, "label": "회사"},
         "nearby_radius_km": 5,
-        # 관심 세부 주제는 화면에서 뺐으므로 저장된 값 그대로
-        "interests": {"kdc": ["0", "3"], "dtl_kdc": demo["interests"]["dtl_kdc"], "keywords": ["인공지능", "머신 러닝"]},
+        # 관심 세부 주제(interests.dtl_kdc)는 12/18 판단에서도 뺐으므로 저장하지 않음
+        "interests": {"kdc": ["0", "3"], "keywords": ["인공지능", "머신 러닝"]},
         # 제외할 독자 대상도 화면에서 뺐으므로 저장된 값 그대로
         "exclude": {"add_code": demo["exclude"]["add_code"], "dtl_kdc": ["8"], "keywords": []},
         "alert_level": "active",
@@ -417,15 +417,20 @@ def check_errors_and_point_off() -> None:
     assert not at.error
     saved = profile_store.load_profile(USER)
     assert saved["home_point"] is None and saved["interests"]["keywords"] == ["통계"]
-    assert saved["interests"]["dtl_kdc"] == before["interests"]["dtl_kdc"], "관심 세부 주제는 저장된 값 그대로"
-    # 대주제를 빼면 그 아래 세부 주제만 함께 지워진다 (남으면 뺀 주제를 계속 알림)
-    profile_store.save_profile({**saved, "interests": {"kdc": ["3", "5"], "dtl_kdc": ["00", "31", "32", "56"], "keywords": []}})
+    assert "dtl_kdc" not in saved["interests"], "관심 세부 주제는 저장하지 않음"
+    # 예전 관심 세부 주제가 DB에 남아 있어도 불러올 때 빠지고, 저장하면 DB에서도 빠짐 (12/18)
+    with db.connect() as conn:
+        conn.execute("UPDATE profiles SET data = jsonb_set(data, '{interests,dtl_kdc}', '[\"00\", \"56\"]') WHERE user_id = %s",
+                     (USER,))
+    assert "dtl_kdc" not in profile_store.load_profile(USER)["interests"]
     prefs = new_app()
     prefs.multiselect(key="s_kdc").set_value(["5"])
     run(prefs.button(key="s_save").click())
-    assert profile_store.load_profile(USER)["interests"] == {"kdc": ["5"], "dtl_kdc": ["00", "56"], "keywords": []}
+    with db.connect() as conn:
+        stored = conn.execute("SELECT data FROM profiles WHERE user_id = %s", (USER,)).fetchone()["data"]
+    assert stored["interests"] == {"kdc": ["5"], "keywords": ["통계"]}, stored["interests"]
     profile_store.save_profile(saved)
-    print("대주제를 빼면 그 세부 주제도 지움 OK")
+    print("예전 관심 세부 주제 무시 OK (불러올 때 빠지고, 저장하면 DB에서도 빠짐)")
     # 지도를 클릭하면(set_point) 그때부터 기준점을 쓰고, 이름이 없으면 '지도에서 고른 곳'으로 저장
     settings.set_point(at.session_state, (37.51, 127.02), "")
     run(at)

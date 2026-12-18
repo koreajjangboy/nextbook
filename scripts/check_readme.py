@@ -51,7 +51,7 @@ ENV_EXAMPLE = (ROOT / ".env.example").read_text(encoding="utf-8")
 SECTIONS = ["준비물", "설치", "Docker DB", "마이그레이션", "도서관 목록 (--cache)", "예시 재생", "화면 실행",
             "실시간 감지기 (정보나루 인증키 필요)", "실행 기록 (records/)", "폴더 구조", "알려진 한계", "데이터 출처"]
 # 실행해야 생기는 경로 (없어도 됨)
-GENERATED = {"records/", "records/README.md", "data/events/demo_hold.json", "logs/run_records_fake_<시각>/",
+GENERATED = {"records/", "records/README.md", "logs/run_records_fake_<시각>/",
              "logs/library_sync.log"}
 
 
@@ -143,13 +143,15 @@ def check_compose_and_env() -> None:
 
     assert _env_value("DATA4LIBRARY_MODE") == "cache"
     assert "cache" in ENV_EXAMPLE and "data/example_cache/" in ENV_EXAMPLE
-    for key in ("OPENAI_API_KEY", "LANGSMITH_API_KEY", "DATA4LIBRARY_API_KEY"):
+    for key in ("OPENAI_API_KEY", "LANGSMITH_API_KEY", "DATA4LIBRARY_API_KEY", "GEMINI_API_KEY"):
         assert _env_value(key) == "", f".env.example의 {key}는 비어 있어야 함 (가짜 값이면 호출을 시도함)"
     assert _env_value("LANGSMITH_TRACING") == "false"
     # 코드가 읽는 변수만 적었는지
     code = "".join(p.read_text(encoding="utf-8") for p in (ROOT / "src" / "nextbook").rglob("*.py"))
     for key in re.findall(r"^([A-Z0-9_]+)=", ENV_EXAMPLE, flags=re.M):
-        assert key in code or key.startswith(("LANGSMITH_", "OPENAI_")), f"코드가 읽지 않는 변수: {key}"
+        # 영상 내레이션용(GEMINI_API_KEY, VIDEO_TTS_*)은 앱이 아니라 영상 만들 때만 씀
+        assert key in code or key.startswith(("LANGSMITH_", "OPENAI_", "VIDEO_TTS_")) or key == "GEMINI_API_KEY", \
+            f"코드가 읽지 않는 변수: {key}"
     # 코드가 읽는 신착 감지 변수는 .env.example에 있고, 예시 값이 코드 기본값과 같으며 README에 설명이 있음
     from nextbook import config
     env_keys = set(re.findall(r'os\.getenv\("(NEXTBOOK_(?!DB_SCHEMA)[A-Z_]+)"', code)) | set(

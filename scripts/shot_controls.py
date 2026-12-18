@@ -2,7 +2,7 @@
 테마가 입혀지지 않은 것(Streamlit 기본 모양: 흰 바탕, 둥근 모서리, 기본 글꼴, 기본 강조색)을 찾는다.
 
 임시 DB 스키마에 demo 프로필과 가짜 도서관을 넣고 Streamlit을 띄운다. 끝나면 스키마를 지운다.
-외부 API는 부르지 않는다 (검색 버튼 등은 누르지 않음).
+외부 API는 부르지 않는다 (검색 버튼 등은 누르지 않음, 정보나루는 DATA4LIBRARY_MODE=cache로 저장된 응답만).
 실행: uv run python scripts/shot_controls.py [테마 ...] [--page=이름] [--all] [--tree]
       (--page: PAGES의 이름 하나만, --all: 문제없는 요소도 출력, --tree: 펼친 고르기 목록의 구조 출력)
 결과: logs/shots/controls_<theme>_<page>.png, 테마가 안 입혀진 요소 목록은 화면에 출력 (없으면 '모두 테마 적용')
@@ -48,6 +48,10 @@ PAGES = [
     ("libraries_search", "libraries", "search"),  # 이름으로 검색 결과 목록 (DB만 읽음, 정보나루 호출 없음)
     ("libraries_near", "libraries", "near"),
     ("preferences", "preferences", None),
+    # 도서 정보(U-11, 메뉴에 없음): 뒤로 버튼 + 표지·서지·내 책장 표시. demo 즐겨찾기의 책, 빠진 서지는 상세 캐시에서
+    ("book", "book?isbn=9788936434120", None),
+    ("book_add", "book?isbn=9791156644781", None),  # 즐겨찾기가 아닌 책: '내 책장에 담기' 버튼
+    ("book_none", "book", None),  # ISBN 없음: 안내 + '도서 검색으로' 버튼
     ("settings_dropdown", "settings", "dropdown"),  # '제외할 주제' 고르기 목록을 펼친 모습
 ]
 
@@ -143,7 +147,8 @@ def main() -> None:
     sys.path.insert(0, str(ROOT / "scripts"))
     import seed_inbox_demo  # 임시 스키마에 inbox_demo 예시 판단 기록 (가짜 판단, 외부 호출 없음)
     seed_inbox_demo.seed()
-    env = {**os.environ, "NEXTBOOK_DB_SCHEMA": SCHEMA, "PYTHONPATH": str(ROOT / "src")}
+    # 정보나루는 저장된 응답만 (캐시 전용). 즐겨찾기·도서 정보 페이지는 화면을 열기만 해도 조회하므로
+    env = {**os.environ, "NEXTBOOK_DB_SCHEMA": SCHEMA, "PYTHONPATH": str(ROOT / "src"), "DATA4LIBRARY_MODE": "cache"}
     server = subprocess.Popen(
         [sys.executable, "-m", "streamlit", "run", str(ROOT / "app" / "streamlit_app.py"),
          "--server.headless", "true", "--server.port", str(PORT), "--browser.gatherUsageStats", "false"],
