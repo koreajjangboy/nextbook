@@ -1,0 +1,1448 @@
+{
+  "mode": "real",
+  "model": "openai:gpt-6-luna",
+  "generated_at": "2026-12-21T14:48:00+09:00",
+  "scenario": "data/events/demo_basic.json",
+  "base_profile": "data/profiles/demo.json",
+  "note": "실제 모델 실행 결과입니다. 모델의 판단은 실행마다 달라질 수 있으므로, 한 번의 차이가 설정 때문인지는 같은 경우를 여러 번 돌려 보고 판단하세요.",
+  "model_personalization_verified": null,
+  "events": [
+    {
+      "event_id": "new_arrival:111525:9791193482155",
+      "type": "new_arrival",
+      "title": "자본주의는 계속 살아남을 것인가?"
+    },
+    {
+      "event_id": "new_arrival:111525:9791171174461",
+      "type": "new_arrival",
+      "title": "(권일용 프로파일러의)사라진 셜록 홈즈"
+    },
+    {
+      "event_id": "new_arrival:111525:9791169095501",
+      "type": "new_arrival",
+      "title": "셋. 바깥을 향한 열망:우정 예찬"
+    },
+    {
+      "event_id": "wishlist_available:111009:9788994405216",
+      "type": "wishlist_available",
+      "title": "UML 분석 설계 실무 :실무 프로젝트 활용법 "
+    },
+    {
+      "event_id": "due_soon:111314:9791124137307:D-3",
+      "type": "due_soon",
+      "title": "큰글자도서 한번 시작하면 잠들 수 없는 클래식:24명의 대표 작곡가와 함께 떠나는 유쾌한 클래식 여행"
+    },
+    {
+      "event_id": "popularity_change:9791164848652:2026-12",
+      "type": "popularity_change",
+      "title": "큰글자도서 증여 상속 최고의 수업:아는 만큼 돈 버는 40가지"
+    },
+    {
+      "event_id": "finished_reading:9788962627015",
+      "type": "finished_reading",
+      "title": "큰글자도서 세상이 그대를 속일지라도:변화의 시대, 변하지 않는 것에 대하여"
+    }
+  ],
+  "baseline": {
+    "schema": "compare_fafd9cee",
+    "report": {
+      "handled": [
+        "new_arrival:111525:9791193482155",
+        "new_arrival:111525:9791171174461",
+        "new_arrival:111525:9791169095501",
+        "wishlist_available:111009:9788994405216",
+        "due_soon:111314:9791124137307:D-3",
+        "popularity_change:9791164848652:2026-12",
+        "finished_reading:9788962627015"
+      ],
+      "skipped": [],
+      "rejected": []
+    },
+    "profile_matches": true,
+    "decisions": {
+      "new_arrival:111525:9791193482155": {
+        "decision": "digest",
+        "stage": "agent",
+        "rule": null,
+        "reason": "『자본주의는 계속 살아남을 것인가?』는 경제정책(KDC 3) 분야로 선호 주제와 맞는 신착 도서입니다. 서울특별시교육청구로도서관에서 대출할 수 있어 알려드립니다.",
+        "agent_decision": "act",
+        "urgent": false,
+        "alert_level": "normal",
+        "tools_called": [
+          "get_user_profile",
+          "get_book_detail",
+          "get_history",
+          "check_book_availability"
+        ],
+        "proposed_action": "none",
+        "model": "openai:gpt-6-luna",
+        "langsmith_run_id": "111d42e4-e5ee-4f36-98cf-6a606b97d679"
+      },
+      "new_arrival:111525:9791171174461": {
+        "decision": "silent",
+        "stage": "agent",
+        "rule": null,
+        "reason": "『(권일용 프로파일러의) 사라진 셜록 홈즈』는 어린이 추리 소설로, 선호 주제인 사회과학·기술과 관심 키워드인 인공지능·데이터에 해당하지 않아 알림을 드리지 않습니다.",
+        "agent_decision": "silent",
+        "urgent": false,
+        "alert_level": "normal",
+        "tools_called": [
+          "get_user_profile",
+          "get_book_detail",
+          "get_history"
+        ],
+        "proposed_action": "none",
+        "model": "openai:gpt-6-luna",
+        "langsmith_run_id": "97ae3063-4eb6-4ebc-8a5c-c48c780fe405"
+      },
+      "new_arrival:111525:9791169095501": {
+        "decision": "silent",
+        "stage": "prefilter",
+        "rule": "already_read",
+        "reason": "'셋. 바깥을 향한 열망:우정 예찬'은 이미 읽은 책"
+      },
+      "wishlist_available:111009:9788994405216": {
+        "decision": "act",
+        "stage": "agent",
+        "rule": null,
+        "reason": "찜해 둔 《UML 분석 설계 실무》가 서울특별시교육청구로도서관에서 대출 가능해졌습니다. 원하셨던 책이 지금 빌릴 수 있으니 확인해 보세요.",
+        "agent_decision": "act",
+        "urgent": true,
+        "alert_level": "normal",
+        "tools_called": [
+          "get_user_profile",
+          "get_book_detail",
+          "get_history"
+        ],
+        "proposed_action": "kakao_message",
+        "model": "openai:gpt-6-luna",
+        "langsmith_run_id": "145806dc-9b84-40f2-887b-19cab942bd55"
+      },
+      "due_soon:111314:9791124137307:D-3": {
+        "decision": "act",
+        "stage": "agent",
+        "rule": null,
+        "reason": "『큰글자도서 한번 시작하면 잠들 수 없는 클래식』은 서울도서관 대출 도서이며 12월 24일 반납 예정으로 3일 남았습니다. 반납일을 놓치지 않도록 미리 확인해 주세요.",
+        "agent_decision": "act",
+        "urgent": true,
+        "alert_level": "normal",
+        "tools_called": [
+          "get_user_profile",
+          "get_history"
+        ],
+        "proposed_action": "email_draft",
+        "model": "openai:gpt-6-luna",
+        "langsmith_run_id": "e751e482-4132-426a-b54c-41095fe6d887"
+      },
+      "popularity_change:9791164848652:2026-12": {
+        "decision": "act",
+        "stage": "agent",
+        "rule": null,
+        "reason": "『증여 상속 최고의 수업』은 선호 주제인 사회과학(KDC 3)에 해당하고, 인기대출 순위가 37위에서 4위로 급상승했습니다. 서울도서관에서 대출 가능하므로 지금 확인해 보시도록 알립니다.",
+        "agent_decision": "act",
+        "urgent": true,
+        "alert_level": "normal",
+        "tools_called": [
+          "get_user_profile",
+          "get_book_detail",
+          "get_history",
+          "check_book_availability",
+          "check_book_availability",
+          "check_book_availability"
+        ],
+        "proposed_action": "kakao_message",
+        "model": "openai:gpt-6-luna",
+        "langsmith_run_id": "8774795a-9d55-4977-b586-1037ef605b00"
+      },
+      "finished_reading:9788962627015": {
+        "decision": "hold",
+        "stage": "agent",
+        "rule": null,
+        "reason": "『세상이 그대를 속일지라도』는 인공지능·기술 변화의 시대를 다루지만, 중심은 자연법칙과 인간 본성 등에 관한 에세이로 관심 주제와 일부만 연결됩니다. 다음 책 추천으로 이어질 관련성은 있어 알림을 생략하고 알림함에 둡니다.",
+        "agent_decision": "hold",
+        "urgent": false,
+        "alert_level": "normal",
+        "tools_called": [
+          "get_user_profile",
+          "get_book_detail",
+          "get_history"
+        ],
+        "proposed_action": "none",
+        "model": "openai:gpt-6-luna",
+        "langsmith_run_id": "81f8ad6c-4f22-4c55-9020-0c0bc1c27a83"
+      }
+    },
+    "schema_dropped": true
+  },
+  "variants": [
+    {
+      "id": "no_social_science",
+      "title": "(가) 관심 주제에서 사회과학(KDC 3) 제거",
+      "changed_paths": [
+        "interests.kdc"
+      ],
+      "before": {
+        "interests.kdc": [
+          "3",
+          "5"
+        ]
+      },
+      "after": {
+        "interests.kdc": [
+          "5"
+        ]
+      },
+      "schema": "compare_2b102119",
+      "report": {
+        "handled": [
+          "new_arrival:111525:9791193482155",
+          "new_arrival:111525:9791171174461",
+          "new_arrival:111525:9791169095501",
+          "wishlist_available:111009:9788994405216",
+          "due_soon:111314:9791124137307:D-3",
+          "popularity_change:9791164848652:2026-12",
+          "finished_reading:9788962627015"
+        ],
+        "skipped": [],
+        "rejected": []
+      },
+      "profile_matches": true,
+      "decisions": {
+        "new_arrival:111525:9791193482155": {
+          "decision": "silent",
+          "stage": "agent",
+          "rule": null,
+          "reason": "『자본주의는 계속 살아남을 것인가?』는 자본주의와 경제정책, 기후 문제를 다루는 책으로, 설정하신 인공지능·데이터 관심사나 선호 주제와 이어지지 않아 알림을 드리지 않겠습니다.",
+          "agent_decision": "silent",
+          "urgent": false,
+          "alert_level": "normal",
+          "tools_called": [
+            "get_user_profile",
+            "get_book_detail",
+            "get_history"
+          ],
+          "proposed_action": "none",
+          "model": "openai:gpt-6-luna",
+          "langsmith_run_id": "21335748-b314-496f-9784-b1647b428d09"
+        },
+        "new_arrival:111525:9791171174461": {
+          "decision": "silent",
+          "stage": "agent",
+          "rule": null,
+          "reason": "『(권일용 프로파일러의) 사라진 셜록 홈즈』는 어린이 추리·과학 수사를 다룬 소설로, 관심 주제인 인공지능·데이터나 선호 주제(KDC 5)와 직접 연결되지 않아 알림을 드리지 않습니다.",
+          "agent_decision": "silent",
+          "urgent": false,
+          "alert_level": "normal",
+          "tools_called": [
+            "get_user_profile",
+            "get_book_detail",
+            "get_history"
+          ],
+          "proposed_action": "none",
+          "model": "openai:gpt-6-luna",
+          "langsmith_run_id": "fdae33f1-707e-4ea3-819d-5f2f1106961d"
+        },
+        "new_arrival:111525:9791169095501": {
+          "decision": "silent",
+          "stage": "prefilter",
+          "rule": "already_read",
+          "reason": "'셋. 바깥을 향한 열망:우정 예찬'은 이미 읽은 책"
+        },
+        "wishlist_available:111009:9788994405216": {
+          "decision": "act",
+          "stage": "agent",
+          "rule": null,
+          "reason": "찜해 두신 『UML 분석 설계 실무』가 서울특별시교육청구로도서관에서 대출 가능해졌습니다. 기회를 놓치지 않도록 지금 확인해 보세요.",
+          "agent_decision": "act",
+          "urgent": true,
+          "alert_level": "normal",
+          "tools_called": [
+            "get_user_profile",
+            "get_history",
+            "get_book_detail"
+          ],
+          "proposed_action": "kakao_message",
+          "model": "openai:gpt-6-luna",
+          "langsmith_run_id": "f99a1606-d997-49b8-bbac-3a3bdc0ae5aa"
+        },
+        "due_soon:111314:9791124137307:D-3": {
+          "decision": "act",
+          "stage": "agent",
+          "rule": null,
+          "reason": "『큰글자도서 한번 시작하면 잠들 수 없는 클래식』의 반납일이 2026년 12월 24일로, 오늘 기준 3일 남았습니다. 기한 내 반납하실 수 있도록 미리 알려드립니다.",
+          "agent_decision": "act",
+          "urgent": true,
+          "alert_level": "normal",
+          "tools_called": [
+            "get_user_profile",
+            "get_history"
+          ],
+          "proposed_action": "email_draft",
+          "model": "openai:gpt-6-luna",
+          "langsmith_run_id": "aebf57ab-4e19-4bd5-bc97-c1fd2ea0cd18"
+        },
+        "popularity_change:9791164848652:2026-12": {
+          "decision": "silent",
+          "stage": "agent",
+          "rule": null,
+          "reason": "『증여 상속 최고의 수업』은 증여·상속과 재정 분야의 책으로, 선호 주제인 KDC 5(기술과학)나 관심 키워드인 인공지능·데이터와 연결되지 않아 알림을 드리지 않습니다.",
+          "agent_decision": "silent",
+          "urgent": false,
+          "alert_level": "normal",
+          "tools_called": [
+            "get_user_profile",
+            "get_book_detail",
+            "get_history"
+          ],
+          "proposed_action": "none",
+          "model": "openai:gpt-6-luna",
+          "langsmith_run_id": "6f83b476-3242-42ca-a3d5-23081e3c8b6a"
+        },
+        "finished_reading:9788962627015": {
+          "decision": "hold",
+          "stage": "agent",
+          "rule": null,
+          "reason": "『세상이 그대를 속일지라도』는 인공지능·기술 변화의 시대를 다루지만, 중심은 자연법칙과 인간 본성에 관한 내용입니다. 관심 주제와 일부 연결되지만 다음 책 추천으로 이어질 만큼 직접적이지 않아 알림을 생략합니다.",
+          "agent_decision": "hold",
+          "urgent": false,
+          "alert_level": "normal",
+          "tools_called": [
+            "get_user_profile",
+            "get_book_detail",
+            "get_history"
+          ],
+          "proposed_action": "none",
+          "model": "openai:gpt-6-luna",
+          "langsmith_run_id": "b30395ee-efbf-4c0c-a4b4-bbad0707cbed"
+        }
+      },
+      "schema_dropped": true,
+      "comparison": [
+        {
+          "event_id": "new_arrival:111525:9791193482155",
+          "type": "new_arrival",
+          "title": "자본주의는 계속 살아남을 것인가?",
+          "base": {
+            "decision": "digest",
+            "stage": "agent",
+            "rule": null,
+            "reason": "『자본주의는 계속 살아남을 것인가?』는 경제정책(KDC 3) 분야로 선호 주제와 맞는 신착 도서입니다. 서울특별시교육청구로도서관에서 대출할 수 있어 알려드립니다.",
+            "agent_decision": "act",
+            "urgent": false,
+            "alert_level": "normal",
+            "tools_called": [
+              "get_user_profile",
+              "get_book_detail",
+              "get_history",
+              "check_book_availability"
+            ],
+            "proposed_action": "none",
+            "model": "openai:gpt-6-luna",
+            "langsmith_run_id": "111d42e4-e5ee-4f36-98cf-6a606b97d679"
+          },
+          "changed": {
+            "decision": "silent",
+            "stage": "agent",
+            "rule": null,
+            "reason": "『자본주의는 계속 살아남을 것인가?』는 자본주의와 경제정책, 기후 문제를 다루는 책으로, 설정하신 인공지능·데이터 관심사나 선호 주제와 이어지지 않아 알림을 드리지 않겠습니다.",
+            "agent_decision": "silent",
+            "urgent": false,
+            "alert_level": "normal",
+            "tools_called": [
+              "get_user_profile",
+              "get_book_detail",
+              "get_history"
+            ],
+            "proposed_action": "none",
+            "model": "openai:gpt-6-luna",
+            "langsmith_run_id": "21335748-b314-496f-9784-b1647b428d09"
+          },
+          "base_label": "묶음 (에이전트 act, 강도 normal)",
+          "changed_label": "침묵 (에이전트 silent, 강도 normal)",
+          "differs": true,
+          "cause": "에이전트 판단(모델)"
+        },
+        {
+          "event_id": "new_arrival:111525:9791171174461",
+          "type": "new_arrival",
+          "title": "(권일용 프로파일러의)사라진 셜록 홈즈",
+          "base": {
+            "decision": "silent",
+            "stage": "agent",
+            "rule": null,
+            "reason": "『(권일용 프로파일러의) 사라진 셜록 홈즈』는 어린이 추리 소설로, 선호 주제인 사회과학·기술과 관심 키워드인 인공지능·데이터에 해당하지 않아 알림을 드리지 않습니다.",
+            "agent_decision": "silent",
+            "urgent": false,
+            "alert_level": "normal",
+            "tools_called": [
+              "get_user_profile",
+              "get_book_detail",
+              "get_history"
+            ],
+            "proposed_action": "none",
+            "model": "openai:gpt-6-luna",
+            "langsmith_run_id": "97ae3063-4eb6-4ebc-8a5c-c48c780fe405"
+          },
+          "changed": {
+            "decision": "silent",
+            "stage": "agent",
+            "rule": null,
+            "reason": "『(권일용 프로파일러의) 사라진 셜록 홈즈』는 어린이 추리·과학 수사를 다룬 소설로, 관심 주제인 인공지능·데이터나 선호 주제(KDC 5)와 직접 연결되지 않아 알림을 드리지 않습니다.",
+            "agent_decision": "silent",
+            "urgent": false,
+            "alert_level": "normal",
+            "tools_called": [
+              "get_user_profile",
+              "get_book_detail",
+              "get_history"
+            ],
+            "proposed_action": "none",
+            "model": "openai:gpt-6-luna",
+            "langsmith_run_id": "fdae33f1-707e-4ea3-819d-5f2f1106961d"
+          },
+          "base_label": "침묵 (에이전트 silent, 강도 normal)",
+          "changed_label": "침묵 (에이전트 silent, 강도 normal)",
+          "differs": false,
+          "cause": "같음"
+        },
+        {
+          "event_id": "new_arrival:111525:9791169095501",
+          "type": "new_arrival",
+          "title": "셋. 바깥을 향한 열망:우정 예찬",
+          "base": {
+            "decision": "silent",
+            "stage": "prefilter",
+            "rule": "already_read",
+            "reason": "'셋. 바깥을 향한 열망:우정 예찬'은 이미 읽은 책"
+          },
+          "changed": {
+            "decision": "silent",
+            "stage": "prefilter",
+            "rule": "already_read",
+            "reason": "'셋. 바깥을 향한 열망:우정 예찬'은 이미 읽은 책"
+          },
+          "base_label": "침묵 (사전 필터 already_read)",
+          "changed_label": "침묵 (사전 필터 already_read)",
+          "differs": false,
+          "cause": "같음"
+        },
+        {
+          "event_id": "wishlist_available:111009:9788994405216",
+          "type": "wishlist_available",
+          "title": "UML 분석 설계 실무 :실무 프로젝트 활용법 ",
+          "base": {
+            "decision": "act",
+            "stage": "agent",
+            "rule": null,
+            "reason": "찜해 둔 《UML 분석 설계 실무》가 서울특별시교육청구로도서관에서 대출 가능해졌습니다. 원하셨던 책이 지금 빌릴 수 있으니 확인해 보세요.",
+            "agent_decision": "act",
+            "urgent": true,
+            "alert_level": "normal",
+            "tools_called": [
+              "get_user_profile",
+              "get_book_detail",
+              "get_history"
+            ],
+            "proposed_action": "kakao_message",
+            "model": "openai:gpt-6-luna",
+            "langsmith_run_id": "145806dc-9b84-40f2-887b-19cab942bd55"
+          },
+          "changed": {
+            "decision": "act",
+            "stage": "agent",
+            "rule": null,
+            "reason": "찜해 두신 『UML 분석 설계 실무』가 서울특별시교육청구로도서관에서 대출 가능해졌습니다. 기회를 놓치지 않도록 지금 확인해 보세요.",
+            "agent_decision": "act",
+            "urgent": true,
+            "alert_level": "normal",
+            "tools_called": [
+              "get_user_profile",
+              "get_history",
+              "get_book_detail"
+            ],
+            "proposed_action": "kakao_message",
+            "model": "openai:gpt-6-luna",
+            "langsmith_run_id": "f99a1606-d997-49b8-bbac-3a3bdc0ae5aa"
+          },
+          "base_label": "개입 (에이전트 act, 강도 normal)",
+          "changed_label": "개입 (에이전트 act, 강도 normal)",
+          "differs": false,
+          "cause": "같음"
+        },
+        {
+          "event_id": "due_soon:111314:9791124137307:D-3",
+          "type": "due_soon",
+          "title": "큰글자도서 한번 시작하면 잠들 수 없는 클래식:24명의 대표 작곡가와 함께 떠나는 유쾌한 클래식 여행",
+          "base": {
+            "decision": "act",
+            "stage": "agent",
+            "rule": null,
+            "reason": "『큰글자도서 한번 시작하면 잠들 수 없는 클래식』은 서울도서관 대출 도서이며 12월 24일 반납 예정으로 3일 남았습니다. 반납일을 놓치지 않도록 미리 확인해 주세요.",
+            "agent_decision": "act",
+            "urgent": true,
+            "alert_level": "normal",
+            "tools_called": [
+              "get_user_profile",
+              "get_history"
+            ],
+            "proposed_action": "email_draft",
+            "model": "openai:gpt-6-luna",
+            "langsmith_run_id": "e751e482-4132-426a-b54c-41095fe6d887"
+          },
+          "changed": {
+            "decision": "act",
+            "stage": "agent",
+            "rule": null,
+            "reason": "『큰글자도서 한번 시작하면 잠들 수 없는 클래식』의 반납일이 2026년 12월 24일로, 오늘 기준 3일 남았습니다. 기한 내 반납하실 수 있도록 미리 알려드립니다.",
+            "agent_decision": "act",
+            "urgent": true,
+            "alert_level": "normal",
+            "tools_called": [
+              "get_user_profile",
+              "get_history"
+            ],
+            "proposed_action": "email_draft",
+            "model": "openai:gpt-6-luna",
+            "langsmith_run_id": "aebf57ab-4e19-4bd5-bc97-c1fd2ea0cd18"
+          },
+          "base_label": "개입 (에이전트 act, 강도 normal)",
+          "changed_label": "개입 (에이전트 act, 강도 normal)",
+          "differs": false,
+          "cause": "같음"
+        },
+        {
+          "event_id": "popularity_change:9791164848652:2026-12",
+          "type": "popularity_change",
+          "title": "큰글자도서 증여 상속 최고의 수업:아는 만큼 돈 버는 40가지",
+          "base": {
+            "decision": "act",
+            "stage": "agent",
+            "rule": null,
+            "reason": "『증여 상속 최고의 수업』은 선호 주제인 사회과학(KDC 3)에 해당하고, 인기대출 순위가 37위에서 4위로 급상승했습니다. 서울도서관에서 대출 가능하므로 지금 확인해 보시도록 알립니다.",
+            "agent_decision": "act",
+            "urgent": true,
+            "alert_level": "normal",
+            "tools_called": [
+              "get_user_profile",
+              "get_book_detail",
+              "get_history",
+              "check_book_availability",
+              "check_book_availability",
+              "check_book_availability"
+            ],
+            "proposed_action": "kakao_message",
+            "model": "openai:gpt-6-luna",
+            "langsmith_run_id": "8774795a-9d55-4977-b586-1037ef605b00"
+          },
+          "changed": {
+            "decision": "silent",
+            "stage": "agent",
+            "rule": null,
+            "reason": "『증여 상속 최고의 수업』은 증여·상속과 재정 분야의 책으로, 선호 주제인 KDC 5(기술과학)나 관심 키워드인 인공지능·데이터와 연결되지 않아 알림을 드리지 않습니다.",
+            "agent_decision": "silent",
+            "urgent": false,
+            "alert_level": "normal",
+            "tools_called": [
+              "get_user_profile",
+              "get_book_detail",
+              "get_history"
+            ],
+            "proposed_action": "none",
+            "model": "openai:gpt-6-luna",
+            "langsmith_run_id": "6f83b476-3242-42ca-a3d5-23081e3c8b6a"
+          },
+          "base_label": "개입 (에이전트 act, 강도 normal)",
+          "changed_label": "침묵 (에이전트 silent, 강도 normal)",
+          "differs": true,
+          "cause": "에이전트 판단(모델)"
+        },
+        {
+          "event_id": "finished_reading:9788962627015",
+          "type": "finished_reading",
+          "title": "큰글자도서 세상이 그대를 속일지라도:변화의 시대, 변하지 않는 것에 대하여",
+          "base": {
+            "decision": "hold",
+            "stage": "agent",
+            "rule": null,
+            "reason": "『세상이 그대를 속일지라도』는 인공지능·기술 변화의 시대를 다루지만, 중심은 자연법칙과 인간 본성 등에 관한 에세이로 관심 주제와 일부만 연결됩니다. 다음 책 추천으로 이어질 관련성은 있어 알림을 생략하고 알림함에 둡니다.",
+            "agent_decision": "hold",
+            "urgent": false,
+            "alert_level": "normal",
+            "tools_called": [
+              "get_user_profile",
+              "get_book_detail",
+              "get_history"
+            ],
+            "proposed_action": "none",
+            "model": "openai:gpt-6-luna",
+            "langsmith_run_id": "81f8ad6c-4f22-4c55-9020-0c0bc1c27a83"
+          },
+          "changed": {
+            "decision": "hold",
+            "stage": "agent",
+            "rule": null,
+            "reason": "『세상이 그대를 속일지라도』는 인공지능·기술 변화의 시대를 다루지만, 중심은 자연법칙과 인간 본성에 관한 내용입니다. 관심 주제와 일부 연결되지만 다음 책 추천으로 이어질 만큼 직접적이지 않아 알림을 생략합니다.",
+            "agent_decision": "hold",
+            "urgent": false,
+            "alert_level": "normal",
+            "tools_called": [
+              "get_user_profile",
+              "get_book_detail",
+              "get_history"
+            ],
+            "proposed_action": "none",
+            "model": "openai:gpt-6-luna",
+            "langsmith_run_id": "b30395ee-efbf-4c0c-a4b4-bbad0707cbed"
+          },
+          "base_label": "보류 (에이전트 hold, 강도 normal)",
+          "changed_label": "보류 (에이전트 hold, 강도 normal)",
+          "differs": false,
+          "cause": "같음"
+        }
+      ]
+    },
+    {
+      "id": "alert_active",
+      "title": "(나) 알림 강도 normal → active",
+      "changed_paths": [
+        "alert_level"
+      ],
+      "before": {
+        "alert_level": "normal"
+      },
+      "after": {
+        "alert_level": "active"
+      },
+      "schema": "compare_2175be0f",
+      "report": {
+        "handled": [
+          "new_arrival:111525:9791193482155",
+          "new_arrival:111525:9791171174461",
+          "new_arrival:111525:9791169095501",
+          "wishlist_available:111009:9788994405216",
+          "due_soon:111314:9791124137307:D-3",
+          "popularity_change:9791164848652:2026-12",
+          "finished_reading:9788962627015"
+        ],
+        "skipped": [],
+        "rejected": []
+      },
+      "profile_matches": true,
+      "decisions": {
+        "new_arrival:111525:9791193482155": {
+          "decision": "act",
+          "stage": "agent",
+          "rule": null,
+          "reason": "『자본주의는 계속 살아남을 것인가?』는 경제학(KDC 3) 분야의 신착 도서로, 선호 주제와 분명히 맞습니다. 주 이용 도서관인 구로도서관에서 대출 가능하니 확인해 보세요.",
+          "agent_decision": "act",
+          "urgent": false,
+          "alert_level": "active",
+          "tools_called": [
+            "get_user_profile",
+            "get_book_detail",
+            "get_history",
+            "check_book_availability",
+            "check_book_availability",
+            "check_book_availability"
+          ],
+          "proposed_action": "none",
+          "model": "openai:gpt-6-luna",
+          "langsmith_run_id": "c17aca5a-203e-4782-8eb8-79196e7dcf0c"
+        },
+        "new_arrival:111525:9791171174461": {
+          "decision": "silent",
+          "stage": "agent",
+          "rule": null,
+          "reason": "『(권일용 프로파일러의) 사라진 셜록 홈즈』는 어린이 추리소설로, 확인된 중심 주제가 선호 분야인 사회과학·기술과 인공지능·데이터 관심사에 해당하지 않습니다.",
+          "agent_decision": "silent",
+          "urgent": false,
+          "alert_level": "active",
+          "tools_called": [
+            "get_user_profile",
+            "get_book_detail",
+            "get_history"
+          ],
+          "proposed_action": "none",
+          "model": "openai:gpt-6-luna",
+          "langsmith_run_id": "c2a923f4-1644-42df-a338-0f61d803f2ea"
+        },
+        "new_arrival:111525:9791169095501": {
+          "decision": "silent",
+          "stage": "prefilter",
+          "rule": "already_read",
+          "reason": "'셋. 바깥을 향한 열망:우정 예찬'은 이미 읽은 책"
+        },
+        "wishlist_available:111009:9788994405216": {
+          "decision": "act",
+          "stage": "agent",
+          "rule": null,
+          "reason": "찜해 두신 《UML 분석 설계 실무》가 서울특별시교육청구로도서관에서 대출 가능해졌습니다. 기회를 놓치지 않도록 지금 확인해 보세요.",
+          "agent_decision": "act",
+          "urgent": true,
+          "alert_level": "active",
+          "tools_called": [
+            "get_user_profile",
+            "get_history",
+            "get_book_detail"
+          ],
+          "proposed_action": "reservation_guide",
+          "model": "openai:gpt-6-luna",
+          "langsmith_run_id": "0d9a4b33-1dad-46d5-96f8-6b98020e65dc"
+        },
+        "due_soon:111314:9791124137307:D-3": {
+          "decision": "act",
+          "stage": "agent",
+          "rule": null,
+          "reason": "『큰글자도서 한번 시작하면 잠들 수 없는 클래식』의 반납일이 12월 24일로 3일 남았습니다. 기한 내 반납할 수 있도록 확인해 주세요.",
+          "agent_decision": "act",
+          "urgent": true,
+          "alert_level": "active",
+          "tools_called": [
+            "get_user_profile",
+            "get_history",
+            "get_book_detail"
+          ],
+          "proposed_action": "none",
+          "model": "openai:gpt-6-luna",
+          "langsmith_run_id": "e2a684b6-1171-4ecc-9516-4b8d4d926442"
+        },
+        "popularity_change:9791164848652:2026-12": {
+          "decision": "act",
+          "stage": "agent",
+          "rule": null,
+          "reason": "『증여 상속 최고의 수업』은 선호 분야인 사회과학(KDC 3)의 증여·상속 세법을 다루고, 12월 인기대출 순위가 37위에서 4위로 크게 올라 지금 확인해 볼 만합니다. 서울도서관에서 대출 가능으로 조회되어 있어요.",
+          "agent_decision": "act",
+          "urgent": true,
+          "alert_level": "active",
+          "tools_called": [
+            "get_user_profile",
+            "get_book_detail",
+            "get_history",
+            "check_book_availability",
+            "check_book_availability"
+          ],
+          "proposed_action": "kakao_message",
+          "model": "openai:gpt-6-luna",
+          "langsmith_run_id": "1d9d968f-3c53-4d6c-9a9b-907df0ce80b5"
+        },
+        "finished_reading:9788962627015": {
+          "decision": "hold",
+          "stage": "agent",
+          "rule": null,
+          "reason": "『세상이 그대를 속일지라도』는 인공지능·기술 변화의 시대를 배경으로 언급하지만, 중심은 자연법칙과 인간 본성에 관한 에세이입니다. 관심 키워드와 일부 연결되지만 주 이용 관심 주제와 직접 맞는 다음 책 추천 근거는 약해 알림은 생략하고 알림함에만 둡니다.",
+          "agent_decision": "hold",
+          "urgent": false,
+          "alert_level": "active",
+          "tools_called": [
+            "get_user_profile",
+            "get_book_detail",
+            "get_history"
+          ],
+          "proposed_action": "none",
+          "model": "openai:gpt-6-luna",
+          "langsmith_run_id": "a10f0487-0852-4e21-a70e-246482739a2d"
+        }
+      },
+      "schema_dropped": true,
+      "comparison": [
+        {
+          "event_id": "new_arrival:111525:9791193482155",
+          "type": "new_arrival",
+          "title": "자본주의는 계속 살아남을 것인가?",
+          "base": {
+            "decision": "digest",
+            "stage": "agent",
+            "rule": null,
+            "reason": "『자본주의는 계속 살아남을 것인가?』는 경제정책(KDC 3) 분야로 선호 주제와 맞는 신착 도서입니다. 서울특별시교육청구로도서관에서 대출할 수 있어 알려드립니다.",
+            "agent_decision": "act",
+            "urgent": false,
+            "alert_level": "normal",
+            "tools_called": [
+              "get_user_profile",
+              "get_book_detail",
+              "get_history",
+              "check_book_availability"
+            ],
+            "proposed_action": "none",
+            "model": "openai:gpt-6-luna",
+            "langsmith_run_id": "111d42e4-e5ee-4f36-98cf-6a606b97d679"
+          },
+          "changed": {
+            "decision": "act",
+            "stage": "agent",
+            "rule": null,
+            "reason": "『자본주의는 계속 살아남을 것인가?』는 경제학(KDC 3) 분야의 신착 도서로, 선호 주제와 분명히 맞습니다. 주 이용 도서관인 구로도서관에서 대출 가능하니 확인해 보세요.",
+            "agent_decision": "act",
+            "urgent": false,
+            "alert_level": "active",
+            "tools_called": [
+              "get_user_profile",
+              "get_book_detail",
+              "get_history",
+              "check_book_availability",
+              "check_book_availability",
+              "check_book_availability"
+            ],
+            "proposed_action": "none",
+            "model": "openai:gpt-6-luna",
+            "langsmith_run_id": "c17aca5a-203e-4782-8eb8-79196e7dcf0c"
+          },
+          "base_label": "묶음 (에이전트 act, 강도 normal)",
+          "changed_label": "개입 (에이전트 act, 강도 active)",
+          "differs": true,
+          "cause": "알림 강도 규칙(코드)"
+        },
+        {
+          "event_id": "new_arrival:111525:9791171174461",
+          "type": "new_arrival",
+          "title": "(권일용 프로파일러의)사라진 셜록 홈즈",
+          "base": {
+            "decision": "silent",
+            "stage": "agent",
+            "rule": null,
+            "reason": "『(권일용 프로파일러의) 사라진 셜록 홈즈』는 어린이 추리 소설로, 선호 주제인 사회과학·기술과 관심 키워드인 인공지능·데이터에 해당하지 않아 알림을 드리지 않습니다.",
+            "agent_decision": "silent",
+            "urgent": false,
+            "alert_level": "normal",
+            "tools_called": [
+              "get_user_profile",
+              "get_book_detail",
+              "get_history"
+            ],
+            "proposed_action": "none",
+            "model": "openai:gpt-6-luna",
+            "langsmith_run_id": "97ae3063-4eb6-4ebc-8a5c-c48c780fe405"
+          },
+          "changed": {
+            "decision": "silent",
+            "stage": "agent",
+            "rule": null,
+            "reason": "『(권일용 프로파일러의) 사라진 셜록 홈즈』는 어린이 추리소설로, 확인된 중심 주제가 선호 분야인 사회과학·기술과 인공지능·데이터 관심사에 해당하지 않습니다.",
+            "agent_decision": "silent",
+            "urgent": false,
+            "alert_level": "active",
+            "tools_called": [
+              "get_user_profile",
+              "get_book_detail",
+              "get_history"
+            ],
+            "proposed_action": "none",
+            "model": "openai:gpt-6-luna",
+            "langsmith_run_id": "c2a923f4-1644-42df-a338-0f61d803f2ea"
+          },
+          "base_label": "침묵 (에이전트 silent, 강도 normal)",
+          "changed_label": "침묵 (에이전트 silent, 강도 active)",
+          "differs": false,
+          "cause": "같음"
+        },
+        {
+          "event_id": "new_arrival:111525:9791169095501",
+          "type": "new_arrival",
+          "title": "셋. 바깥을 향한 열망:우정 예찬",
+          "base": {
+            "decision": "silent",
+            "stage": "prefilter",
+            "rule": "already_read",
+            "reason": "'셋. 바깥을 향한 열망:우정 예찬'은 이미 읽은 책"
+          },
+          "changed": {
+            "decision": "silent",
+            "stage": "prefilter",
+            "rule": "already_read",
+            "reason": "'셋. 바깥을 향한 열망:우정 예찬'은 이미 읽은 책"
+          },
+          "base_label": "침묵 (사전 필터 already_read)",
+          "changed_label": "침묵 (사전 필터 already_read)",
+          "differs": false,
+          "cause": "같음"
+        },
+        {
+          "event_id": "wishlist_available:111009:9788994405216",
+          "type": "wishlist_available",
+          "title": "UML 분석 설계 실무 :실무 프로젝트 활용법 ",
+          "base": {
+            "decision": "act",
+            "stage": "agent",
+            "rule": null,
+            "reason": "찜해 둔 《UML 분석 설계 실무》가 서울특별시교육청구로도서관에서 대출 가능해졌습니다. 원하셨던 책이 지금 빌릴 수 있으니 확인해 보세요.",
+            "agent_decision": "act",
+            "urgent": true,
+            "alert_level": "normal",
+            "tools_called": [
+              "get_user_profile",
+              "get_book_detail",
+              "get_history"
+            ],
+            "proposed_action": "kakao_message",
+            "model": "openai:gpt-6-luna",
+            "langsmith_run_id": "145806dc-9b84-40f2-887b-19cab942bd55"
+          },
+          "changed": {
+            "decision": "act",
+            "stage": "agent",
+            "rule": null,
+            "reason": "찜해 두신 《UML 분석 설계 실무》가 서울특별시교육청구로도서관에서 대출 가능해졌습니다. 기회를 놓치지 않도록 지금 확인해 보세요.",
+            "agent_decision": "act",
+            "urgent": true,
+            "alert_level": "active",
+            "tools_called": [
+              "get_user_profile",
+              "get_history",
+              "get_book_detail"
+            ],
+            "proposed_action": "reservation_guide",
+            "model": "openai:gpt-6-luna",
+            "langsmith_run_id": "0d9a4b33-1dad-46d5-96f8-6b98020e65dc"
+          },
+          "base_label": "개입 (에이전트 act, 강도 normal)",
+          "changed_label": "개입 (에이전트 act, 강도 active)",
+          "differs": false,
+          "cause": "같음"
+        },
+        {
+          "event_id": "due_soon:111314:9791124137307:D-3",
+          "type": "due_soon",
+          "title": "큰글자도서 한번 시작하면 잠들 수 없는 클래식:24명의 대표 작곡가와 함께 떠나는 유쾌한 클래식 여행",
+          "base": {
+            "decision": "act",
+            "stage": "agent",
+            "rule": null,
+            "reason": "『큰글자도서 한번 시작하면 잠들 수 없는 클래식』은 서울도서관 대출 도서이며 12월 24일 반납 예정으로 3일 남았습니다. 반납일을 놓치지 않도록 미리 확인해 주세요.",
+            "agent_decision": "act",
+            "urgent": true,
+            "alert_level": "normal",
+            "tools_called": [
+              "get_user_profile",
+              "get_history"
+            ],
+            "proposed_action": "email_draft",
+            "model": "openai:gpt-6-luna",
+            "langsmith_run_id": "e751e482-4132-426a-b54c-41095fe6d887"
+          },
+          "changed": {
+            "decision": "act",
+            "stage": "agent",
+            "rule": null,
+            "reason": "『큰글자도서 한번 시작하면 잠들 수 없는 클래식』의 반납일이 12월 24일로 3일 남았습니다. 기한 내 반납할 수 있도록 확인해 주세요.",
+            "agent_decision": "act",
+            "urgent": true,
+            "alert_level": "active",
+            "tools_called": [
+              "get_user_profile",
+              "get_history",
+              "get_book_detail"
+            ],
+            "proposed_action": "none",
+            "model": "openai:gpt-6-luna",
+            "langsmith_run_id": "e2a684b6-1171-4ecc-9516-4b8d4d926442"
+          },
+          "base_label": "개입 (에이전트 act, 강도 normal)",
+          "changed_label": "개입 (에이전트 act, 강도 active)",
+          "differs": false,
+          "cause": "같음"
+        },
+        {
+          "event_id": "popularity_change:9791164848652:2026-12",
+          "type": "popularity_change",
+          "title": "큰글자도서 증여 상속 최고의 수업:아는 만큼 돈 버는 40가지",
+          "base": {
+            "decision": "act",
+            "stage": "agent",
+            "rule": null,
+            "reason": "『증여 상속 최고의 수업』은 선호 주제인 사회과학(KDC 3)에 해당하고, 인기대출 순위가 37위에서 4위로 급상승했습니다. 서울도서관에서 대출 가능하므로 지금 확인해 보시도록 알립니다.",
+            "agent_decision": "act",
+            "urgent": true,
+            "alert_level": "normal",
+            "tools_called": [
+              "get_user_profile",
+              "get_book_detail",
+              "get_history",
+              "check_book_availability",
+              "check_book_availability",
+              "check_book_availability"
+            ],
+            "proposed_action": "kakao_message",
+            "model": "openai:gpt-6-luna",
+            "langsmith_run_id": "8774795a-9d55-4977-b586-1037ef605b00"
+          },
+          "changed": {
+            "decision": "act",
+            "stage": "agent",
+            "rule": null,
+            "reason": "『증여 상속 최고의 수업』은 선호 분야인 사회과학(KDC 3)의 증여·상속 세법을 다루고, 12월 인기대출 순위가 37위에서 4위로 크게 올라 지금 확인해 볼 만합니다. 서울도서관에서 대출 가능으로 조회되어 있어요.",
+            "agent_decision": "act",
+            "urgent": true,
+            "alert_level": "active",
+            "tools_called": [
+              "get_user_profile",
+              "get_book_detail",
+              "get_history",
+              "check_book_availability",
+              "check_book_availability"
+            ],
+            "proposed_action": "kakao_message",
+            "model": "openai:gpt-6-luna",
+            "langsmith_run_id": "1d9d968f-3c53-4d6c-9a9b-907df0ce80b5"
+          },
+          "base_label": "개입 (에이전트 act, 강도 normal)",
+          "changed_label": "개입 (에이전트 act, 강도 active)",
+          "differs": false,
+          "cause": "같음"
+        },
+        {
+          "event_id": "finished_reading:9788962627015",
+          "type": "finished_reading",
+          "title": "큰글자도서 세상이 그대를 속일지라도:변화의 시대, 변하지 않는 것에 대하여",
+          "base": {
+            "decision": "hold",
+            "stage": "agent",
+            "rule": null,
+            "reason": "『세상이 그대를 속일지라도』는 인공지능·기술 변화의 시대를 다루지만, 중심은 자연법칙과 인간 본성 등에 관한 에세이로 관심 주제와 일부만 연결됩니다. 다음 책 추천으로 이어질 관련성은 있어 알림을 생략하고 알림함에 둡니다.",
+            "agent_decision": "hold",
+            "urgent": false,
+            "alert_level": "normal",
+            "tools_called": [
+              "get_user_profile",
+              "get_book_detail",
+              "get_history"
+            ],
+            "proposed_action": "none",
+            "model": "openai:gpt-6-luna",
+            "langsmith_run_id": "81f8ad6c-4f22-4c55-9020-0c0bc1c27a83"
+          },
+          "changed": {
+            "decision": "hold",
+            "stage": "agent",
+            "rule": null,
+            "reason": "『세상이 그대를 속일지라도』는 인공지능·기술 변화의 시대를 배경으로 언급하지만, 중심은 자연법칙과 인간 본성에 관한 에세이입니다. 관심 키워드와 일부 연결되지만 주 이용 관심 주제와 직접 맞는 다음 책 추천 근거는 약해 알림은 생략하고 알림함에만 둡니다.",
+            "agent_decision": "hold",
+            "urgent": false,
+            "alert_level": "active",
+            "tools_called": [
+              "get_user_profile",
+              "get_book_detail",
+              "get_history"
+            ],
+            "proposed_action": "none",
+            "model": "openai:gpt-6-luna",
+            "langsmith_run_id": "a10f0487-0852-4e21-a70e-246482739a2d"
+          },
+          "base_label": "보류 (에이전트 hold, 강도 normal)",
+          "changed_label": "보류 (에이전트 hold, 강도 active)",
+          "differs": false,
+          "cause": "같음"
+        }
+      ]
+    },
+    {
+      "id": "exclude_capitalism",
+      "title": "(다) 제외 키워드에 '자본주의' 추가",
+      "changed_paths": [
+        "exclude.keywords"
+      ],
+      "before": {
+        "exclude.keywords": [
+          "수험서"
+        ]
+      },
+      "after": {
+        "exclude.keywords": [
+          "수험서",
+          "자본주의"
+        ]
+      },
+      "schema": "compare_3739b9e1",
+      "report": {
+        "handled": [
+          "new_arrival:111525:9791193482155",
+          "new_arrival:111525:9791171174461",
+          "new_arrival:111525:9791169095501",
+          "wishlist_available:111009:9788994405216",
+          "due_soon:111314:9791124137307:D-3",
+          "popularity_change:9791164848652:2026-12",
+          "finished_reading:9788962627015"
+        ],
+        "skipped": [],
+        "rejected": []
+      },
+      "profile_matches": true,
+      "decisions": {
+        "new_arrival:111525:9791193482155": {
+          "decision": "silent",
+          "stage": "prefilter",
+          "rule": "excluded",
+          "reason": "'자본주의는 계속 살아남을 것인가?'은 제외 키워드 '자본주의'에 해당"
+        },
+        "new_arrival:111525:9791171174461": {
+          "decision": "silent",
+          "stage": "agent",
+          "rule": null,
+          "reason": "『(권일용 프로파일러의) 사라진 셜록 홈즈』는 어린이 추리·문학 도서로, 확인된 관심 주제인 인공지능·데이터와 직접 연결되지 않아 알림 이유가 없습니다.",
+          "agent_decision": "silent",
+          "urgent": false,
+          "alert_level": "normal",
+          "tools_called": [
+            "get_user_profile",
+            "get_book_detail",
+            "get_history"
+          ],
+          "proposed_action": "none",
+          "model": "openai:gpt-6-luna",
+          "langsmith_run_id": "fdd4470b-9fc9-448c-8edf-396bdd6753a7"
+        },
+        "new_arrival:111525:9791169095501": {
+          "decision": "silent",
+          "stage": "prefilter",
+          "rule": "already_read",
+          "reason": "'셋. 바깥을 향한 열망:우정 예찬'은 이미 읽은 책"
+        },
+        "wishlist_available:111009:9788994405216": {
+          "decision": "act",
+          "stage": "agent",
+          "rule": null,
+          "reason": "찜해 두신 《UML 분석 설계 실무》가 서울특별시교육청구로도서관에서 대출 가능해졌습니다. 지금 확인하고 싶으시면 도서관 이용을 권합니다.",
+          "agent_decision": "act",
+          "urgent": true,
+          "alert_level": "normal",
+          "tools_called": [
+            "get_user_profile",
+            "get_history",
+            "get_book_detail"
+          ],
+          "proposed_action": "kakao_message",
+          "model": "openai:gpt-6-luna",
+          "langsmith_run_id": "100c52d3-52df-4ae0-9a8d-13754b31bc5e"
+        },
+        "due_soon:111314:9791124137307:D-3": {
+          "decision": "act",
+          "stage": "agent",
+          "rule": null,
+          "reason": "『큰글자도서 한번 시작하면 잠들 수 없는 클래식』의 반납일이 12월 24일로 3일 남았습니다. 기한 내 반납을 준비해 주세요.",
+          "agent_decision": "act",
+          "urgent": true,
+          "alert_level": "normal",
+          "tools_called": [
+            "get_user_profile",
+            "get_history"
+          ],
+          "proposed_action": "none",
+          "model": "openai:gpt-6-luna",
+          "langsmith_run_id": "263389a2-c227-4244-a41e-c25ed3f933a1"
+        },
+        "popularity_change:9791164848652:2026-12": {
+          "decision": "act",
+          "stage": "agent",
+          "rule": null,
+          "reason": "《증여 상속 최고의 수업》은 관심 분야인 사회과학·재정(KDC 3)에 해당하고, 12월 대출 순위가 37위에서 4위로 급상승했습니다. 서울도서관에서 대출 가능하니 관심 있다면 지금 확인해 보세요.",
+          "agent_decision": "act",
+          "urgent": true,
+          "alert_level": "normal",
+          "tools_called": [
+            "get_user_profile",
+            "get_history",
+            "get_book_detail",
+            "check_book_availability",
+            "check_book_availability",
+            "check_book_availability"
+          ],
+          "proposed_action": "kakao_message",
+          "model": "openai:gpt-6-luna",
+          "langsmith_run_id": "b0933adb-bc05-42fd-8636-d41a44309300"
+        },
+        "finished_reading:9788962627015": {
+          "decision": "hold",
+          "stage": "agent",
+          "rule": null,
+          "reason": "『세상이 그대를 속일지라도』는 자연과학 강연·수필집으로, 인공지능과 기술 변화 시대를 배경으로 다루지만 중심은 자연법칙과 인간 본성에 관한 성찰입니다. 관심 키워드와 일부 연결되므로 지금 알림은 생략하고 알림함에 두겠습니다.",
+          "agent_decision": "hold",
+          "urgent": false,
+          "alert_level": "normal",
+          "tools_called": [
+            "get_user_profile",
+            "get_book_detail",
+            "get_history"
+          ],
+          "proposed_action": "none",
+          "model": "openai:gpt-6-luna",
+          "langsmith_run_id": "d2ba5942-d6ef-4c42-baae-194740b28aa2"
+        }
+      },
+      "schema_dropped": true,
+      "comparison": [
+        {
+          "event_id": "new_arrival:111525:9791193482155",
+          "type": "new_arrival",
+          "title": "자본주의는 계속 살아남을 것인가?",
+          "base": {
+            "decision": "digest",
+            "stage": "agent",
+            "rule": null,
+            "reason": "『자본주의는 계속 살아남을 것인가?』는 경제정책(KDC 3) 분야로 선호 주제와 맞는 신착 도서입니다. 서울특별시교육청구로도서관에서 대출할 수 있어 알려드립니다.",
+            "agent_decision": "act",
+            "urgent": false,
+            "alert_level": "normal",
+            "tools_called": [
+              "get_user_profile",
+              "get_book_detail",
+              "get_history",
+              "check_book_availability"
+            ],
+            "proposed_action": "none",
+            "model": "openai:gpt-6-luna",
+            "langsmith_run_id": "111d42e4-e5ee-4f36-98cf-6a606b97d679"
+          },
+          "changed": {
+            "decision": "silent",
+            "stage": "prefilter",
+            "rule": "excluded",
+            "reason": "'자본주의는 계속 살아남을 것인가?'은 제외 키워드 '자본주의'에 해당"
+          },
+          "base_label": "묶음 (에이전트 act, 강도 normal)",
+          "changed_label": "침묵 (사전 필터 excluded)",
+          "differs": true,
+          "cause": "사전 필터(코드)"
+        },
+        {
+          "event_id": "new_arrival:111525:9791171174461",
+          "type": "new_arrival",
+          "title": "(권일용 프로파일러의)사라진 셜록 홈즈",
+          "base": {
+            "decision": "silent",
+            "stage": "agent",
+            "rule": null,
+            "reason": "『(권일용 프로파일러의) 사라진 셜록 홈즈』는 어린이 추리 소설로, 선호 주제인 사회과학·기술과 관심 키워드인 인공지능·데이터에 해당하지 않아 알림을 드리지 않습니다.",
+            "agent_decision": "silent",
+            "urgent": false,
+            "alert_level": "normal",
+            "tools_called": [
+              "get_user_profile",
+              "get_book_detail",
+              "get_history"
+            ],
+            "proposed_action": "none",
+            "model": "openai:gpt-6-luna",
+            "langsmith_run_id": "97ae3063-4eb6-4ebc-8a5c-c48c780fe405"
+          },
+          "changed": {
+            "decision": "silent",
+            "stage": "agent",
+            "rule": null,
+            "reason": "『(권일용 프로파일러의) 사라진 셜록 홈즈』는 어린이 추리·문학 도서로, 확인된 관심 주제인 인공지능·데이터와 직접 연결되지 않아 알림 이유가 없습니다.",
+            "agent_decision": "silent",
+            "urgent": false,
+            "alert_level": "normal",
+            "tools_called": [
+              "get_user_profile",
+              "get_book_detail",
+              "get_history"
+            ],
+            "proposed_action": "none",
+            "model": "openai:gpt-6-luna",
+            "langsmith_run_id": "fdd4470b-9fc9-448c-8edf-396bdd6753a7"
+          },
+          "base_label": "침묵 (에이전트 silent, 강도 normal)",
+          "changed_label": "침묵 (에이전트 silent, 강도 normal)",
+          "differs": false,
+          "cause": "같음"
+        },
+        {
+          "event_id": "new_arrival:111525:9791169095501",
+          "type": "new_arrival",
+          "title": "셋. 바깥을 향한 열망:우정 예찬",
+          "base": {
+            "decision": "silent",
+            "stage": "prefilter",
+            "rule": "already_read",
+            "reason": "'셋. 바깥을 향한 열망:우정 예찬'은 이미 읽은 책"
+          },
+          "changed": {
+            "decision": "silent",
+            "stage": "prefilter",
+            "rule": "already_read",
+            "reason": "'셋. 바깥을 향한 열망:우정 예찬'은 이미 읽은 책"
+          },
+          "base_label": "침묵 (사전 필터 already_read)",
+          "changed_label": "침묵 (사전 필터 already_read)",
+          "differs": false,
+          "cause": "같음"
+        },
+        {
+          "event_id": "wishlist_available:111009:9788994405216",
+          "type": "wishlist_available",
+          "title": "UML 분석 설계 실무 :실무 프로젝트 활용법 ",
+          "base": {
+            "decision": "act",
+            "stage": "agent",
+            "rule": null,
+            "reason": "찜해 둔 《UML 분석 설계 실무》가 서울특별시교육청구로도서관에서 대출 가능해졌습니다. 원하셨던 책이 지금 빌릴 수 있으니 확인해 보세요.",
+            "agent_decision": "act",
+            "urgent": true,
+            "alert_level": "normal",
+            "tools_called": [
+              "get_user_profile",
+              "get_book_detail",
+              "get_history"
+            ],
+            "proposed_action": "kakao_message",
+            "model": "openai:gpt-6-luna",
+            "langsmith_run_id": "145806dc-9b84-40f2-887b-19cab942bd55"
+          },
+          "changed": {
+            "decision": "act",
+            "stage": "agent",
+            "rule": null,
+            "reason": "찜해 두신 《UML 분석 설계 실무》가 서울특별시교육청구로도서관에서 대출 가능해졌습니다. 지금 확인하고 싶으시면 도서관 이용을 권합니다.",
+            "agent_decision": "act",
+            "urgent": true,
+            "alert_level": "normal",
+            "tools_called": [
+              "get_user_profile",
+              "get_history",
+              "get_book_detail"
+            ],
+            "proposed_action": "kakao_message",
+            "model": "openai:gpt-6-luna",
+            "langsmith_run_id": "100c52d3-52df-4ae0-9a8d-13754b31bc5e"
+          },
+          "base_label": "개입 (에이전트 act, 강도 normal)",
+          "changed_label": "개입 (에이전트 act, 강도 normal)",
+          "differs": false,
+          "cause": "같음"
+        },
+        {
+          "event_id": "due_soon:111314:9791124137307:D-3",
+          "type": "due_soon",
+          "title": "큰글자도서 한번 시작하면 잠들 수 없는 클래식:24명의 대표 작곡가와 함께 떠나는 유쾌한 클래식 여행",
+          "base": {
+            "decision": "act",
+            "stage": "agent",
+            "rule": null,
+            "reason": "『큰글자도서 한번 시작하면 잠들 수 없는 클래식』은 서울도서관 대출 도서이며 12월 24일 반납 예정으로 3일 남았습니다. 반납일을 놓치지 않도록 미리 확인해 주세요.",
+            "agent_decision": "act",
+            "urgent": true,
+            "alert_level": "normal",
+            "tools_called": [
+              "get_user_profile",
+              "get_history"
+            ],
+            "proposed_action": "email_draft",
+            "model": "openai:gpt-6-luna",
+            "langsmith_run_id": "e751e482-4132-426a-b54c-41095fe6d887"
+          },
+          "changed": {
+            "decision": "act",
+            "stage": "agent",
+            "rule": null,
+            "reason": "『큰글자도서 한번 시작하면 잠들 수 없는 클래식』의 반납일이 12월 24일로 3일 남았습니다. 기한 내 반납을 준비해 주세요.",
+            "agent_decision": "act",
+            "urgent": true,
+            "alert_level": "normal",
+            "tools_called": [
+              "get_user_profile",
+              "get_history"
+            ],
+            "proposed_action": "none",
+            "model": "openai:gpt-6-luna",
+            "langsmith_run_id": "263389a2-c227-4244-a41e-c25ed3f933a1"
+          },
+          "base_label": "개입 (에이전트 act, 강도 normal)",
+          "changed_label": "개입 (에이전트 act, 강도 normal)",
+          "differs": false,
+          "cause": "같음"
+        },
+        {
+          "event_id": "popularity_change:9791164848652:2026-12",
+          "type": "popularity_change",
+          "title": "큰글자도서 증여 상속 최고의 수업:아는 만큼 돈 버는 40가지",
+          "base": {
+            "decision": "act",
+            "stage": "agent",
+            "rule": null,
+            "reason": "『증여 상속 최고의 수업』은 선호 주제인 사회과학(KDC 3)에 해당하고, 인기대출 순위가 37위에서 4위로 급상승했습니다. 서울도서관에서 대출 가능하므로 지금 확인해 보시도록 알립니다.",
+            "agent_decision": "act",
+            "urgent": true,
+            "alert_level": "normal",
+            "tools_called": [
+              "get_user_profile",
+              "get_book_detail",
+              "get_history",
+              "check_book_availability",
+              "check_book_availability",
+              "check_book_availability"
+            ],
+            "proposed_action": "kakao_message",
+            "model": "openai:gpt-6-luna",
+            "langsmith_run_id": "8774795a-9d55-4977-b586-1037ef605b00"
+          },
+          "changed": {
+            "decision": "act",
+            "stage": "agent",
+            "rule": null,
+            "reason": "《증여 상속 최고의 수업》은 관심 분야인 사회과학·재정(KDC 3)에 해당하고, 12월 대출 순위가 37위에서 4위로 급상승했습니다. 서울도서관에서 대출 가능하니 관심 있다면 지금 확인해 보세요.",
+            "agent_decision": "act",
+            "urgent": true,
+            "alert_level": "normal",
+            "tools_called": [
+              "get_user_profile",
+              "get_history",
+              "get_book_detail",
+              "check_book_availability",
+              "check_book_availability",
+              "check_book_availability"
+            ],
+            "proposed_action": "kakao_message",
+            "model": "openai:gpt-6-luna",
+            "langsmith_run_id": "b0933adb-bc05-42fd-8636-d41a44309300"
+          },
+          "base_label": "개입 (에이전트 act, 강도 normal)",
+          "changed_label": "개입 (에이전트 act, 강도 normal)",
+          "differs": false,
+          "cause": "같음"
+        },
+        {
+          "event_id": "finished_reading:9788962627015",
+          "type": "finished_reading",
+          "title": "큰글자도서 세상이 그대를 속일지라도:변화의 시대, 변하지 않는 것에 대하여",
+          "base": {
+            "decision": "hold",
+            "stage": "agent",
+            "rule": null,
+            "reason": "『세상이 그대를 속일지라도』는 인공지능·기술 변화의 시대를 다루지만, 중심은 자연법칙과 인간 본성 등에 관한 에세이로 관심 주제와 일부만 연결됩니다. 다음 책 추천으로 이어질 관련성은 있어 알림을 생략하고 알림함에 둡니다.",
+            "agent_decision": "hold",
+            "urgent": false,
+            "alert_level": "normal",
+            "tools_called": [
+              "get_user_profile",
+              "get_book_detail",
+              "get_history"
+            ],
+            "proposed_action": "none",
+            "model": "openai:gpt-6-luna",
+            "langsmith_run_id": "81f8ad6c-4f22-4c55-9020-0c0bc1c27a83"
+          },
+          "changed": {
+            "decision": "hold",
+            "stage": "agent",
+            "rule": null,
+            "reason": "『세상이 그대를 속일지라도』는 자연과학 강연·수필집으로, 인공지능과 기술 변화 시대를 배경으로 다루지만 중심은 자연법칙과 인간 본성에 관한 성찰입니다. 관심 키워드와 일부 연결되므로 지금 알림은 생략하고 알림함에 두겠습니다.",
+            "agent_decision": "hold",
+            "urgent": false,
+            "alert_level": "normal",
+            "tools_called": [
+              "get_user_profile",
+              "get_book_detail",
+              "get_history"
+            ],
+            "proposed_action": "none",
+            "model": "openai:gpt-6-luna",
+            "langsmith_run_id": "d2ba5942-d6ef-4c42-baae-194740b28aa2"
+          },
+          "base_label": "보류 (에이전트 hold, 강도 normal)",
+          "changed_label": "보류 (에이전트 hold, 강도 normal)",
+          "differs": false,
+          "cause": "같음"
+        }
+      ]
+    }
+  ]
+}

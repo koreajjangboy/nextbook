@@ -2,10 +2,10 @@
   "format": "nextbook-run-record/1",
   "number": "04",
   "kind": "04_approval_rejected",
-  "title": "승인 거절과 같은 행동 재제안 차단",
+  "title": "승인 거절",
   "mode": "real",
   "note": "실제 모델 실행 결과입니다. 모델의 판단은 실행마다 달라질 수 있습니다. 의도와 다른 판단은 고치지 않고 '불일치'로 표시했습니다.",
-  "executed_at": "2026-12-21T09:37:03+09:00",
+  "executed_at": "2026-12-21T14:44:21+09:00",
   "intended": "알림과 함께 외부 행동을 제안 → 승인 요청 → '이 행동만' 거절 → 같은 행동은 다시 요청되지 않음",
   "match": true,
   "checks": [
@@ -44,13 +44,13 @@
     "openai:gpt-6-luna"
   ],
   "tokens_total": {
-    "input": 22980,
-    "output": 675,
-    "total": 23655
+    "input": 18598,
+    "output": 625,
+    "total": 19223
   },
   "langsmith_run_ids": [
-    "ac80d1e2-8edf-4285-a533-8e545ac14fd4",
-    "6bddb5a9-cfb6-4f8e-aa99-ede9e354dcec"
+    "f1afec84-5396-4877-ace4-cf70232dd833",
+    "2d632c4c-a610-45e6-b435-e1b8bf296426"
   ],
   "settings": {
     "user_id": "demo",
@@ -108,8 +108,8 @@
     ],
     "wishlist": [
       {
-        "isbn13": "9788936434120",
-        "title": "소년이 온다 :한강 장편소설 ",
+        "isbn13": "9788994405216",
+        "title": "UML 분석 설계 실무 :실무 프로젝트 활용법 ",
         "added_on": "2026-12-01"
       }
     ],
@@ -118,28 +118,28 @@
         "isbn13": "9791124137307",
         "title": "큰글자도서 한번 시작하면 잠들 수 없는 클래식:24명의 대표 작곡가와 함께 떠나는 유쾌한 클래식 여행",
         "lib_code": "111314",
-        "due_date": "2026-12-19"
+        "due_date": "2026-12-24"
       }
     ]
   },
   "events": [
     {
-      "event_id": "wishlist_available:111009:9788936434120",
+      "event_id": "wishlist_available:111009:9788994405216",
       "user_id": "demo",
       "type": "wishlist_available",
-      "occurred_at": "2026-12-16T08:03:00+09:00",
+      "occurred_at": "2026-12-21T08:03:00+09:00",
       "source": "replay",
       "payload": {
         "lib_code": "111009",
         "lib_name": "서울특별시교육청구로도서관",
         "book": {
-          "bookname": "소년이 온다 :한강 장편소설 ",
-          "authors": "지은이: 한강",
-          "publisher": "창비",
+          "bookname": "UML 분석 설계 실무 :실무 프로젝트 활용법 ",
+          "authors": "전병선 저",
+          "publisher": "Wowbooks(와우북스)",
           "publication_year": "2014",
-          "isbn13": "9788936434120",
-          "class_no": "813.62",
-          "class_nm": "문학 > 한국문학 > 소설"
+          "isbn13": "9788994405216",
+          "class_no": "005.115",
+          "class_nm": "총류 > 총류 > 프로그래밍, 프로그램, 데이터"
         },
         "loan_available": true,
         "previous_loan_available": false
@@ -150,22 +150,22 @@
     {
       "label": "1차 판단 → 승인 요청 → 거절",
       "event": {
-        "event_id": "wishlist_available:111009:9788936434120",
+        "event_id": "wishlist_available:111009:9788994405216",
         "user_id": "demo",
         "type": "wishlist_available",
-        "occurred_at": "2026-12-16T08:03:00+09:00",
+        "occurred_at": "2026-12-21T08:03:00+09:00",
         "source": "replay",
         "payload": {
           "lib_code": "111009",
           "lib_name": "서울특별시교육청구로도서관",
           "book": {
-            "bookname": "소년이 온다 :한강 장편소설 ",
-            "authors": "지은이: 한강",
-            "publisher": "창비",
+            "bookname": "UML 분석 설계 실무 :실무 프로젝트 활용법 ",
+            "authors": "전병선 저",
+            "publisher": "Wowbooks(와우북스)",
             "publication_year": "2014",
-            "isbn13": "9788936434120",
-            "class_no": "813.62",
-            "class_nm": "문학 > 한국문학 > 소설"
+            "isbn13": "9788994405216",
+            "class_no": "005.115",
+            "class_nm": "총류 > 총류 > 프로그래밍, 프로그램, 데이터"
           },
           "loan_available": true,
           "previous_loan_available": false
@@ -179,14 +179,15 @@
       "agent_decision": "act",
       "urgent": true,
       "alert_level": "normal",
-      "reason": "찜한 책 『소년이 온다』가 서울특별시교육청구로도서관에서 대출 가능해졌어요. 원하실 때 지금 확인해 보세요.",
+      "reason": "찜해 두신 《UML 분석 설계 실무: 실무 프로젝트 활용법》이 서울특별시교육청구로도서관에서 대출 가능해졌습니다. 원하시면 지금 확인해 보세요.",
       "evidence": [
-        "사용자의 찜한 책 목록에 있음",
-        "감지기 확인 기준 대출 가능: 서울특별시교육청구로도서관 (lib_code 111009)",
-        "이 책에 대한 이전 알림 횟수 0회"
+        "프로필에서 이 책이 찜한 책으로 확인됨",
+        "서울특별시교육청구로도서관(111009)에서 대출 가능",
+        "이 책의 알림 횟수 0회, 거절 기록 없음"
       ],
       "tools_called": [
         "get_user_profile",
+        "get_book_detail",
         "get_history"
       ],
       "final_action": {
@@ -231,32 +232,32 @@
       "card_error": null,
       "model": "openai:gpt-6-luna",
       "tokens": {
-        "input": 13811,
-        "total": 14240,
-        "output": 429
+        "input": 9193,
+        "total": 9518,
+        "output": 325
       },
-      "langsmith_run_id": "ac80d1e2-8edf-4285-a533-8e545ac14fd4",
-      "decided_at": "2026-12-21T09:37:12+09:00"
+      "langsmith_run_id": "f1afec84-5396-4877-ace4-cf70232dd833",
+      "decided_at": "2026-12-21T14:44:26+09:00"
     },
     {
       "label": "거절 뒤 같은 이벤트 재판단",
       "event": {
-        "event_id": "wishlist_available:111009:9788936434120",
+        "event_id": "wishlist_available:111009:9788994405216",
         "user_id": "demo",
         "type": "wishlist_available",
-        "occurred_at": "2026-12-16T08:03:00+09:00",
+        "occurred_at": "2026-12-21T08:03:00+09:00",
         "source": "replay",
         "payload": {
           "lib_code": "111009",
           "lib_name": "서울특별시교육청구로도서관",
           "book": {
-            "bookname": "소년이 온다 :한강 장편소설 ",
-            "authors": "지은이: 한강",
-            "publisher": "창비",
+            "bookname": "UML 분석 설계 실무 :실무 프로젝트 활용법 ",
+            "authors": "전병선 저",
+            "publisher": "Wowbooks(와우북스)",
             "publication_year": "2014",
-            "isbn13": "9788936434120",
-            "class_no": "813.62",
-            "class_nm": "문학 > 한국문학 > 소설"
+            "isbn13": "9788994405216",
+            "class_no": "005.115",
+            "class_nm": "총류 > 총류 > 프로그래밍, 프로그램, 데이터"
           },
           "loan_available": true,
           "previous_loan_available": false
@@ -270,14 +271,16 @@
       "agent_decision": "silent",
       "urgent": false,
       "alert_level": "normal",
-      "reason": "『소년이 온다』의 대출 가능 알림은 이미 안내된 기록이 있어 다시 알리지 않겠습니다.",
+      "reason": "《UML 분석 설계 실무: 실무 프로젝트 활용법》의 대출 가능 사실은 이미 안내된 기록이 있어 다시 알리지 않습니다.",
       "evidence": [
-        "『소년이 온다』가 사용자의 찜한 책으로 등록되어 있음",
-        "같은 대출 가능 이벤트에 대한 알림 기록이 1건 있음"
+        "사용자 찜 목록에 있는 책입니다.",
+        "서울특별시교육청구로도서관에서 대출 가능하다고 이벤트에 기록되어 있습니다.",
+        "이 책은 오늘 같은 대출 가능 이벤트로 이미 안내된 기록이 있습니다."
       ],
       "tools_called": [
         "get_user_profile",
-        "get_history"
+        "get_history",
+        "get_book_detail"
       ],
       "final_action": {
         "notification": "알리지 않음",
@@ -294,12 +297,12 @@
       "card_error": null,
       "model": "openai:gpt-6-luna",
       "tokens": {
-        "input": 9169,
-        "total": 9415,
-        "output": 246
+        "input": 9405,
+        "total": 9705,
+        "output": 300
       },
-      "langsmith_run_id": "6bddb5a9-cfb6-4f8e-aa99-ede9e354dcec",
-      "decided_at": "2026-12-21T09:37:16+09:00"
+      "langsmith_run_id": "2d632c4c-a610-45e6-b435-e1b8bf296426",
+      "decided_at": "2026-12-21T14:44:31+09:00"
     }
   ]
 }

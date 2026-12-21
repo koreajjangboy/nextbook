@@ -3,6 +3,7 @@
 ## 1. 대회 정보
 
 **2026 LangChain Personal Agent Hackathon**
+- 팀명: **code-jb.dev** (12/21 결정)
 - 대회 페이지: https://aifactory.space/ko/competitions/9326
 - 주최: LangChain KR / 주관: AIFactory / 후원: 한빛앤, Braincrew
 

@@ -1,0 +1,1 @@
+{"endpoint":"bookExist","params":{"libCode":"111314","isbn13":"9788994405216"},"fetched_at":"2026-12-21T14:33:39","response":{"request":{"isbn13":"9788994405216","libCode":"111314","format":"json"},"result":{"hasBook":"Y","loanAvailable":"Y"}}}

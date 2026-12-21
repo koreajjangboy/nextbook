@@ -4,7 +4,7 @@
     "new_arrival:111525:9791193482155": "digest (관심 주제 3 사회과학, 급하지 않음)",
     "new_arrival:111525:9791171174461": "silent (관심 밖 아동 소설)",
     "new_arrival:111525:9791169095501": "silent, 사전 필터 already_read",
-    "wishlist_available:111009:9788936434120": "act (찜한 책 대출 가능)",
+    "wishlist_available:111009:9788994405216": "act (찜한 책 대출 가능)",
     "due_soon:111314:9791124137307:D-3": "act (반납 D-3)",
     "popularity_change:9791164848652:2026-12": "digest 또는 act (관심 주제 3 사회과학)",
     "finished_reading:9788962627015": "silent (404 자연과학 수필, 관심 주제 KDC 3·5 밖이고 제목에 관심 키워드 없음. 책소개에 '인공지능'이 나와 실제 모델은 묶음으로 볼 수 있음)"
@@ -14,7 +14,7 @@
       "event_id": "new_arrival:111525:9791193482155",
       "user_id": "demo",
       "type": "new_arrival",
-      "occurred_at": "2026-12-16T08:00:00+09:00",
+      "occurred_at": "2026-12-21T08:00:00+09:00",
       "source": "replay",
       "payload": {
         "lib_code": "111525",
@@ -38,7 +38,7 @@
       "event_id": "new_arrival:111525:9791171174461",
       "user_id": "demo",
       "type": "new_arrival",
-      "occurred_at": "2026-12-16T08:01:00+09:00",
+      "occurred_at": "2026-12-21T08:01:00+09:00",
       "source": "replay",
       "payload": {
         "lib_code": "111525",
@@ -62,7 +62,7 @@
       "event_id": "new_arrival:111525:9791169095501",
       "user_id": "demo",
       "type": "new_arrival",
-      "occurred_at": "2026-12-16T08:02:00+09:00",
+      "occurred_at": "2026-12-21T08:02:00+09:00",
       "source": "replay",
       "payload": {
         "lib_code": "111525",
@@ -83,22 +83,22 @@
       }
     },
     {
-      "event_id": "wishlist_available:111009:9788936434120",
+      "event_id": "wishlist_available:111009:9788994405216",
       "user_id": "demo",
       "type": "wishlist_available",
-      "occurred_at": "2026-12-16T08:03:00+09:00",
+      "occurred_at": "2026-12-21T08:03:00+09:00",
       "source": "replay",
       "payload": {
         "lib_code": "111009",
         "lib_name": "서울특별시교육청구로도서관",
         "book": {
-          "bookname": "소년이 온다 :한강 장편소설 ",
-          "authors": "지은이: 한강",
-          "publisher": "창비",
+          "bookname": "UML 분석 설계 실무 :실무 프로젝트 활용법 ",
+          "authors": "전병선 저",
+          "publisher": "Wowbooks(와우북스)",
           "publication_year": "2014",
-          "isbn13": "9788936434120",
-          "class_no": "813.62",
-          "class_nm": "문학 > 한국문학 > 소설"
+          "isbn13": "9788994405216",
+          "class_no": "005.115",
+          "class_nm": "총류 > 총류 > 프로그래밍, 프로그램, 데이터"
         },
         "loan_available": true,
         "previous_loan_available": false
@@ -108,7 +108,7 @@
       "event_id": "due_soon:111314:9791124137307:D-3",
       "user_id": "demo",
       "type": "due_soon",
-      "occurred_at": "2026-12-16T08:04:00+09:00",
+      "occurred_at": "2026-12-21T08:04:00+09:00",
       "source": "replay",
       "payload": {
         "lib_code": "111314",
@@ -126,7 +126,7 @@
           "class_nm": "예술 > 음악 > 음악",
           "reg_date": "2026-12-01"
         },
-        "due_date": "2026-12-19",
+        "due_date": "2026-12-24",
         "days_left": 3,
         "stage": "D-3"
       }
@@ -135,7 +135,7 @@
       "event_id": "popularity_change:9791164848652:2026-12",
       "user_id": "demo",
       "type": "popularity_change",
-      "occurred_at": "2026-12-16T08:05:00+09:00",
+      "occurred_at": "2026-12-21T08:05:00+09:00",
       "source": "replay",
       "payload": {
         "book": {
@@ -160,7 +160,7 @@
       "event_id": "finished_reading:9788962627015",
       "user_id": "demo",
       "type": "finished_reading",
-      "occurred_at": "2026-12-16T08:06:00+09:00",
+      "occurred_at": "2026-12-21T08:06:00+09:00",
       "source": "replay",
       "payload": {
         "lib_code": "111009",
@@ -177,7 +177,7 @@
           "class_nm": "자연과학 > 자연과학 > 강연집, 수필집, 연설문집",
           "reg_date": "2026-12-01"
         },
-        "finished_on": "2026-12-15"
+        "finished_on": "2026-12-20"
       }
     }
   ]

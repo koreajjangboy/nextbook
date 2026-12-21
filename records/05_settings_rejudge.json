@@ -5,7 +5,7 @@
   "title": "설정 변경 후 재판단",
   "mode": "real",
   "note": "실제 모델 실행 결과입니다. 모델의 판단은 실행마다 달라질 수 있습니다. 의도와 다른 판단은 고치지 않고 '불일치'로 표시했습니다.",
-  "executed_at": "2026-12-21T09:37:16+09:00",
+  "executed_at": "2026-12-21T14:44:31+09:00",
   "intended": "기준 설정에서 알린 신착이, 제외 키워드를 더한 뒤 다시 판단하면 사전 필터(excluded)에서 침묵",
   "match": true,
   "checks": [
@@ -26,12 +26,12 @@
     "openai:gpt-6-luna"
   ],
   "tokens_total": {
-    "input": 14696,
-    "output": 530,
-    "total": 15226
+    "input": 14275,
+    "output": 543,
+    "total": 14818
   },
   "langsmith_run_ids": [
-    "13338151-d115-49ab-bc92-04fffab8880d"
+    "7dd8ea6d-9802-453a-b243-3ffd601b7467"
   ],
   "settings": {
     "user_id": "demo",
@@ -89,8 +89,8 @@
     ],
     "wishlist": [
       {
-        "isbn13": "9788936434120",
-        "title": "소년이 온다 :한강 장편소설 ",
+        "isbn13": "9788994405216",
+        "title": "UML 분석 설계 실무 :실무 프로젝트 활용법 ",
         "added_on": "2026-12-01"
       }
     ],
@@ -99,7 +99,7 @@
         "isbn13": "9791124137307",
         "title": "큰글자도서 한번 시작하면 잠들 수 없는 클래식:24명의 대표 작곡가와 함께 떠나는 유쾌한 클래식 여행",
         "lib_code": "111314",
-        "due_date": "2026-12-19"
+        "due_date": "2026-12-24"
       }
     ]
   },
@@ -179,8 +179,8 @@
     ],
     "wishlist": [
       {
-        "isbn13": "9788936434120",
-        "title": "소년이 온다 :한강 장편소설 ",
+        "isbn13": "9788994405216",
+        "title": "UML 분석 설계 실무 :실무 프로젝트 활용법 ",
         "added_on": "2026-12-01"
       }
     ],
@@ -189,7 +189,7 @@
         "isbn13": "9791124137307",
         "title": "큰글자도서 한번 시작하면 잠들 수 없는 클래식:24명의 대표 작곡가와 함께 떠나는 유쾌한 클래식 여행",
         "lib_code": "111314",
-        "due_date": "2026-12-19"
+        "due_date": "2026-12-24"
       }
     ]
   },
@@ -198,7 +198,7 @@
       "event_id": "new_arrival:111525:9791193482155",
       "user_id": "demo",
       "type": "new_arrival",
-      "occurred_at": "2026-12-16T08:00:00+09:00",
+      "occurred_at": "2026-12-21T08:00:00+09:00",
       "source": "replay",
       "payload": {
         "lib_code": "111525",
@@ -226,7 +226,7 @@
         "event_id": "new_arrival:111525:9791193482155",
         "user_id": "demo",
         "type": "new_arrival",
-        "occurred_at": "2026-12-16T08:00:00+09:00",
+        "occurred_at": "2026-12-21T08:00:00+09:00",
         "source": "replay",
         "payload": {
           "lib_code": "111525",
@@ -254,21 +254,18 @@
       "agent_decision": "act",
       "urgent": false,
       "alert_level": "normal",
-      "reason": "신착 도서 《자본주의는 계속 살아남을 것인가?》는 경제학(KDC 3) 주제로 관심 분야에 해당합니다. 구로도서관·서울도서관·신대방누리도서관에서 모두 대출 가능합니다.",
+      "reason": "『자본주의는 계속 살아남을 것인가?』는 경제학(KDC 3) 분야의 신착 도서로, 선호 주제와 잘 맞습니다. 서울특별시교육청구로도서관에서 대출 가능해요.",
       "evidence": [
-        "도서 분류: 322.01, 사회과학 > 경제학 > 경제정책 (KDC 3)",
-        "사용자 선호 KDC: 3, 5",
-        "서울특별시교육청구로도서관(111009): 소장, 대출 가능",
-        "서울도서관(111314): 소장, 대출 가능",
-        "신대방누리도서관(111525): 소장, 대출 가능",
-        "이 책 알림 이력 0회"
+        "사용자 선호 KDC 첫 자리: 3",
+        "도서 KDC 322.01(경제학)",
+        "서울특별시교육청구로도서관(111009) 소장, 대출 가능",
+        "책소개는 자본주의의 작동 원리와 성장·기후 문제를 다룸",
+        "해당 도서 알림 이력 없음"
       ],
       "tools_called": [
         "get_user_profile",
         "get_book_detail",
         "get_history",
-        "check_book_availability",
-        "check_book_availability",
         "check_book_availability"
       ],
       "final_action": {
@@ -279,13 +276,13 @@
       },
       "card": {
         "status": "available",
-        "status_text": "신대방누리도서관에서 바로 빌릴 수 있음 (전날 기준)",
+        "status_text": "구로도서관에서 바로 빌릴 수 있음 (전날 기준)",
         "best": {
           "kind": "main",
           "source": "agent",
           "has_book": true,
-          "lib_code": "111525",
-          "lib_name": "신대방누리도서관",
+          "lib_code": "111009",
+          "lib_name": "서울특별시교육청구로도서관",
           "loan_available": true
         },
         "where": [
@@ -293,24 +290,8 @@
             "kind": "main",
             "source": "agent",
             "has_book": true,
-            "lib_code": "111525",
-            "lib_name": "신대방누리도서관",
-            "loan_available": true
-          },
-          {
-            "kind": "main",
-            "source": "agent",
-            "has_book": true,
             "lib_code": "111009",
             "lib_name": "서울특별시교육청구로도서관",
-            "loan_available": true
-          },
-          {
-            "kind": "main",
-            "source": "agent",
-            "has_book": true,
-            "lib_code": "111314",
-            "lib_name": "서울도서관",
             "loan_available": true
           }
         ]
@@ -318,12 +299,12 @@
       "card_error": null,
       "model": "openai:gpt-6-luna",
       "tokens": {
-        "input": 14696,
-        "total": 15226,
-        "output": 530
+        "input": 14275,
+        "total": 14818,
+        "output": 543
       },
-      "langsmith_run_id": "13338151-d115-49ab-bc92-04fffab8880d",
-      "decided_at": "2026-12-21T09:37:24+09:00"
+      "langsmith_run_id": "7dd8ea6d-9802-453a-b243-3ffd601b7467",
+      "decided_at": "2026-12-21T14:44:39+09:00"
     },
     {
       "label": "바꾼 설정: (다) 제외 키워드에 '자본주의' 추가",
@@ -331,7 +312,7 @@
         "event_id": "new_arrival:111525:9791193482155",
         "user_id": "demo",
         "type": "new_arrival",
-        "occurred_at": "2026-12-16T08:00:00+09:00",
+        "occurred_at": "2026-12-21T08:00:00+09:00",
         "source": "replay",
         "payload": {
           "lib_code": "111525",
@@ -375,7 +356,7 @@
       "model": null,
       "tokens": null,
       "langsmith_run_id": null,
-      "decided_at": "2026-12-21T09:37:25+09:00"
+      "decided_at": "2026-12-21T14:44:40+09:00"
     }
   ]
 }

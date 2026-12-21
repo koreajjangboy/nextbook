@@ -1,1 +1,0 @@
-{"endpoint":"bookExist","params":{"libCode":"111173","isbn13":"9788936434120"},"fetched_at":"2026-12-16T15:22:37","response":{"request":{"isbn13":"9788936434120","libCode":"111173","format":"json"},"result":{"hasBook":"Y","loanAvailable":"Y"}}}

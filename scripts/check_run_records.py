@@ -218,7 +218,7 @@ def check_records(tmp: Path) -> None:
     fa = ap["final_action"]
     assert fa["proposal"]["result"] == "pending" and [x["status"] for x in fa["approvals"]] == ["approved"]
     ex = fa["executed"]
-    assert ex["action"] == "kakao_message" and ex["executed_at"] and "소년이 온다" in ex["content"], ex
+    assert ex["action"] == "kakao_message" and ex["executed_at"] and "UML 분석 설계 실무" in ex["content"], ex
     assert ex["content"] in (out / "06_approval_executed.md").read_text(encoding="utf-8")
     assert "\\" not in ex["output"], ex["output"]
     d = recs["07_duplicate_resolved"]
@@ -272,7 +272,7 @@ def check_mismatch(tmp: Path) -> None:
     md = (out / "01_intervene.md").read_text(encoding="utf-8")
     assert "결과: **불일치**" in md and "| 최종 판단 | 개입 (act) | 보류 (에이전트 hold, 강도 normal) | **불일치** |" in md
     readme = (out / "README.md").read_text(encoding="utf-8")
-    assert "| 01 | 개입 (추천) | **불일치** | 보류" in readme and "| 03 | 침묵 (이미 읽은 책) | 일치 |" in readme
+    assert "| 01 | 개입 (찜한 책) | **불일치** | 보류" in readme and "| 03 | 침묵 (이미 읽은 책) | 일치 |" in readme
     assert sorted(p.name for p in out.glob("*.json")) == ["01_intervene.json", "03_silent_already_read.json"]
     print("4. 불일치: 의도(개입)와 다른 판단(보류)을 그대로 기록하고 '불일치' 표시, 종료 코드 1 (--only 01 03)")
 

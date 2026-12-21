@@ -56,17 +56,17 @@ ACTIONS_DIR = LOG_DIR / "run_records_actions"  # 06에서 승인해 실행한 �
 USER = cp.USER
 RECORD_FORMAT = "nextbook-run-record/1"
 
-WISHLIST_EVENT = "wishlist_available:111009:9788936434120"  # 찜한 책 대출 가능
+WISHLIST_EVENT = "wishlist_available:111009:9788994405216"  # 찜한 책 대출 가능
 READ_EVENT = "new_arrival:111525:9791169095501"             # 이미 읽은 책의 신착
 SETTINGS_EVENT = "new_arrival:111525:9791193482155"         # 관심 주제(사회과학, 경제) 신착
 DUE_EVENT = "due_soon:111314:9791124137307:D-3"            # 반납 기한 D-3 (07에서 반납 뒤 D-1로 복사)
 SETTINGS_VARIANT = "exclude_capitalism"                     # compare_personalization.VARIANTS의 (다)
 
 KINDS = [  # (번호, 파일 이름, 제목)
-    ("01", "01_intervene", "개입 (추천)"),
+    ("01", "01_intervene", "개입 (찜한 책)"),
     ("02", "02_hold", "보류"),
     ("03", "03_silent_already_read", "침묵 (이미 읽은 책)"),
-    ("04", "04_approval_rejected", "승인 거절과 같은 행동 재제안 차단"),
+    ("04", "04_approval_rejected", "승인 거절"),
     ("05", "05_settings_rejudge", "설정 변경 후 재판단"),
     ("06", "06_approval_executed", "승인과 실행"),
     ("07", "07_duplicate_resolved", "중복·해결 건 침묵"),
@@ -553,9 +553,9 @@ def run_duplicate(ctx: dict) -> dict:
     arrival = ctx["basic"][SETTINGS_EVENT]
     due = ctx["basic"][DUE_EVENT]
     isbn_due = due["payload"]["book"]["isbn13"]
-    again = _derived(arrival, f"new_arrival:111009:{arrival['payload']['book']['isbn13']}:2026-12-17",
-                     "2026-12-17T08:00:00+09:00", lib_code="111009", lib_name="서울특별시교육청구로도서관")
-    due_d1 = _derived(due, due["event_id"].replace(":D-3", ":D-1"), "2026-12-18T08:00:00+09:00",
+    again = _derived(arrival, f"new_arrival:111009:{arrival['payload']['book']['isbn13']}:2026-12-22",
+                     "2026-12-22T08:00:00+09:00", lib_code="111009", lib_name="서울특별시교육청구로도서관")
+    due_d1 = _derived(due, due["event_id"].replace(":D-3", ":D-1"), "2026-12-23T08:00:00+09:00",
                       days_left=1, stage="D-1") if ":D-3" in due["event_id"] else None
     steps, checks, events = [], [], [arrival, again] + ([due_d1] if due_d1 else [])
     with cp.temp_schema():
