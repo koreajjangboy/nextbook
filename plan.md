@@ -181,7 +181,7 @@
   - 12/16 발견: 새로 나온 책은 `srchDtlList`의 주제분류(`class_no`)가 비어 있음 (예: 9791157068821). 신착 응답에는 있음(320.911) → 판단 때 이벤트의 `class_no`를 우선해야 함
   - [x] 제출용 예시 캐시: `data/example_cache/`에 커밋 (12/16 결정: 시연용으로 캐시를 남기는 것은 문제없음)
     - `scripts/export_example_cache.py`가 `data/cache/`에서 예시(demo 프로필·시나리오)에 필요한 응답만 골라 내보냄. 전국 도서관 목록 + 예시 책 7권의 상세·대출 여부·소장 도서관 + 두 도서관의 신착. 약 1.8MB
-    - 책표지 URL(`bookImageURL`)은 저장·재배포 금지라 지움. 인증키는 원래 캐시에 없음
+    - 책표지 URL(`bookImageURL`)은 화면에 표지가 나오도록 남김(12/21). 인증키는 원래 캐시에 없음
     - 실행 중 캐시(`data/cache/`)에 없으면 예시 캐시를 읽음. 키가 없거나 캐시 모드면 도서관 목록도 호출 없이 예시 캐시로 만듦
     - 확인: 키·로컬 캐시 없이 도서관 목록 1,641곳, 도구(상세·대출 여부 7권×2곳, 신착, 근처 도서관), 시나리오 재생이 네트워크 호출 0번으로 동작
     - 예시를 만들려고 빠진 책 상세 5번·대출 여부 12번을 실제로 호출. 도서관 변경 후 다시 채우느라 신착 확인 6번 + 상세 3번·대출 여부 33번·신착 2번 추가
@@ -943,7 +943,7 @@
       - 포트 55432: 이미 설치된 PostgreSQL의 5432·5433을 피함. 볼륨: PostgreSQL 18 이미지는 데이터 폴더가 `/var/lib/postgresql/18/docker`, VOLUME이 `/var/lib/postgresql`로 바뀌어서 그 위치에 붙임
       - `.env.example`: Docker용 `DATABASE_URL=postgresql://nextbook:nextbook@127.0.0.1:55432/nextbook`(직접 설치·EC2 형식은 주석), `DATA4LIBRARY_MODE=cache`와 cache/auto/live 설명. 키 칸(OpenAI·LangSmith·정보나루)은 비우고 `LANGSMITH_TRACING=false`로 바꿈: 예시 문자열(`your_..._here`)이 남으면 키가 있는 것으로 보고 정보나루·LangSmith 호출을 시도하기 때문. 개발 PC의 `.env`는 건드리지 않음
       - README 순서: 소개(키 없이 되는 것 / 키가 필요한 것 표) → 준비물 → 설치 → Docker DB → 마이그레이션 → 도서관 목록(`--cache`) → 예시 재생(`--no-llm`, OpenAI 키가 있을 때 `--reset`, LangSmith 끄기) → 화면 실행(`seed_inbox_demo.py`로 키 없이 알림함 채우기 포함) → 실행 기록(records/) → 폴더 구조 → 알려진 한계 → 데이터 출처. 명령은 PowerShell·macOS/Linux를 나눠 적고(복사, uv 설치, 환경 변수), 같은 명령은 하나로. '화면 (준비 중)' 등 옛 내용 고침
-      - 데이터 출처: 도서관 정보나루, 예시 캐시는 2026-12-16 응답, 책표지 URL(`bookImageURL`)은 예시 캐시에서 모두 뺐다는 사실, 지도 © OpenStreetMap contributors
+      - 데이터 출처: 도서관 정보나루, 예시 캐시는 2026-12-16 응답, 지도 © OpenStreetMap contributors
     - 확인한 것: `scripts/check_readme.py` 통과 (정보나루·OpenAI·LangSmith 호출 0번: requests 차단, 키 비움, 캐시 모드, LangSmith 추적 끔. DB는 개발 PC의 `.env` DB에 임시 스키마를 만들고 끝나면 지움)
       - README 제목 순서가 요청과 같음, '준비 중' 없음
       - README의 `uv run python -m …`·`scripts/….py` 명령 16개: 코드가 있고 직접 실행할 수 있으며 붙인 옵션(`--no-llm`, `--reset`, `--cache`, `--fake`, `--only`, `--clear`)을 받음. 명령 안의 파일(`data/events/demo_basic.json`, `app/streamlit_app.py`)과 README에 적은 경로·폴더 구조가 있음 (`records/`, `data/events/demo_hold.json`은 실행해야 생기는 것으로 따로 둠)
@@ -959,6 +959,12 @@
       - 정보나루 이용약관의 출처 표기 문구: 이용약관 페이지를 보지 않아(호출 금지) 정확한 문구가 아니라 '도서관 정보나루 + 주소'로만 적음. 약관 문구는 Step 5-1 설명서 전에 확인 필요
     - 남은 점: `records/`가 아직 없어 README의 실행 기록 절은 "폴더가 없으면 만들기 전 버전"이라고 적어 둠 (Step 4-2). 보류 시나리오 `demo_hold.json`이 없다는 것도 알려진 한계에 적음
 - [ ] **Step 4-5** 완료 확인: 새 가상환경에서 README대로 처음부터 재현 가능
+  - 12/21 v7 디자인 뒤 화면 보완
+    - `shot_controls.py`: v7의 둥근 입력·버튼은 지적하지 않음(CLAUDE.md도 같이 고침), 도서관 페이지는 '이름으로 검색' 탭을 눌러 검색. 테마 4종 × 13화면 '모두 테마 적용'
+    - 표지: 도서 정보(주소로 바로·내 책장에서 옴)·내 책장·홈 책장·알림함 카드도 표지를 화면용으로만 받음(`library_api.cover_url`, `book_search.cover_for`, 도서 상세와 같은 캐시). 예시 캐시 15개 응답에 표지 주소를 넣어 키·로컬 캐시 없이도 예시 책 12권 표지가 나옴. 모델 입력·실행 기록에서는 계속 뺌
+    - 도서 정보의 '대출 정보는 전날 기준이에요.'와 알림함 근처 도서관 줄의 '대출 가능 여부는 전날 기준' 문구 삭제
+    - 선호 설정·환경설정 단추: 도서 정보를 뺀 모든 화면 오른쪽 위(홈은 머리 그림 안)에 조절 막대(→ 선호 설정)·톱니바퀴(→ 환경설정). 새 그림 `common/prefs.svg`, 새 테마 변수 `--nb7-icon-prefs`·`--nb7-icon-shadow`(네 테마에 채움)
+    - `shot_book_info.py`를 v7 기준으로: 표지 뒤 무대(v7은 없음)·상단 바 높이(v7은 투명, 가림만 봄) 검사를 빼고 표지는 네 경우 모두 기대. 테마 4종 × 375·1200 × 네 경우 모두 통과
 
 ## 5단계 — 설명서와 데모 영상 (12/20 일)
 

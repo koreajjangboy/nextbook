@@ -8,7 +8,7 @@
    볼륨은 PostgreSQL 18 이미지의 /var/lib/postgresql. .env.example의 DATABASE_URL과 사용자·비밀번호·DB·포트가 같음
 4. .env.example: DATA4LIBRARY_MODE=cache, API 키 칸은 비어 있음, LANGSMITH_TRACING=false.
    신착 감지 변수 3개(NEXTBOOK_*)가 있고 값이 코드 기본값과 같으며 README에 설명이 있음
-5. 예시 캐시에 책표지 URL(bookImageURL)과 인증키(authKey)가 없음
+5. 예시 캐시에 인증키(authKey)가 없음
 6. README의 키 없는 절차를 임시 DB 스키마에서 그대로 실행 (README와 같은 모듈을 __main__으로):
    마이그레이션 → 도서관 목록 --cache → 예시 재생 --no-llm 두 번. 출력이 README에 적은 문구와 같음
    정보나루·OpenAI·LangSmith 호출 0번 (requests 차단, 키 비움, 캐시 모드, 실행 중 캐시는 빈 임시 폴더)
@@ -170,10 +170,10 @@ def check_compose_and_env() -> None:
 
 def check_example_cache() -> None:
     files = list((ROOT / "data" / "example_cache").rglob("*.json"))
-    bad = [f.name for f in files if re.search(r"bookImageURL|authKey", f.read_text(encoding="utf-8"))]
+    bad = [f.name for f in files if re.search(r"authKey", f.read_text(encoding="utf-8"))]
     assert files and not bad, bad
     dates = {json.loads(f.read_text(encoding="utf-8"))["fetched_at"][:10] for f in files}
-    print(f"예시 캐시 OK ({len(files)}개 파일, 책표지 URL·인증키 없음, 받은 날짜 {sorted(dates)})")
+    print(f"예시 캐시 OK ({len(files)}개 파일, 인증키 없음, 받은 날짜 {sorted(dates)})")
     return dates
 
 

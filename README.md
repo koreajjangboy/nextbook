@@ -296,7 +296,7 @@ src/nextbook/           에이전트와 처리 흐름
 sql/                    마이그레이션 (001_init.sql ~ 004_library_arrival_support.sql)
 data/profiles/          선호 프로필 (demo.json 예시, video.json 영상용, sample.json 검사용, 형식은 README.md)
 data/events/            재생용 이벤트 시나리오 (demo_basic.json, 보류 demo_hold.json, 영상용 video_basic.json·video_again.json·video_settings.json)
-data/example_cache/     재현용 정보나루 응답 (커밋함, 책표지 URL 제외)
+data/example_cache/     재현용 정보나루 응답 (커밋함)
 data/cache/             실행 중 생기는 정보나루 응답 캐시 (커밋 안 함)
 scripts/                점검(check_*.py), 실행 기록·개인화 비교, 예시 데이터 스크립트
 records/                제출용 실행 기록 (make_run_records.py가 만듦)
@@ -322,5 +322,5 @@ compose.yaml            재현용 PostgreSQL 18 + pgvector
 ## 데이터 출처
 
 - 도서·도서관 데이터: **도서관 정보나루** Open API (https://www.data4library.kr) — 정보공개 도서관 조회, 도서 소장여부·대출가능여부, 신착도서, 도서 소장 도서관, 도서 상세, 도서 검색
-- `data/example_cache/`의 예시 응답은 2026-12-16~21에 정보나루에서 받은 것입니다. **책표지 URL(`bookImageURL`)은 저장·재배포하지 않도록 예시 캐시에서 모두 뺐습니다.** 책표지는 비영리 화면 표시에만 쓸 수 있고 AI 입력에는 쓸 수 없어서, 클라이언트도 응답을 정리할 때 기본으로 지웁니다. 인증키는 캐시에 저장하지 않습니다.
+- `data/example_cache/`의 예시 응답은 2026-12-16~21에 정보나루에서 받은 것입니다. 책표지 URL(`bookImageURL`)은 화면에 표지를 그릴 때만 쓰고, 모델 입력과 실행 기록에서는 뺍니다. 인증키는 캐시에 저장하지 않습니다.
 - 지도: © OpenStreetMap contributors (Leaflet)

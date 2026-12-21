@@ -30,4 +30,5 @@ page = st.navigation([
     st.Page("book_page.py", title="도서 정보", url_path="book", visibility="hidden"),
 ], position="hidden")  # 메뉴는 사이드바 대신 하단 탭 바 (사이드바에는 시연용 사용자 바꾸기만 남음)
 theme.tabbar(page.url_path)
+theme.settings_links(page.url_path)  # 오른쪽 위 선호 설정·환경설정 (홈·도서 정보 제외)
 page.run()

@@ -342,6 +342,17 @@ def book_detail(isbn13: str) -> dict:
     return book
 
 
+def cover_url(isbn13: str) -> str:
+    """책표지 주소(bookImageURL). 화면 표시 전용: 저장·AI 입력·다른 모듈로 넘기지 않는다 (이용 조건, 맨 위 설명).
+    도서 상세(book_detail)와 같은 요청(srchDtlList)이라 캐시를 함께 쓴다. 표지가 없으면 빈 문자열."""
+    response = call("srchDtlList", isbn13=isbn13)
+    detail = response.get("detail") or []
+    if isinstance(detail, dict):
+        detail = [detail]
+    book = detail[0].get("book", {}) if detail else {}
+    return str(book.get("bookImageURL") or "").strip()
+
+
 def search_books(title: str | None = None, author: str | None = None,
                  keyword: str | None = None, isbn13: str | None = None,
                  page_size: int = 10) -> list[dict]:

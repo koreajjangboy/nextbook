@@ -287,6 +287,20 @@ def short_title(title: str) -> str:
     return head or (title or "").strip()
 
 
+def cover_for(isbn: str | None) -> str:
+    """화면에 그릴 책표지 주소 (도서 상세 srchDtlList, 30일 캐시). 세션에 ISBN마다 한 번만 묻고, 실패하면 빈 값(→ 테마 빈 표지).
+    표지 주소는 이용 조건상 화면 표시에만 쓴다: 즐겨찾기 저장·판단 기록·에이전트로 넘기지 않는다."""
+    if not isbn:
+        return ""
+    store = st.session_state.setdefault("nb_covers", {})
+    if isbn not in store:
+        try:
+            store[isbn] = library_api.cover_url(isbn)
+        except Exception:
+            store[isbn] = ""
+    return store[isbn]
+
+
 def _cover(book: dict) -> str:
     """책 표지 HTML. 표지 주소가 없으면 테마 표지 색(--nb-cover)에 제목을 적은 빈 표지 (base.css .nb-book-cover)."""
     url = (book.get("bookImageURL") or "").strip()
@@ -475,7 +489,9 @@ def render_favorites() -> None:
     with st.spinner("주 이용 도서관에서 찾고 있습니다..."):
         with ThreadPoolExecutor(max_workers=WORKERS) as pool:
             states = list(pool.map(lambda f: book_states(f["isbn13"], libs, regions), favorites))
-    rows = [{"book": {**f, "bookname": f.get("title") or f["isbn13"]}, "status": book_status(st_), "libs": st_}
+    # 표지 주소는 화면에만 (cover_for): 즐겨찾기 담기·빼기(_toggle_fav)는 정해진 서지 항목만 저장한다
+    rows = [{"book": {**f, "bookname": f.get("title") or f["isbn13"], "bookImageURL": cover_for(f["isbn13"])},
+             "status": book_status(st_), "libs": st_}
             for f, st_ in zip(favorites, states)]
     rows.sort(key=lambda r: STATUS[r["status"]][1])  # 상태 순, 같은 상태는 즐겨찾기한 순서
     marked = favorite_isbns(profile)

@@ -68,7 +68,7 @@ REQUIRED_VARS = (
     "--nb7-wordmark", "--nb7-title", "--nb7-hero-ink", "--nb7-head-ink", "--nb7-head-shadow",
     "--nb7-chip-bg", "--nb7-chip-line", "--nb7-chip-ink", "--nb7-card", "--nb7-field", "--nb7-bar",
     "--nb7-ok-bg", "--nb7-busy-bg", "--nb7-cover-art", "--nb7-cover-ink", "--nb7-cover-shadow", "--nb7-cover-line",
-    "--nb7-splash", "--nb7-empty", "--nb7-error-bg", "--nb7-error-line", "--nb7-fade", "--nb7-vignette", *(f"--nb7-cover-{n}{ink}" for n in range(4) for ink in ("", "-ink")), "--nb7-icon-search", "--nb7-icon-settings", "--nb7-icon-back", "--nb7-icon-pin",
+    "--nb7-splash", "--nb7-empty", "--nb7-error-bg", "--nb7-error-line", "--nb7-fade", "--nb7-vignette", *(f"--nb7-cover-{n}{ink}" for n in range(4) for ink in ("", "-ink")), "--nb7-icon-search", "--nb7-icon-settings", "--nb7-icon-prefs", "--nb7-icon-shadow", "--nb7-icon-back", "--nb7-icon-pin",
     *(f"--nb7-nav-{tab}-{state}" for tab in ("home", "find", "shelf", "library") for state in ("on", "off")),
 )
 
@@ -341,7 +341,8 @@ def apply(user_id: str | None = None) -> None:
 
 # ---- v7 디자인: 하단 탭 바와 홈 머리 ----
 # 화면 구조: 하단 탭 4개(홈=알림함, 책 찾기=도서 검색, 내 책장=즐겨찾기, 나의 도서관=주 이용 도서관).
-# 선호 설정·환경설정은 홈 머리의 설정 단추·로고에서, 도서 정보는 책 카드에서 연다 (탭에는 없음).
+# 선호 설정·환경설정은 화면 오른쪽 위 두 단추(settings_links: 조절 막대 → 선호 설정, 톱니바퀴 → 환경설정)에서,
+# 도서 정보는 책 카드에서 연다 (탭에는 없음).
 TABS = (
     ("home", "홈", "inbox_page.py"),
     ("find", "책 찾기", "book_search_page.py"),
@@ -351,6 +352,24 @@ TABS = (
 # 페이지(url_path) → 선택해 보일 탭. 도서 정보는 책 찾기, 설정 화면은 홈 아래로 본다
 TAB_OF_PAGE = {"": "home", "inbox": "home", "settings": "home", "preferences": "home",
                "search": "find", "book": "find", "favorites": "shelf", "libraries": "library"}
+
+
+SETTINGS_LINKS = (("nb_prefs", "선호 설정", "settings_page.py"), ("nb_gear", "환경설정", "preferences_page.py"))
+
+
+def _settings_links() -> None:
+    """선호 설정(조절 막대 그림)·환경설정(톱니바퀴 그림) 단추 두 개. 그림은 base.css(--nb7-icon-prefs·--nb7-icon-settings)."""
+    for key, label, page in SETTINGS_LINKS:
+        with st.container(key=key, width="content"):
+            st.page_link(page, label=label, help=label)
+
+
+def settings_links(url_path: str | None) -> None:
+    """하위 화면 머리 띠 오른쪽 위에 선호 설정·환경설정 단추. 홈은 머리(home_hero) 안에 따로 두고, 도서 정보에는 두지 않는다."""
+    if (url_path or "") in ("", "inbox", "book"):
+        return
+    with st.container(key="nb_setlinks", horizontal=True, width="content", gap="small"):
+        _settings_links()
 
 
 def tabbar(url_path: str | None) -> None:
@@ -373,7 +392,7 @@ def _home_search() -> None:
 
 
 def home_hero(libraries: list[dict] | None = None) -> None:
-    """홈(알림함) 머리: 테마 4:3 그림 위에 로고(→ 환경설정 '내 책 고르기'), 설정 단추(→ 선호 설정),
+    """홈(알림함) 머리: 테마 4:3 그림 위에 로고(→ 환경설정 '내 책 고르기'), 선호 설정·환경설정 단추,
     '어떤 책을 찾고 있나요?', 책 제목 검색창(→ 책 찾기에서 바로 검색), 주 이용 도서관 칩(→ 나의 도서관)."""
     s = st.session_state
     q = s.pop("nb_goto_q", None)
@@ -393,8 +412,8 @@ def home_hero(libraries: list[dict] | None = None) -> None:
         with st.container(key="nb_hero_bar", horizontal=True, vertical_alignment="center"):
             with st.container(key="nb_brand", width="content"):
                 st.page_link("preferences_page.py", label=f"{AGENT_NAME} 내 책 고르기")
-            with st.container(key="nb_gear", width="content"):
-                st.page_link("settings_page.py", label="선호 설정")
+            with st.container(key="nb_hero_links", horizontal=True, width="content", gap="small"):
+                _settings_links()
         st.html('<h2 class="nb7-ask">어떤 책을 찾고 있나요?</h2>')
         st.text_input("책 제목", key="nb_home_q", placeholder="책 제목을 입력해 주세요",
                       label_visibility="collapsed", on_change=_home_search)

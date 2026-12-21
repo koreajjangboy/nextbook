@@ -220,7 +220,7 @@ def _nearby_section(row: dict, card: dict, profile: dict) -> None:
             st.markdown(f"- {short_library_name(lib.get('lib_name')) or lib['lib_code']} — {lib['distance_km']}km, 대출 가능")
     else:
         st.caption(f"기준점({point.get('label') or '설정한 위치'}) 반경 {radius}km 안에 대출 가능한 도서관을 찾지 못했습니다.")
-    st.caption(f"{basis} · 반경 {radius}km · 가까운 순 · 대출 가능 여부는 전날 기준")
+    st.caption(f"{basis} · 반경 {radius}km · 가까운 순")
     st.button("근처 다시 찾기", key=f"i_near_{row['id']}", on_click=_search_nearby,
               args=(row["id"], card["book"]["isbn13"], profile))
 
@@ -243,7 +243,9 @@ def _card(row: dict, profile: dict) -> None:
         # 윗줄: 왼쪽 표지(표지 사진이 없으면 테마 가죽 표지에 제목) + 오른쪽 제목·서지 (v7 디자인의 책 줄)
         title = (card or {}).get("book", {}).get("title") or row.get("isbn13") or ""
         cover_col, head_col = st.columns([0.27, 1], vertical_alignment="center")
-        cover_col.markdown(book_search._cover({"bookname": title}), unsafe_allow_html=True)
+        isbn = (card or {}).get("book", {}).get("isbn13") or row.get("isbn13")
+        cover_col.markdown(book_search._cover({"bookname": title, "bookImageURL": book_search.cover_for(isbn)}),
+                           unsafe_allow_html=True)
         with head_col:
             if card:
                 book = card["book"]
@@ -335,6 +337,6 @@ def _shelf_preview(profile: dict) -> None:
         st.header("내 책장")
         with st.container(key="i_shelf_more", width="content"):
             st.page_link("favorites_page.py", label="전체 보기 ›")
-    tiles = "".join(f'<div class="nb7-tile">{book_search._cover({"bookname": book_search.short_title(b.get("title") or b["isbn13"])})}</div>'
+    tiles = "".join(f'<div class="nb7-tile">{book_search._cover({"bookname": book_search.short_title(b.get("title") or b["isbn13"]), "bookImageURL": book_search.cover_for(b["isbn13"])})}</div>'
                     for b in books)
     st.markdown(f'<div class="nb7-shelf3">{tiles}</div>', unsafe_allow_html=True)
