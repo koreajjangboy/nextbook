@@ -274,7 +274,7 @@ def _card(row: dict, profile: dict) -> None:
 
 def _quiet_section(rows: list[dict]) -> None:
     with st.expander(f"알리지 않은 책 ({len(rows)}건)", expanded=False):
-        st.caption("보류·침묵한 판단입니다. 왜 알리지 않았는지 확인할 수 있습니다.")
+        st.caption("다음책이 알리지 않기로 한 책과 그 이유예요.")
         if not rows:
             st.markdown("알리지 않은 책이 없습니다.")
         for row in rows:  # 한 건씩 묶어(i_quiet_<id>) 윗줄은 작은 꼬리표, 아래는 '이름 / 값' 줄 (base.css)

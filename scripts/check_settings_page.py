@@ -309,7 +309,7 @@ def check_save_and_reload(at: AppTest, demo: dict) -> None:
     alert = at.radio(key="s_alert")
     assert alert.options == ["조용", "보통", "적극"] and alert.proto.horizontal
     assert list(alert.proto.captions) == [settings.ALERT_HELP[a] for a in settings.ALERT_NAMES]
-    assert {"**알림 강도**", "**승인이 필요한 행동**"} <= {m.value for m in at.markdown}
+    assert {"**알림 강도**", "**먼저 물어볼 일**"} <= {m.value for m in at.markdown}
     assert at.checkbox(key="s_appr_reservation_guide").value and at.checkbox(key="s_appr_email_draft").value
     assert at.checkbox(key="s_appr_kakao_message").value
     assert [c.label for c in at.checkbox if c.key.startswith("s_appr_")] == ["예약 안내", "메일 초안", "카톡 알림"]

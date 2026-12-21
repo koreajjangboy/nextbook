@@ -2087,3 +2087,70 @@ body :focus-visible:not(input):not(textarea) {
 /* 제목 옆 '전체 보기' 같은 링크는 제목 글자와 같은 줄 가운데에 */
 [data-testid="stMainBlockContainer"] [data-testid="stHorizontalBlock"]:has(h2) { align-items: center !important; }
 [data-testid="stMainBlockContainer"] [data-testid="stHorizontalBlock"]:has(h2) h2 { margin: 0 !important; }
+
+/* ======================================================================
+   v7 다듬기 6: 도서 정보 표지 가운데, 선택 카드(테마·알림 강도) 체크 배지, 먼저 물어볼 일 목록,
+   고르기 칸 아이콘, 알리지 않은 책 기록 상자, 홈 로고 줄
+   ====================================================================== */
+/* 도서 정보: 표지 상자 안에서 표지를 가운데로 (상자는 가운데였지만 표지가 왼쪽에 붙어 있었음) */
+.nb-bookinfo-cover { display: flex !important; justify-content: center; }
+.nb-bookinfo-cover > .nb-book-cover { margin: 0 auto !important; }
+
+/* 테마·알림 강도 카드: 라디오 동그라미 대신, 고른 카드에만 오른쪽 위 체크 배지 */
+.st-key-s_theme [data-testid="stRadioOption"] > div > div:first-child,
+.st-key-s_alert [data-testid="stRadioOption"] > div > div:first-child { display: none !important; }
+.st-key-s_theme [role="radiogroup"] > div:has(input:checked)::after,
+.st-key-s_alert [role="radiogroup"] > div:has(input:checked)::after {
+  content: "\2713"; position: absolute; top: 8px; right: 8px; z-index: 2; width: 22px; height: 22px; border-radius: 50%;
+  background: var(--nb-accent); color: var(--nb-accent-ink); font: 700 13px/22px var(--nb-font-body, sans-serif); text-align: center;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.25);
+}
+.st-key-s_theme [role="radiogroup"] > div:not(:has(input:checked)) { opacity: 0.92; }
+.st-key-s_theme [role="radiogroup"] > div:not(:has(input:checked)):hover,
+.st-key-s_alert [role="radiogroup"] > div:not(:has(input:checked)):hover { border-color: var(--nb-accent); opacity: 1; }
+/* 알림 강도: 세 칸 모두 같은 너비·높이, 이름과 설명 왼쪽 정렬 */
+.st-key-s_alert,
+.st-key-s_alert [data-testid="stRadio"],
+.st-key-s_alert [data-testid="stRadio"] > div,
+.st-key-s_alert [role="radiogroup"] { width: 100% !important; }
+.st-key-s_alert [role="radiogroup"] > div { width: auto !important; justify-content: flex-start !important; padding: 14px 12px !important; }
+.st-key-s_alert [data-testid="stRadioOption"] { justify-content: flex-start !important; }
+.st-key-s_alert [data-testid="stRadioCaption"] { padding-right: 18px !important; }
+
+/* 먼저 물어볼 일: 한 줄 카드 세 개 (체크 + 이름, 아래 설명) */
+.st-key-s_appr_row { display: flex !important; flex-direction: column !important; gap: 8px !important; justify-content: flex-start !important; }
+.st-key-s_appr_row > * { width: 100% !important; }
+[class*="st-key-s_appr_item_"] {
+  gap: 2px !important; padding: 12px 14px; border: 1.5px solid var(--nb-rule); border-radius: 14px; background: var(--nb7-card);
+}
+[class*="st-key-s_appr_item_"] [data-testid="stCheckbox"] p { font-weight: 700; font-size: 15px; }
+[class*="st-key-s_appr_item_"] [data-testid="stCaptionContainer"] { padding-left: 30px; }
+[class*="st-key-s_appr_item_"] [data-testid="stCaptionContainer"] p { margin: 0 !important; font-size: 13px !important; }
+
+/* 고르기 칸(대주제·제외할 주제) 아이콘: 검은 '모두 지우기' 동그라미 대신 옅은 ×, 열기 화살표는 옅은 잉크색 */
+[data-testid="stMultiSelect"] button[aria-label="Clear all"] svg { display: none !important; }
+[data-testid="stMultiSelect"] button[aria-label="Clear all"]::before {
+  content: "\00d7"; display: block; width: 22px; height: 22px; font: 400 20px/22px var(--nb-font-body, sans-serif); color: var(--nb-ink-soft); text-align: center;
+}
+[data-testid="stMultiSelect"] button[aria-label="Clear all"] { opacity: 0.6; background: none !important; border: none !important; }
+[data-testid="stMultiSelect"] button[aria-label="Clear all"]:hover { opacity: 0.9; }
+[data-testid="stMultiSelect"] button[aria-label="Open"] svg,
+[data-testid="stMultiSelect"] button[aria-label="Open"] svg path,
+[data-testid="stSelectbox"] svg, [data-testid="stSelectbox"] svg path { color: var(--nb-ink-soft) !important; }
+[data-testid="stMultiSelect"] [data-tag] button svg { fill: var(--nb-ink-soft) !important; }
+[data-testid="stMultiSelect"] [data-tag] button:hover svg { fill: var(--nb-ink) !important; }
+
+/* 알리지 않은 책: 판단 기록은 옅은 상자 안에 '이름 | 내용' 두 칸 */
+[class*="st-key-i_quiet_"] [data-testid="stElementContainer"]:last-child [data-testid="stMarkdownContainer"] {
+  padding: 12px 14px; border-radius: 12px; background: var(--nb-paper-deep);
+}
+[class*="st-key-i_quiet_"] [data-testid="stElementContainer"]:last-child p {
+  display: grid; grid-template-columns: 76px minmax(0, 1fr); column-gap: 8px; margin: 0 0 6px !important;
+}
+[class*="st-key-i_quiet_"] [data-testid="stElementContainer"]:last-child p:last-child { margin-bottom: 0 !important; }
+[class*="st-key-i_quiet_"] [data-testid="stElementContainer"]:last-child p strong { margin: 0; padding-top: 1px; }
+[class*="st-key-i_quiet_"] [data-testid="stElementContainer"]:last-child ul { margin: -2px 0 6px 84px !important; font-size: 13px; }
+
+/* 홈 로고 줄: 로고와 질문 사이를 띄우고, 질문은 조금 작고 부드럽게, 톱니는 로고 높이 가운데 */
+[data-testid="stMainBlockContainer"] .st-key-nb_hero_bar { align-items: center !important; }
+[data-testid="stMainBlockContainer"] .st-key-nb_hero h2.nb7-ask { margin: 12px 0 14px !important; font-size: 19px !important; font-weight: 600 !important; letter-spacing: -0.01em; }

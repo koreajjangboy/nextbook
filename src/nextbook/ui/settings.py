@@ -9,7 +9,7 @@
   주지 않으면(libCodeErr·libTypeErr) 등록은 하되 순위 목록 아래 안내와 이름 뒤 '신착 없음' 표시. 확인 못 하면 안내 없음.
   확인 결과가 없는 등록 도서관(기능 전에 등록했거나 그때 확인 못 한 곳)은 순위 목록을 그릴 때 세션마다 한 번 확인한다.
   이름으로 검색 결과도 근처에서 찾기와 같은 목록(줄마다 이름 · 지역, '등록'/'등록됨' 버튼, lib_rows)으로 보인다 (12/17).
-- 환경설정(render_env, 알림함 아래 메뉴): '내 책 고르기'(화면 테마)와 알림(알림 강도, 승인이 필요한 행동).
+- 환경설정(render_env, 알림함 아래 메뉴): '내 책 고르기'(화면 테마)와 알림(알림 강도, 먼저 물어볼 일 = 승인이 필요한 행동).
 - 세 페이지는 같은 프로필을 편집하고, 각 페이지의 '저장'은 그 페이지 항목만 바꿔 저장한다 (나머지는 마지막으로 불러온·저장한 값).
 
 - 프로필은 profile_store.load_profile()로 불러오고 save_profile()로 저장한다 (형식은 data/profiles/README.md).
@@ -53,9 +53,15 @@ PREFS, LIBS, ENV = "prefs", "libs", "env"  # build_profile의 part: 각 페이�
 ALERT_NAMES = {"quiet": "조용", "normal": "보통", "active": "적극"}
 # 알림 강도 설명: 라디오의 captions로 넘기고, 화면에서는 마우스를 올리거나 고를 때만 쪽지로 보인다 (base.css)
 ALERT_HELP = {
-    "quiet": "급한 것만 바로, 나머지는 이번 주 묶음",
-    "normal": "급한 것만 바로, 추천은 이번 주 묶음",
-    "active": "추천도 바로 알림",
+    "quiet": "꼭 필요한 소식만 알려요. 인기 순위 변화는 건너뛰어요",
+    "normal": "반납 임박처럼 급한 소식은 바로, 추천은 주간 묶음으로",
+    "active": "추천도 생기는 대로 바로 알려요",
+}
+# 먼저 물어볼 일: 각 행동이 무엇을 하는지 (체크 칸 아래 한 줄)
+ACTION_HELP = {
+    "reservation_guide": "대출 중인 책을 예약하는 방법을 정리해 드려요",
+    "email_draft": "도서관에 보낼 문의 메일을 대신 써 둬요",
+    "kakao_message": "책 소식을 카톡으로 짧게 보내요",
 }
 
 
@@ -692,18 +698,18 @@ def render_env() -> None:
     _theme_section()
 
     st.header("알림")
-    # 제목은 '승인이 필요한 행동'과 같은 굵은 글씨, 강도는 한 줄에. 설명은 마우스를 올리면 쪽지로 (base.css .st-key-s_alert)
-    # 강도·승인 행동 모두 줄 너비를 같은 칸으로 나눠 각 칸 가운데에 (base.css). 라디오 기본 너비는 글자만큼이라 stretch로
+    # 강도: 세 칸 카드(이름 + 늘 보이는 설명), 먼저 물어볼 일: 한 줄씩 카드(체크 + 이름 + 설명) (base.css)
     st.markdown("**알림 강도**")
-    st.caption("새 책 소식을 얼마나 바로 알려 줄지 정해요. 바로 알리지 않은 추천은 홈의 '이번 주 묶음'에 모여요.")
+    st.caption("새 책 소식을 언제 알려 드릴까요? 바로 알리지 않은 추천은 홈의 '이번 주 묶음'에 모여요.")
     st.radio("알림 강도", options=list(ALERT_NAMES), key="s_alert", format_func=ALERT_NAMES.get,
              captions=[ALERT_HELP[a] for a in ALERT_NAMES], horizontal=True, label_visibility="collapsed",
              width="stretch")
-    st.markdown("**승인이 필요한 행동**")
-    st.caption("체크한 일은 다음책이 혼자 하지 않고, 홈의 '승인 대기'에서 내가 허락한 뒤에 해요.")
-    with st.container(key="s_appr_row", horizontal=True):  # 예약 안내·메일 초안·카톡 알림을 한 줄에
+    st.markdown("**먼저 물어볼 일**")
+    st.caption("체크한 일은 바로 하지 않고, 홈의 '승인 대기'에서 허락을 받은 뒤에 해요.")
+    with st.container(key="s_appr_row"):
         for action, label in ACTIONS.items():
-            st.checkbox(label, key=f"s_appr_{action}")
-    st.caption("예약 안내는 대출 중인 책의 예약 방법, 메일 초안은 도서관에 보낼 메일, 카톡 알림은 짧은 카톡 메시지예요.")
+            with st.container(key=f"s_appr_item_{action}"):
+                st.checkbox(label, key=f"s_appr_{action}")
+                st.caption(ACTION_HELP[action])
 
     _save_button(ENV)
