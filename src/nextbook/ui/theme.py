@@ -384,7 +384,8 @@ def home_hero(libraries: list[dict] | None = None) -> None:
         st.switch_page("book_search_page.py")
     libs = sorted(libraries or [], key=lambda x: x.get("priority") or 99)
     if libs:
-        first = libs[0].get("lib_name") or "주 이용 도서관"
+        from nextbook.names import short_library_name  # '서울특별시교육청구로도서관' → '구로도서관'
+        first = short_library_name(libs[0].get("lib_name")) or libs[0].get("lib_name") or "주 이용 도서관"
         loc = first + (f" 외 {len(libs) - 1}곳" if len(libs) > 1 else "")
     else:
         loc = "주 이용 도서관 등록하기"

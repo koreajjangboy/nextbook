@@ -454,7 +454,7 @@ def render_favorites() -> None:
     else:  # 이 화면에서 누름 → 푼 책도 남기고, 새로 넣은 책은 덧붙임
         shown = {f["isbn13"] for f in s["f_shown"]}
         s["f_shown"] = s["f_shown"] + [f for f in current if f["isbn13"] not in shown]
-    if s.get("b_error"):
+    if (s.get("b_error") or "").startswith("즐겨찾기"):  # 이 화면에서 난 오류(담기·빼기 실패)만. 책 찾기의 검색 오류는 그 화면에
         st.error(s.pop("b_error"))
     favorites = s["f_shown"]
     if not favorites:

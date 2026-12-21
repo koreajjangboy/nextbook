@@ -158,9 +158,17 @@ def check_load(at: AppTest) -> dict:
     return demo
 
 
+def name_tab(at: AppTest) -> AppTest:
+    """나의 도서관은 v7 디자인부터 '근처에서 찾기'(지도)로 열린다. 이름 검색을 볼 때는 탭을 고른다."""
+    at.session_state["s_lib_tab"] = settings.LIB_TABS[0]
+    return run(at)
+
+
 def check_libraries(at: AppTest) -> None:
     run(at.switch_page("libraries_page.py"))
     assert at.title[0].value == "나의 도서관"
+    assert at.session_state["s_lib_tab"] == settings.LIB_TABS[1], "처음에는 근처에서 찾기(지도) 탭"
+    name_tab(at)
     # 최대 20곳: 3곳이 차 있어도 더 등록할 수 있음
     assert settings.MAX_LIBRARIES == 20
     at.text_input(key="s_search_q").set_value("가상")
@@ -233,7 +241,7 @@ def change_values(at: AppTest) -> None:
 
 def check_near_tab(at: AppTest) -> None:
     """주 이용 도서관 > 근처에서 찾기: 기준점·반경 저장, 가까운 순 목록에서 등록, 지도 점 클릭으로 고르기."""
-    run(at.switch_page("libraries_page.py"))
+    name_tab(run(at.switch_page("libraries_page.py")))
     # 순위 목록: 이름만(주소 없음), 홈페이지가 있으면 이름이 링크
     rows = [m.value for m in at.markdown if "nb-lib-name" in m.value]
     assert len(rows) == len(at.session_state["s_libs"]) and rows[0].startswith('<span class="nb-lib-rank">1순위</span>')
@@ -245,7 +253,7 @@ def check_near_tab(at: AppTest) -> None:
         assert all('href="http://lib.example"' in m.value for m in at.markdown if "nb-lib-name" in m.value)
     settings._homepages_cached.clear()
     assert [t.label for t in at.tabs] == list(settings.LIB_TABS)
-    assert at.text_input(key="s_search_q"), "처음에는 이름으로 검색 탭"
+    assert at.text_input(key="s_search_q"), "이름으로 검색 탭을 고르면 검색 칸"
     at.session_state["s_lib_tab"] = settings.LIB_TABS[1]
     run(at)
     assert not [w for w in at.text_input if w.key == "s_search_q"], "고른 탭만 그림"
@@ -379,7 +387,7 @@ def check_save_and_reload(at: AppTest, demo: dict) -> None:
     assert fresh.text_input(key="s_ex_kw").value == "만화"
     run(fresh.button(key="s_load").click())
     assert fresh.text_input(key="s_ex_kw").value == ""
-    run(fresh.switch_page("libraries_page.py"))
+    name_tab(run(fresh.switch_page("libraries_page.py")))
     run(fresh.button(key="s_del_900002").click())
     assert len(lib_codes(fresh)) == 2
     run(fresh.button(key="s_load").click())
@@ -407,7 +415,7 @@ def check_errors_and_point_off() -> None:
     at = new_app()
     at.text_input(key="s_keywords").set_value("통계")
     run(at.button(key="s_save").click())
-    run(at.switch_page("libraries_page.py"))
+    name_tab(run(at.switch_page("libraries_page.py")))
     at.session_state["s_lib_tab"] = settings.LIB_TABS[1]
     run(at)
     assert not at.session_state["s_use_point"] and at.text_input(key="s_label_w").disabled
@@ -453,7 +461,7 @@ def check_gps_button() -> None:
     """'현재 위치로'를 누르면 브라우저 응답을 기다리는 안내가 뜨고 화면이 깨지지 않는다.
     (실제 위치는 브라우저에서만 오므로 응답 처리는 gps_result 검사로 확인)"""
     at = new_app()
-    run(at.switch_page("libraries_page.py"))
+    name_tab(run(at.switch_page("libraries_page.py")))
     at.session_state["s_lib_tab"] = settings.LIB_TABS[1]
     run(at)
     gps = at.button(key="s_gps")  # 지도 위에 올린 작은 정사각형: 글자 대신 위치 아이콘, 설명은 마우스를 올리면
@@ -495,7 +503,7 @@ def check_arrival_notice() -> None:
         return [x.value for x in at.info if settings.NO_ARRIVALS in x.value]
 
     with mock.patch.object(library_api, "arrival_support", fake_support):
-        at = new_app("libraries_page.py")
+        at = name_tab(new_app("libraries_page.py"))
         # 확인 결과가 없는 등록 도서관: 화면을 열 때 한 번 확인해 표시 (안내 문구는 등록할 때만)
         assert lib_codes(at) == ["900002"] and marked(at) == ["900002"] and not notices(at), marked(at)
         assert asked == ["900002"], asked
@@ -540,7 +548,7 @@ def check_arrival_notice() -> None:
         assert asked == ["900002", "111009", "111525", "900001", "111314", "900001"], asked
         # 새 세션: 저장된 표시는 호출 없이 보이고, 확인 못 한 곳(900001)만 한 번 다시 확인
         run(at.button(key="s_save").click())
-        fresh = new_app("libraries_page.py")
+        fresh = name_tab(new_app("libraries_page.py"))
         assert set(marked(fresh)) == {"111009", "111314"} and not notices(fresh)
         assert asked[6:] == ["900001"], asked
         run(fresh)
@@ -560,7 +568,7 @@ def check_empty_list() -> None:
     settings._libraries_within.clear()
     settings._homepages_cached.clear()
     msg = library_store.EMPTY_MESSAGE
-    at = new_app("libraries_page.py")
+    at = name_tab(new_app("libraries_page.py"))
     assert lib_codes(at), "등록된 도서관 순위 목록은 그대로 보임 (홈페이지 링크만 없음)"
     run(at.text_input(key="s_search_q").set_value("구로"))
     assert at.session_state["s_search_results"] is None

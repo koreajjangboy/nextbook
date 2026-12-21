@@ -673,6 +673,8 @@ def render_libraries() -> None:
     if not _open_profile("나의 도서관", LIBS, "s_lib_tab"):
         return
     _libraries_section()
+    # v7 디자인: 처음 들어오면 지도가 보이는 '근처에서 찾기'부터 (시안과 같음)
+    st.session_state.setdefault("s_lib_tab", LIB_TABS[1])
     name_tab, near_tab = st.tabs(LIB_TABS, key="s_lib_tab", on_change="rerun")
     if name_tab.open:
         with name_tab:

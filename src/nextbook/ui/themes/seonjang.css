@@ -320,7 +320,7 @@
   --nb7-desk: #e9dcc4 url("/app/static/nb/seonjang/desktop.webp") center / cover fixed;
   --nb7-paper: linear-gradient(rgba(251, 244, 231, 0.6), rgba(251, 244, 231, 0.6)), url("/app/static/nb/common/paper.webp");
   --nb7-home: url("/app/static/nb/seonjang/home-header.webp") center top / 100% auto no-repeat, #e9dcc4;
-  --nb7-head: url("/app/static/nb/seonjang/home-header.webp") center bottom / 100% auto no-repeat, #e9dcc4;
+  --nb7-head: linear-gradient(rgba(248, 240, 227, 0.92), rgba(248, 240, 227, 0.55) 38%, rgba(248, 240, 227, 0) 62%), url("/app/static/nb/seonjang/home-header.webp") center bottom / 100% auto no-repeat, #e9dcc4;
   --nb7-head-band: none;
   --nb7-head-flourish: none;
   --nb7-wordmark: url("/app/static/nb/seonjang/wordmark.svg");
