@@ -1,0 +1,186 @@
+{
+  "format": "nextbook-run-record/1",
+  "number": "02",
+  "kind": "02_hold",
+  "title": "보류",
+  "mode": "real",
+  "note": "실제 모델 실행 결과입니다. 모델의 판단은 실행마다 달라질 수 있습니다. 의도와 다른 판단은 고치지 않고 '불일치'로 표시했습니다.",
+  "executed_at": "2026-12-21T09:36:52+09:00",
+  "intended": "보류(hold): 관심 키워드가 소재로만 나오고 주제분류는 선호 주제가 아니라 근거가 약함",
+  "match": true,
+  "checks": [
+    {
+      "item": "최종 판단: popularity_change:9791165215491:2026-12",
+      "expected": "보류 (hold)",
+      "actual": "보류 (에이전트 hold, 강도 normal)",
+      "ok": true
+    }
+  ],
+  "models": [
+    "openai:gpt-6-luna"
+  ],
+  "tokens_total": {
+    "input": 14066,
+    "output": 559,
+    "total": 14625
+  },
+  "langsmith_run_ids": [
+    "0122e8f1-d882-4991-9049-48a80eeb04f5"
+  ],
+  "settings": {
+    "user_id": "demo",
+    "libraries": [
+      {
+        "lib_code": "111009",
+        "lib_name": "서울특별시교육청구로도서관",
+        "priority": 1
+      },
+      {
+        "lib_code": "111314",
+        "lib_name": "서울도서관",
+        "priority": 2
+      },
+      {
+        "lib_code": "111525",
+        "lib_name": "신대방누리도서관",
+        "priority": 3
+      }
+    ],
+    "home_point": "구로디지털단지역",
+    "nearby_radius_km": 3,
+    "interests": {
+      "kdc": [
+        "3",
+        "5"
+      ],
+      "keywords": [
+        "인공지능",
+        "데이터"
+      ]
+    },
+    "exclude": {
+      "add_code": [
+        "5",
+        "6"
+      ],
+      "dtl_kdc": [],
+      "keywords": [
+        "수험서"
+      ]
+    },
+    "alert_level": "normal",
+    "approval_required": [
+      "reservation_guide",
+      "email_draft",
+      "kakao_message"
+    ],
+    "read_books": [
+      {
+        "isbn13": "9791169095501",
+        "title": "셋. 바깥을 향한 열망:우정 예찬",
+        "finished_on": "2026-11-20"
+      }
+    ],
+    "wishlist": [
+      {
+        "isbn13": "9788936434120",
+        "title": "소년이 온다 :한강 장편소설 ",
+        "added_on": "2026-12-01"
+      }
+    ],
+    "loans": [
+      {
+        "isbn13": "9791124137307",
+        "title": "큰글자도서 한번 시작하면 잠들 수 없는 클래식:24명의 대표 작곡가와 함께 떠나는 유쾌한 클래식 여행",
+        "lib_code": "111314",
+        "due_date": "2026-12-19"
+      }
+    ]
+  },
+  "scenario": "data/events/demo_hold.json",
+  "events": [
+    {
+      "event_id": "popularity_change:9791165215491:2026-12",
+      "user_id": "demo",
+      "type": "popularity_change",
+      "occurred_at": "2026-12-21T08:00:00+09:00",
+      "source": "replay",
+      "payload": {
+        "book": {
+          "bookname": "미적분의 쓸모 :미래를 예측하는 새로운 언어 ",
+          "authors": "한화택 지음",
+          "publisher": "길벗",
+          "publication_year": "2021",
+          "isbn13": "9791165215491",
+          "class_no": "414",
+          "class_nm": "자연과학 > 수학 > 해석학"
+        },
+        "rank": 18,
+        "previous_rank": 24,
+        "basis": "2026-12 인기대출 (가상 순위)"
+      }
+    }
+  ],
+  "steps": [
+    {
+      "label": "미적분의 쓸모 :미래를 예측하는 새로운 언어 ",
+      "event": {
+        "event_id": "popularity_change:9791165215491:2026-12",
+        "user_id": "demo",
+        "type": "popularity_change",
+        "occurred_at": "2026-12-21T08:00:00+09:00",
+        "source": "replay",
+        "payload": {
+          "book": {
+            "bookname": "미적분의 쓸모 :미래를 예측하는 새로운 언어 ",
+            "authors": "한화택 지음",
+            "publisher": "길벗",
+            "publication_year": "2021",
+            "isbn13": "9791165215491",
+            "class_no": "414",
+            "class_nm": "자연과학 > 수학 > 해석학"
+          },
+          "rank": 18,
+          "previous_rank": 24,
+          "basis": "2026-12 인기대출 (가상 순위)"
+        }
+      },
+      "decision_id": 1,
+      "decision": "hold",
+      "decision_label": "보류",
+      "stage": "agent",
+      "rule": null,
+      "agent_decision": "hold",
+      "urgent": false,
+      "alert_level": "normal",
+      "reason": "『미적분의 쓸모』는 수학·해석학을 중심으로 한 책이며, 소개에 딥러닝이 활용 사례로 언급되어 인공지능 관심사와 일부 맞닿아 있습니다. 관심사와의 연결이 중심은 아니므로 알림을 생략하고 알림함에만 두겠습니다.",
+      "evidence": [
+        "사용자 선호 KDC는 3, 5이며 도서는 KDC 414(자연과학 > 수학 > 해석학)",
+        "책소개에 딥러닝이 활용 사례로 언급됨",
+        "책 알림 이력 0회이며 찜한 책·읽은 책이 아님",
+        "2026-12 인기대출 순위 18위, 이전 순위 24위"
+      ],
+      "tools_called": [
+        "get_user_profile",
+        "get_book_detail",
+        "get_history"
+      ],
+      "final_action": {
+        "notification": "알리지 않고 알림함에만 둠",
+        "proposed_action": "none",
+        "proposal": null,
+        "approvals": []
+      },
+      "card": null,
+      "card_error": null,
+      "model": "openai:gpt-6-luna",
+      "tokens": {
+        "input": 14066,
+        "total": 14625,
+        "output": 559
+      },
+      "langsmith_run_id": "0122e8f1-d882-4991-9049-48a80eeb04f5",
+      "decided_at": "2026-12-21T09:37:02+09:00"
+    }
+  ]
+}

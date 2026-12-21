@@ -1,0 +1,178 @@
+{
+  "format": "nextbook-run-record/1",
+  "number": "03",
+  "kind": "03_silent_already_read",
+  "title": "침묵 (이미 읽은 책)",
+  "mode": "real",
+  "note": "실제 모델 실행 결과입니다. 모델의 판단은 실행마다 달라질 수 있습니다. 의도와 다른 판단은 고치지 않고 '불일치'로 표시했습니다.",
+  "executed_at": "2026-12-21T09:37:02+09:00",
+  "intended": "침묵(silent): 이미 읽은 책이라 사전 필터(already_read)에서 모델 없이 침묵",
+  "match": true,
+  "checks": [
+    {
+      "item": "최종 판단",
+      "expected": "침묵 (사전 필터 already_read)",
+      "actual": "침묵 (사전 필터 already_read)",
+      "ok": true
+    },
+    {
+      "item": "모델 호출",
+      "expected": "없음",
+      "actual": "없음",
+      "ok": true
+    }
+  ],
+  "models": [],
+  "tokens_total": null,
+  "langsmith_run_ids": [],
+  "settings": {
+    "user_id": "demo",
+    "libraries": [
+      {
+        "lib_code": "111009",
+        "lib_name": "서울특별시교육청구로도서관",
+        "priority": 1
+      },
+      {
+        "lib_code": "111314",
+        "lib_name": "서울도서관",
+        "priority": 2
+      },
+      {
+        "lib_code": "111525",
+        "lib_name": "신대방누리도서관",
+        "priority": 3
+      }
+    ],
+    "home_point": "구로디지털단지역",
+    "nearby_radius_km": 3,
+    "interests": {
+      "kdc": [
+        "3",
+        "5"
+      ],
+      "keywords": [
+        "인공지능",
+        "데이터"
+      ]
+    },
+    "exclude": {
+      "add_code": [
+        "5",
+        "6"
+      ],
+      "dtl_kdc": [],
+      "keywords": [
+        "수험서"
+      ]
+    },
+    "alert_level": "normal",
+    "approval_required": [
+      "reservation_guide",
+      "email_draft",
+      "kakao_message"
+    ],
+    "read_books": [
+      {
+        "isbn13": "9791169095501",
+        "title": "셋. 바깥을 향한 열망:우정 예찬",
+        "finished_on": "2026-11-20"
+      }
+    ],
+    "wishlist": [
+      {
+        "isbn13": "9788936434120",
+        "title": "소년이 온다 :한강 장편소설 ",
+        "added_on": "2026-12-01"
+      }
+    ],
+    "loans": [
+      {
+        "isbn13": "9791124137307",
+        "title": "큰글자도서 한번 시작하면 잠들 수 없는 클래식:24명의 대표 작곡가와 함께 떠나는 유쾌한 클래식 여행",
+        "lib_code": "111314",
+        "due_date": "2026-12-19"
+      }
+    ]
+  },
+  "events": [
+    {
+      "event_id": "new_arrival:111525:9791169095501",
+      "user_id": "demo",
+      "type": "new_arrival",
+      "occurred_at": "2026-12-16T08:02:00+09:00",
+      "source": "replay",
+      "payload": {
+        "lib_code": "111525",
+        "lib_name": "신대방누리도서관",
+        "book": {
+          "bookname": "셋. 바깥을 향한 열망:우정 예찬",
+          "authors": "조프루아 드 라갸느리 지음;유재홍 옮김",
+          "publisher": "글항아리",
+          "publication_year": "2026",
+          "isbn13": "9791169095501",
+          "set_isbn13": "",
+          "addition_symbol": "0",
+          "vol": "",
+          "class_no": "330.1",
+          "class_nm": "사회과학 > 사회학, 사회문제 > 사회학, 사회문제",
+          "reg_date": "2026-12-02"
+        }
+      }
+    }
+  ],
+  "steps": [
+    {
+      "label": "이미 읽은 책의 신착",
+      "event": {
+        "event_id": "new_arrival:111525:9791169095501",
+        "user_id": "demo",
+        "type": "new_arrival",
+        "occurred_at": "2026-12-16T08:02:00+09:00",
+        "source": "replay",
+        "payload": {
+          "lib_code": "111525",
+          "lib_name": "신대방누리도서관",
+          "book": {
+            "bookname": "셋. 바깥을 향한 열망:우정 예찬",
+            "authors": "조프루아 드 라갸느리 지음;유재홍 옮김",
+            "publisher": "글항아리",
+            "publication_year": "2026",
+            "isbn13": "9791169095501",
+            "set_isbn13": "",
+            "addition_symbol": "0",
+            "vol": "",
+            "class_no": "330.1",
+            "class_nm": "사회과학 > 사회학, 사회문제 > 사회학, 사회문제",
+            "reg_date": "2026-12-02"
+          }
+        }
+      },
+      "decision_id": 1,
+      "decision": "silent",
+      "decision_label": "침묵",
+      "stage": "prefilter",
+      "rule": "already_read",
+      "agent_decision": null,
+      "urgent": null,
+      "alert_level": null,
+      "reason": "'셋. 바깥을 향한 열망:우정 예찬'은 이미 읽은 책",
+      "evidence": [
+        "사전 필터 규칙 'already_read' (코드로 판단)"
+      ],
+      "tools_called": [],
+      "final_action": {
+        "notification": "사전 필터에서 침묵 (규칙 already_read), 알림·행동 없음",
+        "proposed_action": "none",
+        "proposal": null,
+        "approvals": []
+      },
+      "card": null,
+      "card_error": null,
+      "model": null,
+      "tokens": null,
+      "langsmith_run_id": null,
+      "decided_at": "2026-12-21T09:37:02+09:00"
+    }
+  ]
+}

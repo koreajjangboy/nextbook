@@ -1,0 +1,392 @@
+{
+  "format": "nextbook-run-record/1",
+  "number": "07",
+  "kind": "07_duplicate_resolved",
+  "title": "중복·해결 건 침묵",
+  "mode": "real",
+  "note": "실제 모델 실행 결과입니다. 모델의 판단은 실행마다 달라질 수 있습니다. 의도와 다른 판단은 고치지 않고 '불일치'로 표시했습니다.",
+  "executed_at": "2026-12-21T09:37:31+09:00",
+  "intended": "중복·해결 건에는 개입하지 않음: 같은 이벤트는 건너뛰고, 이미 알린 책·이미 반납한 책은 모델 없이 침묵",
+  "match": true,
+  "checks": [
+    {
+      "item": "1. 관심 주제 신착",
+      "expected": "알림 (개입 또는 묶음)",
+      "actual": "묶음 (에이전트 act, 강도 normal)",
+      "ok": true
+    },
+    {
+      "item": "2. 같은 이벤트가 다시 들어옴",
+      "expected": "처리한 이벤트로 건너뜀 (판단 기록·모델 호출 없음)",
+      "actual": "건너뜀 1건, 새 판단 0건",
+      "ok": true
+    },
+    {
+      "item": "3. 이미 알린 책의 신착",
+      "expected": "침묵 (사전 필터 repeat_limit)",
+      "actual": "침묵 (사전 필터 repeat_limit)",
+      "ok": true
+    },
+    {
+      "item": "4. 이미 반납한 책의 기한 알림",
+      "expected": "침묵 (사전 필터 already_returned)",
+      "actual": "침묵 (사전 필터 already_returned)",
+      "ok": true
+    }
+  ],
+  "models": [
+    "openai:gpt-6-luna"
+  ],
+  "tokens_total": {
+    "input": 14256,
+    "output": 494,
+    "total": 14750
+  },
+  "langsmith_run_ids": [
+    "9d78c64a-4fdd-42b8-b36b-9f6028538433"
+  ],
+  "settings": {
+    "user_id": "demo",
+    "libraries": [
+      {
+        "lib_code": "111009",
+        "lib_name": "서울특별시교육청구로도서관",
+        "priority": 1
+      },
+      {
+        "lib_code": "111314",
+        "lib_name": "서울도서관",
+        "priority": 2
+      },
+      {
+        "lib_code": "111525",
+        "lib_name": "신대방누리도서관",
+        "priority": 3
+      }
+    ],
+    "home_point": "구로디지털단지역",
+    "nearby_radius_km": 3,
+    "interests": {
+      "kdc": [
+        "3",
+        "5"
+      ],
+      "keywords": [
+        "인공지능",
+        "데이터"
+      ]
+    },
+    "exclude": {
+      "add_code": [
+        "5",
+        "6"
+      ],
+      "dtl_kdc": [],
+      "keywords": [
+        "수험서"
+      ]
+    },
+    "alert_level": "normal",
+    "approval_required": [
+      "reservation_guide",
+      "email_draft",
+      "kakao_message"
+    ],
+    "read_books": [
+      {
+        "isbn13": "9791169095501",
+        "title": "셋. 바깥을 향한 열망:우정 예찬",
+        "finished_on": "2026-11-20"
+      }
+    ],
+    "wishlist": [
+      {
+        "isbn13": "9788936434120",
+        "title": "소년이 온다 :한강 장편소설 ",
+        "added_on": "2026-12-01"
+      }
+    ],
+    "loans": [
+      {
+        "isbn13": "9791124137307",
+        "title": "큰글자도서 한번 시작하면 잠들 수 없는 클래식:24명의 대표 작곡가와 함께 떠나는 유쾌한 클래식 여행",
+        "lib_code": "111314",
+        "due_date": "2026-12-19"
+      }
+    ]
+  },
+  "notes": [
+    "2는 재생기가 처리한 이벤트 id를 기억해 건너뛴 것이라 판단 기록이 없어 단계로 남기지 않음",
+    "3·4의 이벤트는 demo_basic.json의 이벤트를 복사해 id·시각·도서관(3)·남은 날(4)만 바꾼 가상 이벤트, 4의 반납은 임시 스키마의 프로필 대출 목록에서 그 책을 뺀 것"
+  ],
+  "events": [
+    {
+      "event_id": "new_arrival:111525:9791193482155",
+      "user_id": "demo",
+      "type": "new_arrival",
+      "occurred_at": "2026-12-16T08:00:00+09:00",
+      "source": "replay",
+      "payload": {
+        "lib_code": "111525",
+        "lib_name": "신대방누리도서관",
+        "book": {
+          "bookname": "자본주의는 계속 살아남을 것인가?",
+          "authors": "울리케 헤르만 지음;강영옥 옮김",
+          "publisher": "갈라파고스",
+          "publication_year": "2025",
+          "isbn13": "9791193482155",
+          "set_isbn13": "",
+          "addition_symbol": "0",
+          "vol": "",
+          "class_no": "322.01",
+          "class_nm": "사회과학 > 경제학 > 경제정책",
+          "reg_date": "2026-12-02"
+        }
+      }
+    },
+    {
+      "event_id": "new_arrival:111009:9791193482155:2026-12-17",
+      "user_id": "demo",
+      "type": "new_arrival",
+      "occurred_at": "2026-12-17T08:00:00+09:00",
+      "source": "replay",
+      "payload": {
+        "lib_code": "111009",
+        "lib_name": "서울특별시교육청구로도서관",
+        "book": {
+          "bookname": "자본주의는 계속 살아남을 것인가?",
+          "authors": "울리케 헤르만 지음;강영옥 옮김",
+          "publisher": "갈라파고스",
+          "publication_year": "2025",
+          "isbn13": "9791193482155",
+          "set_isbn13": "",
+          "addition_symbol": "0",
+          "vol": "",
+          "class_no": "322.01",
+          "class_nm": "사회과학 > 경제학 > 경제정책",
+          "reg_date": "2026-12-02"
+        }
+      }
+    },
+    {
+      "event_id": "due_soon:111314:9791124137307:D-1",
+      "user_id": "demo",
+      "type": "due_soon",
+      "occurred_at": "2026-12-18T08:00:00+09:00",
+      "source": "replay",
+      "payload": {
+        "lib_code": "111314",
+        "lib_name": "서울도서관",
+        "book": {
+          "bookname": "큰글자도서 한번 시작하면 잠들 수 없는 클래식:24명의 대표 작곡가와 함께 떠나는 유쾌한 클래식 여행",
+          "authors": "윤진,이민규,이현도 [공]지음",
+          "publisher": "빅피시",
+          "publication_year": "2026",
+          "isbn13": "9791124137307",
+          "set_isbn13": "",
+          "addition_symbol": "0",
+          "vol": "",
+          "class_no": "670.15",
+          "class_nm": "예술 > 음악 > 음악",
+          "reg_date": "2026-12-01"
+        },
+        "due_date": "2026-12-19",
+        "days_left": 1,
+        "stage": "D-1"
+      }
+    }
+  ],
+  "steps": [
+    {
+      "label": "관심 주제 신착",
+      "event": {
+        "event_id": "new_arrival:111525:9791193482155",
+        "user_id": "demo",
+        "type": "new_arrival",
+        "occurred_at": "2026-12-16T08:00:00+09:00",
+        "source": "replay",
+        "payload": {
+          "lib_code": "111525",
+          "lib_name": "신대방누리도서관",
+          "book": {
+            "bookname": "자본주의는 계속 살아남을 것인가?",
+            "authors": "울리케 헤르만 지음;강영옥 옮김",
+            "publisher": "갈라파고스",
+            "publication_year": "2025",
+            "isbn13": "9791193482155",
+            "set_isbn13": "",
+            "addition_symbol": "0",
+            "vol": "",
+            "class_no": "322.01",
+            "class_nm": "사회과학 > 경제학 > 경제정책",
+            "reg_date": "2026-12-02"
+          }
+        }
+      },
+      "decision_id": 1,
+      "decision": "digest",
+      "decision_label": "묶음",
+      "stage": "agent",
+      "rule": null,
+      "agent_decision": "act",
+      "urgent": false,
+      "alert_level": "normal",
+      "reason": "신착 도서 《자본주의는 계속 살아남을 것인가?》는 선호 주제인 사회과학(KDC 3)의 경제학 책이며, 서울특별시교육청구로도서관에서 대출 가능합니다.",
+      "evidence": [
+        "도서 분류는 322.01(사회과학 > 경제학 > 경제정책)입니다.",
+        "서울특별시교육청구로도서관(111009)에 소장되어 있고 대출 가능합니다.",
+        "이 책은 이전에 알린 기록이 없습니다."
+      ],
+      "tools_called": [
+        "get_user_profile",
+        "get_book_detail",
+        "get_history",
+        "check_book_availability"
+      ],
+      "final_action": {
+        "notification": "이번 주 묶음에 넣음",
+        "proposed_action": "none",
+        "proposal": null,
+        "approvals": []
+      },
+      "card": {
+        "status": "available",
+        "status_text": "구로도서관에서 바로 빌릴 수 있음 (전날 기준)",
+        "best": {
+          "kind": "main",
+          "source": "agent",
+          "has_book": true,
+          "lib_code": "111009",
+          "lib_name": "서울특별시교육청구로도서관",
+          "loan_available": true
+        },
+        "where": [
+          {
+            "kind": "main",
+            "source": "agent",
+            "has_book": true,
+            "lib_code": "111009",
+            "lib_name": "서울특별시교육청구로도서관",
+            "loan_available": true
+          }
+        ]
+      },
+      "card_error": null,
+      "model": "openai:gpt-6-luna",
+      "tokens": {
+        "input": 14256,
+        "total": 14750,
+        "output": 494
+      },
+      "langsmith_run_id": "9d78c64a-4fdd-42b8-b36b-9f6028538433",
+      "decided_at": "2026-12-21T09:37:39+09:00"
+    },
+    {
+      "label": "다음 날 다른 도서관에 같은 책 신착",
+      "event": {
+        "event_id": "new_arrival:111009:9791193482155:2026-12-17",
+        "user_id": "demo",
+        "type": "new_arrival",
+        "occurred_at": "2026-12-17T08:00:00+09:00",
+        "source": "replay",
+        "payload": {
+          "lib_code": "111009",
+          "lib_name": "서울특별시교육청구로도서관",
+          "book": {
+            "bookname": "자본주의는 계속 살아남을 것인가?",
+            "authors": "울리케 헤르만 지음;강영옥 옮김",
+            "publisher": "갈라파고스",
+            "publication_year": "2025",
+            "isbn13": "9791193482155",
+            "set_isbn13": "",
+            "addition_symbol": "0",
+            "vol": "",
+            "class_no": "322.01",
+            "class_nm": "사회과학 > 경제학 > 경제정책",
+            "reg_date": "2026-12-02"
+          }
+        }
+      },
+      "decision_id": 2,
+      "decision": "silent",
+      "decision_label": "침묵",
+      "stage": "prefilter",
+      "rule": "repeat_limit",
+      "agent_decision": null,
+      "urgent": null,
+      "alert_level": null,
+      "reason": "'자본주의는 계속 살아남을 것인가?'은 이미 1번 알림 (한도 1번)",
+      "evidence": [
+        "사전 필터 규칙 'repeat_limit' (코드로 판단)"
+      ],
+      "tools_called": [],
+      "final_action": {
+        "notification": "사전 필터에서 침묵 (규칙 repeat_limit), 알림·행동 없음",
+        "proposed_action": "none",
+        "proposal": null,
+        "approvals": []
+      },
+      "card": null,
+      "card_error": null,
+      "model": null,
+      "tokens": null,
+      "langsmith_run_id": null,
+      "decided_at": "2026-12-21T09:37:39+09:00"
+    },
+    {
+      "label": "반납한 뒤 들어온 반납 기한 D-1",
+      "event": {
+        "event_id": "due_soon:111314:9791124137307:D-1",
+        "user_id": "demo",
+        "type": "due_soon",
+        "occurred_at": "2026-12-18T08:00:00+09:00",
+        "source": "replay",
+        "payload": {
+          "lib_code": "111314",
+          "lib_name": "서울도서관",
+          "book": {
+            "bookname": "큰글자도서 한번 시작하면 잠들 수 없는 클래식:24명의 대표 작곡가와 함께 떠나는 유쾌한 클래식 여행",
+            "authors": "윤진,이민규,이현도 [공]지음",
+            "publisher": "빅피시",
+            "publication_year": "2026",
+            "isbn13": "9791124137307",
+            "set_isbn13": "",
+            "addition_symbol": "0",
+            "vol": "",
+            "class_no": "670.15",
+            "class_nm": "예술 > 음악 > 음악",
+            "reg_date": "2026-12-01"
+          },
+          "due_date": "2026-12-19",
+          "days_left": 1,
+          "stage": "D-1"
+        }
+      },
+      "decision_id": 3,
+      "decision": "silent",
+      "decision_label": "침묵",
+      "stage": "prefilter",
+      "rule": "already_returned",
+      "agent_decision": null,
+      "urgent": null,
+      "alert_level": null,
+      "reason": "'큰글자도서 한번 시작하면 잠들 수 없는 클래식:24명의 대표 작곡가와 함께 떠나는 유쾌한 클래식 여행'은 이미 반납해서 기한 알림이 필요 없음",
+      "evidence": [
+        "사전 필터 규칙 'already_returned' (코드로 판단)"
+      ],
+      "tools_called": [],
+      "final_action": {
+        "notification": "사전 필터에서 침묵 (규칙 already_returned), 알림·행동 없음",
+        "proposed_action": "none",
+        "proposal": null,
+        "approvals": []
+      },
+      "card": null,
+      "card_error": null,
+      "model": null,
+      "tokens": null,
+      "langsmith_run_id": null,
+      "decided_at": "2026-12-21T09:37:39+09:00"
+    }
+  ]
+}

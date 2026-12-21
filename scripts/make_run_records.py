@@ -1,4 +1,4 @@
-"""Step 4-2 실행 기록: 판단 5종을 임시 DB 스키마에서 실행하고 하나씩 JSON과 마크다운으로 저장한다.
+"""Step 4-2 실행 기록: 판단 7종을 임시 DB 스키마에서 실행하고 하나씩 JSON과 마크다운으로 저장한다.
 
   01 개입        찜한 책 대출 가능 이벤트 → 바로 알림(act)
   02 보류        data/events/demo_hold.json의 이벤트 → 보류(hold)
@@ -7,8 +7,11 @@
                  같은 이벤트를 다시 판단해도 같은 행동의 승인 요청이 다시 생기지 않음 (코드로도 한 번 더 확인)
   05 설정 변경   scripts/compare_personalization.py의 (다) 제외 키워드 추가를 재사용:
                  기준 설정에서 알린 신착이, 설정 1개를 바꾼 뒤 다시 판단하면 사전 필터 침묵(excluded)
+  06 승인과 실행 04와 같은 이벤트에서 외부 행동 제안 → 승인 → 승인한 미리보기 내용 그대로 결과물 파일로 실행
+  07 중복·해결   관심 주제 신착 알림 → 같은 이벤트 재입력은 건너뜀 → 다음 날 같은 책 신착은 사전 필터(repeat_limit) →
+                 반납한 책의 기한 D-1은 사전 필터(already_returned). 3·4의 이벤트는 demo_basic.json을 복사해 만든 가상 이벤트
 
-이벤트는 data/events/demo_basic.json(01, 03, 04, 05)과 demo_hold.json(02)에서 가져오고,
+이벤트는 data/events/demo_basic.json(01, 03~07)과 demo_hold.json(02)에서 가져오고,
 프로필은 data/profiles/demo.json을 쓴다. 기록마다 새 임시 스키마(compare_xxxxxxxx)에서 실행하고 끝나면(실패해도) 지운다.
 실제 데이터(public 스키마)의 demo 프로필·판단 기록은 읽지도 쓰지도 않는다
 (실제 모델 실행일 때만 public의 도서관 목록을 임시 스키마로 복사한다. 빈 목록 때문에 자동 갱신 호출이 돌지 않게).
@@ -35,6 +38,7 @@ import sys
 from contextlib import ExitStack
 from datetime import datetime
 from pathlib import Path
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
@@ -48,12 +52,14 @@ BASIC_SCENARIO = ROOT / "data" / "events" / "demo_basic.json"
 HOLD_SCENARIO = ROOT / "data" / "events" / "demo_hold.json"
 RECORDS_DIR = ROOT / "records"
 LOG_DIR = ROOT / "logs"
+ACTIONS_DIR = LOG_DIR / "run_records_actions"  # 06에서 승인해 실행한 결과물 (내용은 기록에도 그대로 남김)
 USER = cp.USER
 RECORD_FORMAT = "nextbook-run-record/1"
 
 WISHLIST_EVENT = "wishlist_available:111009:9788936434120"  # 찜한 책 대출 가능
 READ_EVENT = "new_arrival:111525:9791169095501"             # 이미 읽은 책의 신착
 SETTINGS_EVENT = "new_arrival:111525:9791193482155"         # 관심 주제(사회과학, 경제) 신착
+DUE_EVENT = "due_soon:111314:9791124137307:D-3"            # 반납 기한 D-3 (07에서 반납 뒤 D-1로 복사)
 SETTINGS_VARIANT = "exclude_capitalism"                     # compare_personalization.VARIANTS의 (다)
 
 KINDS = [  # (번호, 파일 이름, 제목)
@@ -62,6 +68,8 @@ KINDS = [  # (번호, 파일 이름, 제목)
     ("03", "03_silent_already_read", "침묵 (이미 읽은 책)"),
     ("04", "04_approval_rejected", "승인 거절과 같은 행동 재제안 차단"),
     ("05", "05_settings_rejudge", "설정 변경 후 재판단"),
+    ("06", "06_approval_executed", "승인과 실행"),
+    ("07", "07_duplicate_resolved", "중복·해결 건 침묵"),
 ]
 
 LABELS = {"act": "개입", "digest": "묶음", "hold": "보류", "silent": "침묵", None: "기록 없음"}
@@ -142,6 +150,8 @@ FAKE_ANSWERS = {
     "03": ("act", False, "none"),  # 사전 필터에서 걸려야 하므로 불리면 안 됨
     "04": ("act", True, "reservation_guide"),
     "05": ("act", False, "none"),
+    "06": ("act", True, "kakao_message"),
+    "07": ("act", False, "none"),  # 급하지 않은 act → 알림 강도 규칙으로 묶음 (05 기준과 같음)
 }
 # 가짜 답변 두 개(도구 호출, Judgment)에 붙이는 토큰. 판단 1번 = 입력 360, 출력 55, 합계 415
 FAKE_USAGE = ((120, 15), (240, 40))
@@ -319,7 +329,7 @@ def _decision_text(step: dict) -> str:
     return text
 
 
-# ---------------------------------------------------------------- 기록 5종
+# ---------------------------------------------------------------- 기록 7종
 
 
 def _agent(kind: str, fake: bool):
@@ -359,7 +369,7 @@ def run_hold(ctx: dict) -> dict:
             steps.append(step)
             checks.append(check(f"최종 판단: {raw['event_id']}", "보류 (hold)", _decision_text(step),
                                 step["decision"] == "hold"))
-    return {"intended": "보류(hold): 관련은 있지만 지금 빌릴 수 없어 알려도 쓸모가 적음", "events": events,
+    return {"intended": "보류(hold): 관심 키워드가 소재로만 나오고 주제분류는 선호 주제가 아니라 근거가 약함", "events": events,
             "scenario": _rel(path), "steps": steps, "checks": checks}
 
 
@@ -478,7 +488,122 @@ def run_settings(ctx: dict) -> dict:
             ]}
 
 
-RUNNERS = {"01": run_intervene, "02": run_hold, "03": run_silent_read, "04": run_rejected, "05": run_settings}
+def run_approved(ctx: dict) -> dict:
+    """06: 04와 같은 이벤트에서 외부 행동 제안 → 승인 → 실행(결과물 파일). 실행한 내용을 기록에 그대로 남긴다."""
+    from nextbook import actions, history_store
+
+    raw = ctx["basic"][WISHLIST_EVENT]
+    checks, steps = [], []
+    with cp.temp_schema():
+        _prepare_schema(ctx["profile"], ctx["real"])
+        p = Pipeline(_agent("06", ctx["fake"]))
+        p.process([raw])
+        rows = _rows(raw["event_id"])
+        if not rows:
+            steps.append(_missing_step("판단 → 승인 요청 → 승인", raw))
+            checks.append(check("판단", "알림 + 외부 행동 제안", "기록 없음", False))
+            return {"intended": "", "events": [raw], "steps": steps, "checks": checks}
+        row = rows[-1]
+        action = (row["detail"] or {}).get("proposed_action", "none")
+        approval = getattr(p.outcomes.get(row["id"]), "action", None) or {}
+        checks.append(check("판단", "알림 (개입 또는 묶음)", LABELS.get(row["decision"]), row["decision"] in NOTIFIED))
+        made = approval.get("status") == "pending"
+        checks.append(check("외부 행동 제안 → 승인 요청", "승인 대기(pending) 요청 생김",
+                            f"{action}: {approval.get('status') or '요청 없음'}", made))
+        executed = None
+        if made:
+            # 사용자가 승인 → 미리보기 내용 그대로 결과물 파일로 실행 (바깥으로 보내지 않음)
+            # 결과물은 앱의 logs/actions/가 아니라 기록용 폴더에 (임시 스키마의 승인 번호가 앱의 번호와 겹치지 않게)
+            with mock.patch.object(actions, "OUTPUT_DIR", ACTIONS_DIR):
+                result = actions.approve(approval["approval_id"], note="실행 기록: 승인")
+            saved = history_store.get_approval(approval["approval_id"])
+            out = Path(result.get("output") or "")
+            out = out if out.is_absolute() else ROOT / out
+            content = out.read_text(encoding="utf-8").strip() if out.exists() else ""
+            executed = {"approval_id": approval["approval_id"], "action": action,
+                        "label": saved["payload"].get("label"), "executed_at": result.get("executed_at"),
+                        "output": str(result.get("output") or "").replace("\\", "/"), "content": content}
+            checks.append(check("승인 기록", "approved", saved["status"], saved["status"] == "approved"))
+            checks.append(check("실행 결과", "결과물 파일에 승인한 미리보기 내용이 저장됨",
+                                f"{executed['output']} ({len(content)}자)" if content else "결과물 없음",
+                                bool(content) and content == saved["payload"]["preview"]["content"].strip()))
+        step = make_step("판단 → 승인 요청 → 승인 → 실행", row, raw, p, ctx["fake"])
+        if executed:
+            step["final_action"]["executed"] = executed
+        steps.append(step)
+    return {"intended": "알림과 함께 외부 행동을 제안 → 승인 요청 → 사용자가 승인 → 승인한 내용 그대로 실행",
+            "events": [raw], "steps": steps, "checks": checks}
+
+
+def _derived(raw: dict, event_id: str, occurred_at: str, **payload) -> dict:
+    """원래 이벤트를 복사해 id·시각·payload 일부만 바꾼 이벤트 (중복·해결 건 기록용)."""
+    ev = copy.deepcopy(raw)
+    ev["event_id"], ev["occurred_at"] = event_id, occurred_at
+    ev["payload"].update(payload)
+    return ev
+
+
+def run_duplicate(ctx: dict) -> dict:
+    """07: 중복·해결 건에는 개입하지 않음.
+    (1) 관심 주제 신착을 판단(알림) → (2) 같은 이벤트가 다시 들어옴: 재생기가 처리한 이벤트로 건너뜀 →
+    (3) 다음 날 다른 도서관에 같은 책 신착: 이미 알린 책이라 사전 필터(repeat_limit) 침묵 →
+    (4) 반납 D-3 알림 뒤 사용자가 반납 → D-1 이벤트: 이미 해결된 건이라 사전 필터(already_returned) 침묵."""
+    from nextbook import profile_store
+
+    arrival = ctx["basic"][SETTINGS_EVENT]
+    due = ctx["basic"][DUE_EVENT]
+    isbn_due = due["payload"]["book"]["isbn13"]
+    again = _derived(arrival, f"new_arrival:111009:{arrival['payload']['book']['isbn13']}:2026-12-17",
+                     "2026-12-17T08:00:00+09:00", lib_code="111009", lib_name="서울특별시교육청구로도서관")
+    due_d1 = _derived(due, due["event_id"].replace(":D-3", ":D-1"), "2026-12-18T08:00:00+09:00",
+                      days_left=1, stage="D-1") if ":D-3" in due["event_id"] else None
+    steps, checks, events = [], [], [arrival, again] + ([due_d1] if due_d1 else [])
+    with cp.temp_schema():
+        _prepare_schema(ctx["profile"], ctx["real"])
+        p = Pipeline(_agent("07", ctx["fake"]))
+
+        p.process([arrival])
+        rows = _rows(arrival["event_id"])
+        first = make_step("관심 주제 신착", rows[-1], arrival, p, ctx["fake"]) if rows else _missing_step("관심 주제 신착", arrival)
+        steps.append(first)
+        checks.append(check("1. 관심 주제 신착", "알림 (개입 또는 묶음)", _decision_text(first), first["decision"] in NOTIFIED))
+
+        n_before = len(_rows())
+        report = p.process([arrival])
+        skipped = arrival["event_id"] in report.skipped and len(_rows()) == n_before
+        checks.append(check("2. 같은 이벤트가 다시 들어옴", "처리한 이벤트로 건너뜀 (판단 기록·모델 호출 없음)",
+                            f"건너뜀 {len(report.skipped)}건, 새 판단 {len(_rows()) - n_before}건", skipped))
+
+        p.process([again])
+        rows = _rows(again["event_id"])
+        st = make_step("다음 날 다른 도서관에 같은 책 신착", rows[-1], again, p, ctx["fake"]) if rows \
+            else _missing_step("다음 날 다른 도서관에 같은 책 신착", again)
+        steps.append(st)
+        checks.append(check("3. 이미 알린 책의 신착", "침묵 (사전 필터 repeat_limit)", _decision_text(st),
+                            st["decision"] == "silent" and st["stage"] == "prefilter" and st.get("rule") == "repeat_limit"))
+
+        if due_d1:
+            # 사용자가 책을 반납함 (대출 목록에서 빠짐) → 이미 해결된 건
+            prof = profile_store.load_profile(USER)
+            prof["loans"] = [b for b in prof.get("loans", []) if b.get("isbn13") != isbn_due]
+            profile_store.save_profile(prof)
+            p.process([due_d1])
+            rows = _rows(due_d1["event_id"])
+            st = make_step("반납한 뒤 들어온 반납 기한 D-1", rows[-1], due_d1, p, ctx["fake"]) if rows \
+                else _missing_step("반납한 뒤 들어온 반납 기한 D-1", due_d1)
+            steps.append(st)
+            checks.append(check("4. 이미 반납한 책의 기한 알림", "침묵 (사전 필터 already_returned)", _decision_text(st),
+                                st["decision"] == "silent" and st["stage"] == "prefilter"
+                                and st.get("rule") == "already_returned"))
+    notes = ["2는 재생기가 처리한 이벤트 id를 기억해 건너뛴 것이라 판단 기록이 없어 단계로 남기지 않음",
+             "3·4의 이벤트는 demo_basic.json의 이벤트를 복사해 id·시각·도서관(3)·남은 날(4)만 바꾼 가상 이벤트, "
+             "4의 반납은 임시 스키마의 프로필 대출 목록에서 그 책을 뺀 것"]
+    return {"intended": "중복·해결 건에는 개입하지 않음: 같은 이벤트는 건너뛰고, 이미 알린 책·이미 반납한 책은 모델 없이 침묵",
+            "events": events, "steps": steps, "checks": checks, "notes": notes}
+
+
+RUNNERS = {"01": run_intervene, "02": run_hold, "03": run_silent_read, "04": run_rejected, "05": run_settings,
+           "06": run_approved, "07": run_duplicate}
 
 
 # ---------------------------------------------------------------- 저장: JSON, 마크다운, README
@@ -548,6 +673,11 @@ def to_markdown(rec: dict) -> str:
                          + (f", 거절 범위 {a['reject_scope']}" if a.get("reject_scope") else ""))
         if fa.get("code_check"):
             lines.append(f"  - 코드 확인(같은 행동 직접 제안): {fa['code_check'].get('status')}")
+        if fa.get("executed"):
+            ex = fa["executed"]
+            lines += [f"  - 실행: 승인 요청 #{ex['approval_id']} {ex.get('label') or ex['action']}, "
+                      f"{ex.get('executed_at')}, 결과물 `{ex.get('output')}`", "", "실행한 내용 (결과물 그대로):", "",
+                      "````text", ex.get("content") or "", "````", ""]
         if st.get("card"):
             lines.append(f"- 카드 상태: {st['card'].get('status_text')}")
         t = st.get("tokens")
@@ -665,7 +795,7 @@ def run(fake: bool, out_dir: Path, only: list[str] | None = None, hold_scenario:
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="실행 기록 5종을 만든다 (Step 4-2)")
+    parser = argparse.ArgumentParser(description="실행 기록 7종을 만든다 (Step 4-2)")
     parser.add_argument("--fake", action="store_true", help="GenericFakeChatModel로 실행 (외부 호출 없음, logs/에만 저장)")
     parser.add_argument("--out", type=Path, help="저장 폴더 (기본: 실제 모델 records/, --fake logs/run_records_fake_<시각>/)")
     parser.add_argument("--only", nargs="+", choices=[k[0] for k in KINDS], help="이 번호의 기록만 실행")
