@@ -68,7 +68,7 @@ REQUIRED_VARS = (
     "--nb7-wordmark", "--nb7-title", "--nb7-hero-ink", "--nb7-head-ink", "--nb7-head-shadow",
     "--nb7-chip-bg", "--nb7-chip-line", "--nb7-chip-ink", "--nb7-card", "--nb7-field", "--nb7-bar",
     "--nb7-ok-bg", "--nb7-busy-bg", "--nb7-cover-art", "--nb7-cover-ink", "--nb7-cover-shadow", "--nb7-cover-line",
-    "--nb7-splash", "--nb7-empty", "--nb7-error-bg", "--nb7-error-line", *(f"--nb7-cover-{n}{ink}" for n in range(4) for ink in ("", "-ink")), "--nb7-icon-search", "--nb7-icon-settings", "--nb7-icon-back", "--nb7-icon-pin",
+    "--nb7-splash", "--nb7-empty", "--nb7-error-bg", "--nb7-error-line", "--nb7-fade", "--nb7-vignette", *(f"--nb7-cover-{n}{ink}" for n in range(4) for ink in ("", "-ink")), "--nb7-icon-search", "--nb7-icon-settings", "--nb7-icon-back", "--nb7-icon-pin",
     *(f"--nb7-nav-{tab}-{state}" for tab in ("home", "find", "shelf", "library") for state in ("on", "off")),
 )
 

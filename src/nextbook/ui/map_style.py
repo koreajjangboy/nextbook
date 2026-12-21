@@ -32,11 +32,13 @@ VAR_RE = re.compile(r"--nb-([a-z-]+):\s*([^;]+);")
 
 @lru_cache(maxsize=None)
 def theme_vars(theme_id: str) -> dict[str, str]:
-    """테마 CSS 첫 :root 블록의 변수 (이름에서 '--nb-'를 뺀 것 → 값)."""
+    """테마 CSS :root 블록들의 변수 (이름에서 '--nb-'를 뺀 것 → 값, 뒤 블록이 우선)."""
     css = (theme.THEME_DIR / theme.get_theme(theme_id).css_file).read_text(encoding="utf-8")
-    root = css[css.index(":root"):]
-    root = root[:root.index("\n}")]
-    return {name: " ".join(value.split()) for name, value in VAR_RE.findall(root)}
+    found: dict[str, str] = {}
+    # 테마 CSS의 :root 블록을 차례로 읽어 뒤의 값이 앞을 덮는다 (v7 디자인 팔레트·커서는 파일 끝 블록에 있음)
+    for block in re.findall(r":root\s*\{(.*?)\n\}", css, flags=re.S):
+        found.update({name: " ".join(value.split()) for name, value in VAR_RE.findall(block)})
+    return found
 
 
 def colors(theme_id: str) -> dict[str, str]:
@@ -51,6 +53,7 @@ def css(theme_id: str) -> str:
     paper, deep, ink, soft, accent = v["paper"], v["paper-deep"], v["ink"], v["ink-soft"], v["accent"]
     body = v["font-body"]
     tiles = TILE_FILTERS.get(theme_id, "none")
+    rule = v.get("rule", soft)
     # 테마 커서: 앱의 base.css와 같은 규칙 (PC 마우스에서만, 모든 요소에 !important).
     # Leaflet이 확대·축소 버튼·점에는 손가락, 지도 바탕에는 손바닥(끌기) 커서를 걸어 두어 모두 덮는다
     cursor_css = ""
@@ -95,6 +98,17 @@ def css(theme_id: str) -> str:
 .leaflet-control-attribution a {{ color: {soft}; }}
 .leaflet-control-attribution > a[href*="leafletjs"],
 .leaflet-control-attribution > span[aria-hidden="true"] {{ display: none; }}
+/* v7 디자인: 둥근 지도 카드, 둥근 확대·축소 단추(36px), 둥근 이름표, 작은 둥근 저작권 표시 */
+.leaflet-container {{ background: {paper}; border-radius: 16px; }}
+.leaflet-bar {{ border: 1px solid {rule} !important; border-radius: 12px !important; overflow: hidden;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.14) !important; }}
+.leaflet-bar a {{ width: 36px !important; height: 36px !important; line-height: 36px !important; font-size: 20px !important;
+  border-bottom-color: {rule}; }}
+.leaflet-bar a:hover {{ color: {accent}; }}
+.leaflet-tooltip {{ border: 1px solid {rule}; border-radius: 10px; padding: 0.35rem 0.7rem;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.16); }}
+.leaflet-tooltip.nb-mine {{ border-color: {accent}; }}
+.leaflet-control-attribution {{ border: none !important; border-radius: 8px 0 0 0; padding: 1px 8px !important; font-size: 0.66rem; }}
 {cursor_css}"""
 
 

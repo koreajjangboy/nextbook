@@ -277,12 +277,12 @@ def _quiet_section(rows: list[dict]) -> None:
         st.caption("보류·침묵한 판단입니다. 왜 알리지 않았는지 확인할 수 있습니다.")
         if not rows:
             st.markdown("알리지 않은 책이 없습니다.")
-        for row in rows:
-            st.markdown(f"**{DECISION_LABELS.get(row['decision'])}** · "
-                        f"{EVENT_LABELS.get(row['event_type'], row['event_type'])} · {when(row)} · "
-                        f"ISBN {row.get('isbn13') or '없음'}")
-            st.markdown("\n\n".join(record_lines(row)))
-            st.divider()
+        for row in rows:  # 한 건씩 묶어(i_quiet_<id>) 윗줄은 작은 꼬리표, 아래는 '이름 / 값' 줄 (base.css)
+            with st.container(key=f"i_quiet_{row['id']}"):
+                st.markdown(f"**{DECISION_LABELS.get(row['decision'])}** · "
+                            f"{EVENT_LABELS.get(row['event_type'], row['event_type'])} · {when(row)} · "
+                            f"ISBN {row.get('isbn13') or '없음'}")
+                st.markdown("\n\n".join(record_lines(row)))
 
 
 def render() -> None:

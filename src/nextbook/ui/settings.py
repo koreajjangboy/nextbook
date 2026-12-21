@@ -484,7 +484,7 @@ def _gps_section() -> None:
     point, error = gps_result(value)
     if point:
         s["s_gps_wait"] = False
-        set_point(s, point, "현재 위치")
+        set_point(s, point, "")  # 이름은 비워 둠: 칸에 '예: 집, 회사' 안내가 보이고, 비우면 '지도에서 고른 곳'으로 저장
         st.rerun()
     elif error:
         s["s_gps_wait"] = False
@@ -695,12 +695,15 @@ def render_env() -> None:
     # 제목은 '승인이 필요한 행동'과 같은 굵은 글씨, 강도는 한 줄에. 설명은 마우스를 올리면 쪽지로 (base.css .st-key-s_alert)
     # 강도·승인 행동 모두 줄 너비를 같은 칸으로 나눠 각 칸 가운데에 (base.css). 라디오 기본 너비는 글자만큼이라 stretch로
     st.markdown("**알림 강도**")
+    st.caption("새 책 소식을 얼마나 바로 알려 줄지 정해요. 바로 알리지 않은 추천은 홈의 '이번 주 묶음'에 모여요.")
     st.radio("알림 강도", options=list(ALERT_NAMES), key="s_alert", format_func=ALERT_NAMES.get,
              captions=[ALERT_HELP[a] for a in ALERT_NAMES], horizontal=True, label_visibility="collapsed",
              width="stretch")
     st.markdown("**승인이 필요한 행동**")
+    st.caption("체크한 일은 다음책이 혼자 하지 않고, 홈의 '승인 대기'에서 내가 허락한 뒤에 해요.")
     with st.container(key="s_appr_row", horizontal=True):  # 예약 안내·메일 초안·카톡 알림을 한 줄에
         for action, label in ACTIONS.items():
             st.checkbox(label, key=f"s_appr_{action}")
+    st.caption("예약 안내는 대출 중인 책의 예약 방법, 메일 초안은 도서관에 보낼 메일, 카톡 알림은 짧은 카톡 메시지예요.")
 
     _save_button(ENV)

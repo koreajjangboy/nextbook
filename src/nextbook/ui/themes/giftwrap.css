@@ -542,10 +542,10 @@
   --nb-fav-on: url("/app/static/nb/giftwrap/bookmark-on.png");
   --nb-fav-off: url("/app/static/nb/giftwrap/bookmark-off.png");
   --nb7-desk: #0c2c20 url("/app/static/nb/giftwrap/desktop.webp") center / cover fixed;
-  --nb7-paper: linear-gradient(rgba(251, 244, 231, 0.6), rgba(251, 244, 231, 0.6)), url("/app/static/nb/common/paper.webp");
+  --nb7-paper: linear-gradient(rgba(251, 245, 234, 0.82), rgba(251, 245, 234, 0.82)), url("/app/static/nb/common/paper.webp");
   --nb7-home: url("/app/static/nb/giftwrap/home-header.webp") center top / 100% auto no-repeat, #0c2c20;
   --nb7-head: linear-gradient(rgba(0, 0, 0, 0.28), rgba(0, 0, 0, 0) 46%), url("/app/static/nb/giftwrap/home-header.webp") center bottom / 100% auto no-repeat, #0c2c20;
-  --nb7-head-band: none;
+  --nb7-head-band: linear-gradient(rgba(251, 245, 234, 0), #fbf5ea);
   --nb7-head-flourish: none;
   --nb7-wordmark: url("/app/static/nb/giftwrap/wordmark.svg");
   --nb7-title: #1f1d1a;
@@ -600,4 +600,17 @@
   /* 오류·주의 카드 바탕과 테두리 */
   --nb7-error-bg: rgba(180, 40, 30, 0.06);
   --nb7-error-line: rgba(180, 40, 30, 0.22);
+  /* v6 그림 세트의 커서(깃펜·붓·만년필·지팡이 사탕)와 누른 자리 작은 장식(금별·매화·별·눈송이) */
+  --nb-cursor: url("/app/static/nb/giftwrap/cursor.png");
+  --nb-press-mark: url("/app/static/nb/giftwrap/particle.svg");
+  --nb-press-place: 50% 50%;
+  --nb-press-size: 26px 26px;
+  --nb-press-from: scale(0.3) rotate(-30deg);
+  --nb-press-to: scale(1) rotate(0deg);
+  --nb-press-motion: 0.28s cubic-bezier(0.3, 0, 0.3, 1.4);
+  --nb-press-opacity: 0.95;
+  /* 홈·머리 그림 아래 끝을 종이색으로 번지게 (그림 아래 베이지와 종이 사이 띠가 보이지 않게) */
+  --nb7-fade: linear-gradient(rgba(251, 245, 234, 0), #fbf5ea 92%);
+  /* 넓은 화면: 책상 그림 가장자리를 어둡게 눌러 가운데 종이가 떠 보이게 */
+  --nb7-vignette: radial-gradient(ellipse 60% 75% at 50% 45%, rgba(0, 0, 0, 0) 40%, rgba(0, 0, 0, 0.42) 100%);
 }
