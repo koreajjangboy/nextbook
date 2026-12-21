@@ -44,7 +44,7 @@ BASELINE = {
     FIRST: ("digest", "agent"),
     "new_arrival:111525:9791171174461": ("digest", "agent"),
     "new_arrival:111525:9791169095501": ("silent", "prefilter"),  # 이미 읽은 책
-    "wishlist_available:111009:9788936434120": ("act", "agent"),
+    "wishlist_available:111009:9788994405216": ("act", "agent"),
     "due_soon:111314:9791124137307:D-3": ("act", "agent"),
     "popularity_change:9791164848652:2026-12": ("digest", "agent"),
     "finished_reading:9788962627015": ("digest", "agent"),

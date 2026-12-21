@@ -42,7 +42,7 @@ OUT = ROOT / "logs" / "shots"
 THEMES = ("manuscript", "seonjang", "passport", "giftwrap")
 WIDTHS = {"375": (375, 812), "1200": (1200, 900)}
 QUERY = "UML"                     # 캐시에 첫 쪽(30권, 표지 주소 포함)이 있는 검색어
-FAV_ISBN = "9788936434120"        # demo 즐겨찾기의 책 (상세 캐시 있음)
+FAV_ISBN = "9788994405216"        # demo 즐겨찾기의 책 (상세 캐시 있음)
 OTHER_ISBN = "9791156644781"      # 즐겨찾기가 아닌 책 (상세 캐시 있음)
 
 MEASURE_JS = """() => {

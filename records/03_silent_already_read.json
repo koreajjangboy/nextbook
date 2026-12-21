@@ -5,7 +5,7 @@
   "title": "침묵 (이미 읽은 책)",
   "mode": "real",
   "note": "실제 모델 실행 결과입니다. 모델의 판단은 실행마다 달라질 수 있습니다. 의도와 다른 판단은 고치지 않고 '불일치'로 표시했습니다.",
-  "executed_at": "2026-12-21T09:37:02+09:00",
+  "executed_at": "2026-12-21T14:44:20+09:00",
   "intended": "침묵(silent): 이미 읽은 책이라 사전 필터(already_read)에서 모델 없이 침묵",
   "match": true,
   "checks": [
@@ -81,8 +81,8 @@
     ],
     "wishlist": [
       {
-        "isbn13": "9788936434120",
-        "title": "소년이 온다 :한강 장편소설 ",
+        "isbn13": "9788994405216",
+        "title": "UML 분석 설계 실무 :실무 프로젝트 활용법 ",
         "added_on": "2026-12-01"
       }
     ],
@@ -91,7 +91,7 @@
         "isbn13": "9791124137307",
         "title": "큰글자도서 한번 시작하면 잠들 수 없는 클래식:24명의 대표 작곡가와 함께 떠나는 유쾌한 클래식 여행",
         "lib_code": "111314",
-        "due_date": "2026-12-19"
+        "due_date": "2026-12-24"
       }
     ]
   },
@@ -100,7 +100,7 @@
       "event_id": "new_arrival:111525:9791169095501",
       "user_id": "demo",
       "type": "new_arrival",
-      "occurred_at": "2026-12-16T08:02:00+09:00",
+      "occurred_at": "2026-12-21T08:02:00+09:00",
       "source": "replay",
       "payload": {
         "lib_code": "111525",
@@ -128,7 +128,7 @@
         "event_id": "new_arrival:111525:9791169095501",
         "user_id": "demo",
         "type": "new_arrival",
-        "occurred_at": "2026-12-16T08:02:00+09:00",
+        "occurred_at": "2026-12-21T08:02:00+09:00",
         "source": "replay",
         "payload": {
           "lib_code": "111525",
@@ -172,7 +172,7 @@
       "model": null,
       "tokens": null,
       "langsmith_run_id": null,
-      "decided_at": "2026-12-21T09:37:02+09:00"
+      "decided_at": "2026-12-21T14:44:20+09:00"
     }
   ]
 }

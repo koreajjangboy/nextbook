@@ -49,7 +49,7 @@ PAGES = [
     ("libraries_near", "libraries", "near"),
     ("preferences", "preferences", None),
     # 도서 정보(U-11, 메뉴에 없음): 뒤로 버튼 + 표지·서지·내 책장 표시. demo 즐겨찾기의 책, 빠진 서지는 상세 캐시에서
-    ("book", "book?isbn=9788936434120", None),
+    ("book", "book?isbn=9788994405216", None),
     ("book_add", "book?isbn=9791156644781", None),  # 즐겨찾기가 아닌 책: '내 책장에 담기' 버튼
     ("book_none", "book", None),  # ISBN 없음: 안내 + '도서 검색으로' 버튼
     ("settings_dropdown", "settings", "dropdown"),  # '제외할 주제' 고르기 목록을 펼친 모습

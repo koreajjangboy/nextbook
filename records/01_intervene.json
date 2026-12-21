@@ -2,10 +2,10 @@
   "format": "nextbook-run-record/1",
   "number": "01",
   "kind": "01_intervene",
-  "title": "개입 (추천)",
+  "title": "개입 (찜한 책)",
   "mode": "real",
   "note": "실제 모델 실행 결과입니다. 모델의 판단은 실행마다 달라질 수 있습니다. 의도와 다른 판단은 고치지 않고 '불일치'로 표시했습니다.",
-  "executed_at": "2026-12-21T09:36:44+09:00",
+  "executed_at": "2026-12-21T14:44:03+09:00",
   "intended": "개입(act): 찜한 책이 주 이용 도서관에서 대출 가능해져 바로 알림",
   "match": true,
   "checks": [
@@ -20,12 +20,12 @@
     "openai:gpt-6-luna"
   ],
   "tokens_total": {
-    "input": 9001,
-    "output": 381,
-    "total": 9382
+    "input": 14063,
+    "output": 507,
+    "total": 14570
   },
   "langsmith_run_ids": [
-    "b286bbca-3746-4782-b6b2-8ca4ad540825"
+    "80c10835-4f01-4690-ac43-5a6516cca7a3"
   ],
   "settings": {
     "user_id": "demo",
@@ -83,8 +83,8 @@
     ],
     "wishlist": [
       {
-        "isbn13": "9788936434120",
-        "title": "소년이 온다 :한강 장편소설 ",
+        "isbn13": "9788994405216",
+        "title": "UML 분석 설계 실무 :실무 프로젝트 활용법 ",
         "added_on": "2026-12-01"
       }
     ],
@@ -93,28 +93,28 @@
         "isbn13": "9791124137307",
         "title": "큰글자도서 한번 시작하면 잠들 수 없는 클래식:24명의 대표 작곡가와 함께 떠나는 유쾌한 클래식 여행",
         "lib_code": "111314",
-        "due_date": "2026-12-19"
+        "due_date": "2026-12-24"
       }
     ]
   },
   "events": [
     {
-      "event_id": "wishlist_available:111009:9788936434120",
+      "event_id": "wishlist_available:111009:9788994405216",
       "user_id": "demo",
       "type": "wishlist_available",
-      "occurred_at": "2026-12-16T08:03:00+09:00",
+      "occurred_at": "2026-12-21T08:03:00+09:00",
       "source": "replay",
       "payload": {
         "lib_code": "111009",
         "lib_name": "서울특별시교육청구로도서관",
         "book": {
-          "bookname": "소년이 온다 :한강 장편소설 ",
-          "authors": "지은이: 한강",
-          "publisher": "창비",
+          "bookname": "UML 분석 설계 실무 :실무 프로젝트 활용법 ",
+          "authors": "전병선 저",
+          "publisher": "Wowbooks(와우북스)",
           "publication_year": "2014",
-          "isbn13": "9788936434120",
-          "class_no": "813.62",
-          "class_nm": "문학 > 한국문학 > 소설"
+          "isbn13": "9788994405216",
+          "class_no": "005.115",
+          "class_nm": "총류 > 총류 > 프로그래밍, 프로그램, 데이터"
         },
         "loan_available": true,
         "previous_loan_available": false
@@ -125,22 +125,22 @@
     {
       "label": "찜한 책 대출 가능",
       "event": {
-        "event_id": "wishlist_available:111009:9788936434120",
+        "event_id": "wishlist_available:111009:9788994405216",
         "user_id": "demo",
         "type": "wishlist_available",
-        "occurred_at": "2026-12-16T08:03:00+09:00",
+        "occurred_at": "2026-12-21T08:03:00+09:00",
         "source": "replay",
         "payload": {
           "lib_code": "111009",
           "lib_name": "서울특별시교육청구로도서관",
           "book": {
-            "bookname": "소년이 온다 :한강 장편소설 ",
-            "authors": "지은이: 한강",
-            "publisher": "창비",
+            "bookname": "UML 분석 설계 실무 :실무 프로젝트 활용법 ",
+            "authors": "전병선 저",
+            "publisher": "Wowbooks(와우북스)",
             "publication_year": "2014",
-            "isbn13": "9788936434120",
-            "class_no": "813.62",
-            "class_nm": "문학 > 한국문학 > 소설"
+            "isbn13": "9788994405216",
+            "class_no": "005.115",
+            "class_nm": "총류 > 총류 > 프로그래밍, 프로그램, 데이터"
           },
           "loan_available": true,
           "previous_loan_available": false
@@ -154,14 +154,16 @@
       "agent_decision": "act",
       "urgent": true,
       "alert_level": "normal",
-      "reason": "찜해 두신 『소년이 온다』가 서울특별시교육청구로도서관에서 대출 가능해졌어요. 원하시면 지금 확인해 보세요.",
+      "reason": "찜해 둔 《UML 분석 설계 실무》가 서울특별시교육청구로도서관에서 대출 가능해졌어요. 원하셨던 책이니 지금 대출하실 수 있습니다.",
       "evidence": [
-        "사용자 찜 목록에 『소년이 온다』가 있음",
-        "이벤트에서 서울특별시교육청구로도서관 대출 가능(loan_available: true), 이전에는 대출 불가였음",
-        "이 책에 대한 과거 알림 기록 없음"
+        "프로필에서 이 책이 찜한 책으로 확인됨",
+        "이벤트 감지기 확인: loan_available=true, 이전에는 대출 불가",
+        "서울특별시교육청구로도서관(111009)에서 대출 가능으로 이벤트에 기록됨",
+        "이 책에 대해 이전 알림 기록 없음"
       ],
       "tools_called": [
         "get_user_profile",
+        "get_book_detail",
         "get_history"
       ],
       "final_action": {
@@ -206,12 +208,12 @@
       "card_error": null,
       "model": "openai:gpt-6-luna",
       "tokens": {
-        "input": 9001,
-        "total": 9382,
-        "output": 381
+        "input": 14063,
+        "total": 14570,
+        "output": 507
       },
-      "langsmith_run_id": "b286bbca-3746-4782-b6b2-8ca4ad540825",
-      "decided_at": "2026-12-21T09:36:52+09:00"
+      "langsmith_run_id": "80c10835-4f01-4690-ac43-5a6516cca7a3",
+      "decided_at": "2026-12-21T14:44:14+09:00"
     }
   ]
 }

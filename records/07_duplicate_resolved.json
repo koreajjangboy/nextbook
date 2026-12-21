@@ -5,7 +5,7 @@
   "title": "중복·해결 건 침묵",
   "mode": "real",
   "note": "실제 모델 실행 결과입니다. 모델의 판단은 실행마다 달라질 수 있습니다. 의도와 다른 판단은 고치지 않고 '불일치'로 표시했습니다.",
-  "executed_at": "2026-12-21T09:37:31+09:00",
+  "executed_at": "2026-12-21T14:44:46+09:00",
   "intended": "중복·해결 건에는 개입하지 않음: 같은 이벤트는 건너뛰고, 이미 알린 책·이미 반납한 책은 모델 없이 침묵",
   "match": true,
   "checks": [
@@ -38,12 +38,12 @@
     "openai:gpt-6-luna"
   ],
   "tokens_total": {
-    "input": 14256,
-    "output": 494,
-    "total": 14750
+    "input": 14573,
+    "output": 497,
+    "total": 15070
   },
   "langsmith_run_ids": [
-    "9d78c64a-4fdd-42b8-b36b-9f6028538433"
+    "08210fb2-bb5a-4081-996d-c46e6d418dc3"
   ],
   "settings": {
     "user_id": "demo",
@@ -101,8 +101,8 @@
     ],
     "wishlist": [
       {
-        "isbn13": "9788936434120",
-        "title": "소년이 온다 :한강 장편소설 ",
+        "isbn13": "9788994405216",
+        "title": "UML 분석 설계 실무 :실무 프로젝트 활용법 ",
         "added_on": "2026-12-01"
       }
     ],
@@ -111,7 +111,7 @@
         "isbn13": "9791124137307",
         "title": "큰글자도서 한번 시작하면 잠들 수 없는 클래식:24명의 대표 작곡가와 함께 떠나는 유쾌한 클래식 여행",
         "lib_code": "111314",
-        "due_date": "2026-12-19"
+        "due_date": "2026-12-24"
       }
     ]
   },
@@ -124,7 +124,7 @@
       "event_id": "new_arrival:111525:9791193482155",
       "user_id": "demo",
       "type": "new_arrival",
-      "occurred_at": "2026-12-16T08:00:00+09:00",
+      "occurred_at": "2026-12-21T08:00:00+09:00",
       "source": "replay",
       "payload": {
         "lib_code": "111525",
@@ -145,10 +145,10 @@
       }
     },
     {
-      "event_id": "new_arrival:111009:9791193482155:2026-12-17",
+      "event_id": "new_arrival:111009:9791193482155:2026-12-22",
       "user_id": "demo",
       "type": "new_arrival",
-      "occurred_at": "2026-12-17T08:00:00+09:00",
+      "occurred_at": "2026-12-22T08:00:00+09:00",
       "source": "replay",
       "payload": {
         "lib_code": "111009",
@@ -172,7 +172,7 @@
       "event_id": "due_soon:111314:9791124137307:D-1",
       "user_id": "demo",
       "type": "due_soon",
-      "occurred_at": "2026-12-18T08:00:00+09:00",
+      "occurred_at": "2026-12-23T08:00:00+09:00",
       "source": "replay",
       "payload": {
         "lib_code": "111314",
@@ -190,7 +190,7 @@
           "class_nm": "예술 > 음악 > 음악",
           "reg_date": "2026-12-01"
         },
-        "due_date": "2026-12-19",
+        "due_date": "2026-12-24",
         "days_left": 1,
         "stage": "D-1"
       }
@@ -203,7 +203,7 @@
         "event_id": "new_arrival:111525:9791193482155",
         "user_id": "demo",
         "type": "new_arrival",
-        "occurred_at": "2026-12-16T08:00:00+09:00",
+        "occurred_at": "2026-12-21T08:00:00+09:00",
         "source": "replay",
         "payload": {
           "lib_code": "111525",
@@ -231,16 +231,17 @@
       "agent_decision": "act",
       "urgent": false,
       "alert_level": "normal",
-      "reason": "신착 도서 《자본주의는 계속 살아남을 것인가?》는 선호 주제인 사회과학(KDC 3)의 경제학 책이며, 서울특별시교육청구로도서관에서 대출 가능합니다.",
+      "reason": "『자본주의는 계속 살아남을 것인가?』는 경제학(KDC 3) 분야로 선호 주제와 맞는 신착 도서입니다. 서울특별시교육청구로도서관에서 대출 가능합니다.",
       "evidence": [
-        "도서 분류는 322.01(사회과학 > 경제학 > 경제정책)입니다.",
-        "서울특별시교육청구로도서관(111009)에 소장되어 있고 대출 가능합니다.",
-        "이 책은 이전에 알린 기록이 없습니다."
+        "사용자 선호 KDC: 3, 5",
+        "책 주제분류 KDC 322.01(사회과학 > 경제학 > 경제정책)",
+        "신대방누리도서관 신착 등록일: 2026-12-02",
+        "서울특별시교육청구로도서관 소장, 대출 가능(조회일 전날 기준)"
       ],
       "tools_called": [
         "get_user_profile",
-        "get_book_detail",
         "get_history",
+        "get_book_detail",
         "check_book_availability"
       ],
       "final_action": {
@@ -274,20 +275,20 @@
       "card_error": null,
       "model": "openai:gpt-6-luna",
       "tokens": {
-        "input": 14256,
-        "total": 14750,
-        "output": 494
+        "input": 14573,
+        "total": 15070,
+        "output": 497
       },
-      "langsmith_run_id": "9d78c64a-4fdd-42b8-b36b-9f6028538433",
-      "decided_at": "2026-12-21T09:37:39+09:00"
+      "langsmith_run_id": "08210fb2-bb5a-4081-996d-c46e6d418dc3",
+      "decided_at": "2026-12-21T14:44:54+09:00"
     },
     {
       "label": "다음 날 다른 도서관에 같은 책 신착",
       "event": {
-        "event_id": "new_arrival:111009:9791193482155:2026-12-17",
+        "event_id": "new_arrival:111009:9791193482155:2026-12-22",
         "user_id": "demo",
         "type": "new_arrival",
-        "occurred_at": "2026-12-17T08:00:00+09:00",
+        "occurred_at": "2026-12-22T08:00:00+09:00",
         "source": "replay",
         "payload": {
           "lib_code": "111009",
@@ -331,7 +332,7 @@
       "model": null,
       "tokens": null,
       "langsmith_run_id": null,
-      "decided_at": "2026-12-21T09:37:39+09:00"
+      "decided_at": "2026-12-21T14:44:55+09:00"
     },
     {
       "label": "반납한 뒤 들어온 반납 기한 D-1",
@@ -339,7 +340,7 @@
         "event_id": "due_soon:111314:9791124137307:D-1",
         "user_id": "demo",
         "type": "due_soon",
-        "occurred_at": "2026-12-18T08:00:00+09:00",
+        "occurred_at": "2026-12-23T08:00:00+09:00",
         "source": "replay",
         "payload": {
           "lib_code": "111314",
@@ -357,7 +358,7 @@
             "class_nm": "예술 > 음악 > 음악",
             "reg_date": "2026-12-01"
           },
-          "due_date": "2026-12-19",
+          "due_date": "2026-12-24",
           "days_left": 1,
           "stage": "D-1"
         }
@@ -386,7 +387,7 @@
       "model": null,
       "tokens": null,
       "langsmith_run_id": null,
-      "decided_at": "2026-12-21T09:37:39+09:00"
+      "decided_at": "2026-12-21T14:44:55+09:00"
     }
   ]
 }
