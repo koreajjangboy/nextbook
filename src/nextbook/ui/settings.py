@@ -670,7 +670,7 @@ LIB_TABS = ("이름으로 검색", "근처에서 찾기")
 def render_libraries() -> None:
     """주 이용 도서관 페이지: 등록된 목록, 찾기 탭(이름으로 검색 / 근처에서 찾기), 저장.
     탭은 고른 것만 그린다(on_change="rerun"이면 .open으로 알 수 있음). 지도는 숨은 탭에서 그리면 크기가 깨짐."""
-    if not _open_profile("주 이용 도서관", LIBS, "s_lib_tab"):
+    if not _open_profile("나의 도서관", LIBS, "s_lib_tab"):
         return
     _libraries_section()
     name_tab, near_tab = st.tabs(LIB_TABS, key="s_lib_tab", on_change="rerun")

@@ -60,7 +60,7 @@
      내 책장 표시는 빗금 무늬 인쇄 위 청록 도장 테두리, 도서관 칸은 가는 세로 무늬 인쇄. 뒤로는 점선 고리 안 화살표(순위 버튼과 같은 꼴).
      머리 장식은 두 겹 물결 무늬 선과 가운데 작은 고리, 바닥 장식은 절취선(점)과 가운데 화살표 도장 */
   --nb-bi-cover-shadow: 0 0 0 1px rgba(28, 40, 51, 0.3), 3px 6px 14px rgba(28, 40, 51, 0.35);
-  --nb-bi-stage: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 200'%3E%3Cg fill='none' stroke='%2324675f' stroke-width='.6' opacity='.4'%3E%3Cellipse cx='100' cy='100' rx='93' ry='30'/%3E%3Cellipse cx='100' cy='100' rx='93' ry='30' transform='rotate(15 100 100)'/%3E%3Cellipse cx='100' cy='100' rx='93' ry='30' transform='rotate(30 100 100)'/%3E%3Cellipse cx='100' cy='100' rx='93' ry='30' transform='rotate(45 100 100)'/%3E%3Cellipse cx='100' cy='100' rx='93' ry='30' transform='rotate(60 100 100)'/%3E%3Cellipse cx='100' cy='100' rx='93' ry='30' transform='rotate(75 100 100)'/%3E%3Cellipse cx='100' cy='100' rx='93' ry='30' transform='rotate(90 100 100)'/%3E%3Cellipse cx='100' cy='100' rx='93' ry='30' transform='rotate(105 100 100)'/%3E%3Cellipse cx='100' cy='100' rx='93' ry='30' transform='rotate(120 100 100)'/%3E%3Cellipse cx='100' cy='100' rx='93' ry='30' transform='rotate(135 100 100)'/%3E%3Cellipse cx='100' cy='100' rx='93' ry='30' transform='rotate(150 100 100)'/%3E%3Cellipse cx='100' cy='100' rx='93' ry='30' transform='rotate(165 100 100)'/%3E%3C/g%3E%3Ccircle cx='100' cy='100' r='97' fill='none' stroke='%2324675f' stroke-width='1' stroke-dasharray='1 2.5' opacity='.5'/%3E%3C/svg%3E") center / contain no-repeat;
+  --nb-bi-stage: none;
   --nb-bi-badge: repeating-linear-gradient(135deg, rgba(36, 103, 95, 0.08) 0 1px, transparent 1px 4px), var(--nb-paper);
   --nb-bi-badge-line: 2px solid var(--nb-accent);
   --nb-bi-card: repeating-linear-gradient(90deg, rgba(36, 103, 95, 0.05) 0 1px, transparent 1px 4px), var(--nb-paper);
@@ -264,3 +264,75 @@
     linear-gradient(var(--nb-cover-ink), var(--nb-cover-ink)) center / 100% 1.5px no-repeat;
 }
 .nb-theme-passport .nb-first-title { font-weight: 800; }
+
+
+/* ---- v7 디자인 (별빛 바다): 시안 팔레트와 그림. 앞의 같은 변수를 덮는다 (base.css 끝의 v7 규칙이 씀) ---- */
+:root {
+  --nb-paper: #fbf4e7;
+  --nb-paper-deep: #efe4d1;
+  --nb-ink: #22201d;
+  --nb-ink-soft: #5b544b;
+  --nb-rule: #d9ccb6;
+  --nb-accent: #123a63;
+  --nb-accent-ink: #fffaf1;
+  --nb-ok: #2b5a1c;
+  --nb-busy: #4a443c;
+  --nb-font-body: "Pretendard", "Apple SD Gothic Neo", "Noto Sans KR", "Noto Sans CJK KR", "Malgun Gothic", sans-serif;
+  --nb-font-title: var(--nb-font-body);
+  --nb-fav-on: url("/app/static/nb/passport/bookmark-on.png");
+  --nb-fav-off: url("/app/static/nb/passport/bookmark-off.png");
+  --nb7-desk: #0b1a33 url("/app/static/nb/passport/desktop.webp") center / cover fixed;
+  --nb7-paper: linear-gradient(rgba(251, 244, 231, 0.6), rgba(251, 244, 231, 0.6)), url("/app/static/nb/common/paper.webp");
+  --nb7-home: url("/app/static/nb/passport/home-header.webp") center top / 100% auto no-repeat, #0b1a33;
+  --nb7-head: linear-gradient(rgba(0, 0, 0, 0.28), rgba(0, 0, 0, 0) 46%), url("/app/static/nb/passport/home-header.webp") center bottom / 100% auto no-repeat, #0b1a33;
+  --nb7-head-band: none;
+  --nb7-head-flourish: none;
+  --nb7-wordmark: url("/app/static/nb/passport/wordmark.svg");
+  --nb7-title: #1b2433;
+  --nb7-hero-ink: #ffffff;
+  --nb7-head-ink: #f3dfa4;
+  --nb7-head-shadow: 0 1px 3px rgba(0, 0, 0, 0.6);
+  --nb7-chip-bg: rgba(11, 26, 51, 0.7);
+  --nb7-chip-line: #e6c36f;
+  --nb7-chip-ink: #fffaf0;
+  --nb7-card: #fffaf2;
+  --nb7-field: #fffdf8;
+  --nb7-bar: rgba(255, 250, 241, 0.97);
+  --nb7-ok-bg: #d9eec3;
+  --nb7-busy-bg: #e7e1d8;
+  --nb7-icon-search: url("/app/static/nb/common/search.svg");
+  --nb7-icon-settings: url("/app/static/nb/common/settings.svg");
+  --nb7-icon-back: url("/app/static/nb/common/back.svg");
+  --nb7-icon-pin: url("/app/static/nb/passport/pin-chip.svg");
+  --nb7-nav-home-on: url("/app/static/nb/passport/nav-home-on.svg");
+  --nb7-nav-home-off: url("/app/static/nb/passport/nav-home-off.svg");
+  --nb7-nav-find-on: url("/app/static/nb/passport/nav-find-on.svg");
+  --nb7-nav-find-off: url("/app/static/nb/passport/nav-find-off.svg");
+  --nb7-nav-shelf-on: url("/app/static/nb/passport/nav-shelf-on.svg");
+  --nb7-nav-shelf-off: url("/app/static/nb/passport/nav-shelf-off.svg");
+  --nb7-nav-library-on: url("/app/static/nb/passport/nav-library-on.svg");
+  --nb7-nav-library-off: url("/app/static/nb/passport/nav-library-off.svg");
+  --nb7-cover-art: url("/app/static/nb/passport/cover-art.webp") center / cover;
+  --nb7-cover-ink: #f3cd6a;
+  --nb7-cover-shadow: 0 1px 0 #061226, 0 0 6px rgba(0, 0, 0, 0.5);
+  --nb7-cover-line: rgba(233, 196, 106, 0.7);
+  --nb7-splash: url("/app/static/nb/passport/wordmark.svg") 50% 22% / 44% auto no-repeat, url("/app/static/nb/passport/splash-3x.webp") center / cover no-repeat;
+  /* 도서 정보: 표지 양옆 덩굴, 머리 장식 없음, 바닥은 테마 풍경, 도서관 칸·담긴 표시는 시안 카드 */
+  --nb-bi-stage: none;
+  --nb-bi-head: none;
+  --nb-bi-foot: url("/app/static/nb/passport/landscape.webp") center 60% / 100% auto no-repeat;
+  --nb-bi-card: #fffaf2;
+  --nb-bi-card-line: 1px solid #d9ccb6;
+  --nb-bi-badge: #fffaf2;
+  --nb-bi-badge-line: #d1a65a;
+
+  /* 표지 사진 없는 책의 네 가지 가죽 (제목에 따라 고름, 모든 테마 같음) */
+  --nb7-cover-0: url("/app/static/nb/manuscript/cover-art.webp") center / cover;
+  --nb7-cover-0-ink: #f3cd6a;
+  --nb7-cover-1: url("/app/static/nb/seonjang/cover-art.webp") center / cover;
+  --nb7-cover-1-ink: #3b2c1a;
+  --nb7-cover-2: url("/app/static/nb/passport/cover-art.webp") center / cover;
+  --nb7-cover-2-ink: #f3cd6a;
+  --nb7-cover-3: url("/app/static/nb/giftwrap/cover-art.webp") center / cover;
+  --nb7-cover-3-ink: #f3d68a;
+}

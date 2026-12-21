@@ -32,6 +32,7 @@ sys.stdout.reconfigure(errors="replace")
 SCHEMA = f"check_{uuid.uuid4().hex[:8]}"
 os.environ["NEXTBOOK_DB_SCHEMA"] = SCHEMA
 
+import re  # noqa: E402
 import requests  # noqa: E402
 from streamlit.testing.v1 import AppTest  # noqa: E402
 
@@ -189,7 +190,7 @@ def check_isbn() -> None:
         assert any("ISBN13" in x.value for x in at.info), (bad, [x.value for x in at.info])
         assert "nb-bookinfo-title" not in text_of(at) and buttons(at) == ["bk_back_btn", "bk_to_search"], buttons(at)
     at = at.button(key="bk_to_search").click().run()
-    assert at.title[0].value == "도서 검색"
+    assert at.title[0].value == "책 찾기"
     # 하이픈 섞인 ISBN13은 숫자만으로 열림
     at = open_direct("979-11-0000000-1")
     assert f"ISBN {MIX}" in text_of(at) and not at.info, [x.value for x in at.info]
@@ -280,8 +281,9 @@ def check_missing_info() -> None:
     reset()
     at = open_direct(BARE)
     text = text_of(at)
-    assert '<div class="nb-bookinfo-cover"><div class="nb-book-cover nb-book-cover-none" aria-hidden="true">' \
-           '<span>제목 정보 없음</span></div></div>' in text, text
+    # v7 디자인: 표지 사진 없는 책은 제목에 따라 네 가지 가죽 중 하나(nb-cover-v0~3)
+    assert re.search(r'<div class="nb-bookinfo-cover"><div class="nb-book-cover nb-book-cover-none nb-cover-v[0-3]" '
+                     r'aria-hidden="true"><span>제목 정보 없음</span></div></div>', text), text
     assert '<h2 class="nb-bookinfo-title">제목 정보 없음</h2>' in text and "nb-bookinfo-meta" not in text
     assert f'<p class="nb-bookinfo-isbn">ISBN {BARE}</p>' in text
     n = calls["detail"].count(BARE)
@@ -367,7 +369,7 @@ def check_from_search() -> int:
     assert "bookImageURL" not in STATE["profile"]["wishlist"][0], "검색에서 온 책도 표지 주소는 저장 안 함"
     assert total_calls() == before, ("책 카드에서 들어오면 정보나루 0번 더", total_calls() - before)
     at = at.button(key="bk_back_btn").click().run()
-    assert at.title[0].value == "도서 검색" and at.text_input(key="b_q").value == "검색 시험"
+    assert at.title[0].value == "책 찾기" and at.text_input(key="b_q").value == "검색 시험"
     assert total_calls() == before, "뒤로도 다시 검색하지 않음"
     # 같은 책을 주소로 바로 열면 도서 검색에서 그 책 한 권을 확인하는 것과 같은 수
     STATE["profile"]["wishlist"] = []

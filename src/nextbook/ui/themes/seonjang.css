@@ -61,7 +61,7 @@
      내 책장 표시는 인주 테두리에 옅은 인주 물, 도서관 칸은 세로 계선(界線)을 친 한지. 뒤로는 굵은 붓 획 꺾쇠.
      머리 장식은 구름 말림 획과 가운데 붉은 장서인, 바닥 장식은 판심의 어미(魚尾)와 굵고 가는 두 줄(사주쌍변) */
   --nb-bi-cover-shadow: 0 0 0 1px rgba(30, 28, 26, 0.55), 4px 6px 12px rgba(30, 28, 26, 0.35);
-  --nb-bi-stage: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 240 200'%3E%3CradialGradient id='w'%3E%3Cstop offset='0' stop-color='%231e1c1a' stop-opacity='.12'/%3E%3Cstop offset='1' stop-color='%231e1c1a' stop-opacity='0'/%3E%3C/radialGradient%3E%3Cellipse cx='120' cy='96' rx='118' ry='92' fill='url(%23w)'/%3E%3Ccircle cx='222' cy='30' r='11' fill='%23b23a22' opacity='.3'/%3E%3Cpath d='M8 200 Q30 150 58 156 T112 136 T170 152 Q204 150 232 200 Z' fill='%231e1c1a' opacity='.09'/%3E%3Cpath d='M0 200 Q34 170 70 176 T140 166 Q190 164 240 200 Z' fill='%231e1c1a' opacity='.13'/%3E%3C/svg%3E") center / contain no-repeat;
+  --nb-bi-stage: none;
   --nb-bi-badge: linear-gradient(rgba(178, 58, 34, 0.08), rgba(178, 58, 34, 0.08)), var(--nb-paper);
   --nb-bi-badge-line: 2px solid var(--nb-accent);
   --nb-bi-card: repeating-linear-gradient(90deg, transparent 0 1.75rem, rgba(122, 110, 93, 0.16) 1.75rem calc(1.75rem + 1px)), var(--nb-paper);
@@ -300,3 +300,75 @@
     linear-gradient(90deg, transparent, rgba(0, 0, 0, 0.18));
 }
 .nb-theme-seonjang .nb-first-title { font-weight: 800; }
+
+
+/* ---- v7 디자인 (전통 선장본): 시안 팔레트와 그림. 앞의 같은 변수를 덮는다 (base.css 끝의 v7 규칙이 씀) ---- */
+:root {
+  --nb-paper: #f8f0e3;
+  --nb-paper-deep: #efe4d1;
+  --nb-ink: #22201d;
+  --nb-ink-soft: #5b544b;
+  --nb-rule: #d9ccb6;
+  --nb-accent: #b0271e;
+  --nb-accent-ink: #fffaf1;
+  --nb-ok: #2b5a1c;
+  --nb-busy: #4a443c;
+  --nb-font-body: "Pretendard", "Apple SD Gothic Neo", "Noto Sans KR", "Noto Sans CJK KR", "Malgun Gothic", sans-serif;
+  --nb-font-title: var(--nb-font-body);
+  --nb-fav-on: url("/app/static/nb/seonjang/bookmark-on.png");
+  --nb-fav-off: url("/app/static/nb/seonjang/bookmark-off.png");
+  --nb7-desk: #e9dcc4 url("/app/static/nb/seonjang/desktop.webp") center / cover fixed;
+  --nb7-paper: linear-gradient(rgba(251, 244, 231, 0.6), rgba(251, 244, 231, 0.6)), url("/app/static/nb/common/paper.webp");
+  --nb7-home: url("/app/static/nb/seonjang/home-header.webp") center top / 100% auto no-repeat, #e9dcc4;
+  --nb7-head: url("/app/static/nb/seonjang/home-header.webp") center bottom / 100% auto no-repeat, #e9dcc4;
+  --nb7-head-band: none;
+  --nb7-head-flourish: none;
+  --nb7-wordmark: url("/app/static/nb/seonjang/wordmark.svg");
+  --nb7-title: var(--nb-ink);
+  --nb7-hero-ink: #1f1b17;
+  --nb7-head-ink: #1f1b17;
+  --nb7-head-shadow: none;
+  --nb7-chip-bg: rgba(255, 250, 241, 0.94);
+  --nb7-chip-line: #a9886a;
+  --nb7-chip-ink: #2c231b;
+  --nb7-card: #fffaf2;
+  --nb7-field: #fffdf8;
+  --nb7-bar: rgba(255, 250, 241, 0.97);
+  --nb7-ok-bg: #d9eec3;
+  --nb7-busy-bg: #e7e1d8;
+  --nb7-icon-search: url("/app/static/nb/common/search.svg");
+  --nb7-icon-settings: url("/app/static/nb/common/settings.svg");
+  --nb7-icon-back: url("/app/static/nb/common/back.svg");
+  --nb7-icon-pin: url("/app/static/nb/seonjang/pin-chip.svg");
+  --nb7-nav-home-on: url("/app/static/nb/seonjang/nav-home-on.svg");
+  --nb7-nav-home-off: url("/app/static/nb/seonjang/nav-home-off.svg");
+  --nb7-nav-find-on: url("/app/static/nb/seonjang/nav-find-on.svg");
+  --nb7-nav-find-off: url("/app/static/nb/seonjang/nav-find-off.svg");
+  --nb7-nav-shelf-on: url("/app/static/nb/seonjang/nav-shelf-on.svg");
+  --nb7-nav-shelf-off: url("/app/static/nb/seonjang/nav-shelf-off.svg");
+  --nb7-nav-library-on: url("/app/static/nb/seonjang/nav-library-on.svg");
+  --nb7-nav-library-off: url("/app/static/nb/seonjang/nav-library-off.svg");
+  --nb7-cover-art: url("/app/static/nb/seonjang/cover-art.webp") center / cover;
+  --nb7-cover-ink: #3b2c1a;
+  --nb7-cover-shadow: none;
+  --nb7-cover-line: rgba(176, 39, 30, 0.55);
+  --nb7-splash: url("/app/static/nb/seonjang/wordmark.svg") 50% 24% / 44% auto no-repeat, url("/app/static/nb/seonjang/splash-3x.webp") center / cover no-repeat;
+  /* 도서 정보: 표지 양옆 덩굴, 머리 장식 없음, 바닥은 테마 풍경, 도서관 칸·담긴 표시는 시안 카드 */
+  --nb-bi-stage: none;
+  --nb-bi-head: none;
+  --nb-bi-foot: url("/app/static/nb/seonjang/landscape.webp") center 60% / 100% auto no-repeat;
+  --nb-bi-card: #fffaf2;
+  --nb-bi-card-line: 1px solid #d9ccb6;
+  --nb-bi-badge: #fffaf2;
+  --nb-bi-badge-line: #d1a65a;
+
+  /* 표지 사진 없는 책의 네 가지 가죽 (제목에 따라 고름, 모든 테마 같음) */
+  --nb7-cover-0: url("/app/static/nb/manuscript/cover-art.webp") center / cover;
+  --nb7-cover-0-ink: #f3cd6a;
+  --nb7-cover-1: url("/app/static/nb/seonjang/cover-art.webp") center / cover;
+  --nb7-cover-1-ink: #3b2c1a;
+  --nb7-cover-2: url("/app/static/nb/passport/cover-art.webp") center / cover;
+  --nb7-cover-2-ink: #f3cd6a;
+  --nb7-cover-3: url("/app/static/nb/giftwrap/cover-art.webp") center / cover;
+  --nb7-cover-3-ink: #f3d68a;
+}

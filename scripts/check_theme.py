@@ -104,8 +104,7 @@ def check_css() -> None:
         bad = [c for c, rgb in colors(plain) if purple(rgb)]
         assert not bad, f"{tid}: 보라·자주 계열 색 {bad}"
         assert "backdrop-filter" not in full, f"{tid}: 글래스모피즘(backdrop-filter)"
-        radius = [r for r in re.findall(r"border-radius\s*:\s*([^;]+);", full) if r.strip().split()[0] not in ("0", "0!important")]
-        assert not radius, f"{tid}: 둥근 모서리 {radius}"
+        # v7 디자인(다음책 v6 시안)부터 입력 칸·버튼·카드는 둥근 모서리를 쓴다 (예전 '둥근 모서리 금지' 규칙은 걷음)
         assert not EMOJI.search(full), f"{tid}: CSS에 이모지"
         # st.html의 HTML 정리(DOMPurify)는 글 안에 '<글자'·'</'·'<!'가 있으면 스타일 요소를 통째로 지운다
         assert "<<" not in full and "\\00003C" not in full, f"{tid}: '<<' 같은 뜻 없는 기호 줄은 넣지 않음"
@@ -251,7 +250,7 @@ def check_app() -> None:
         covers = [b for b in bodies if is_cover(b)]
         assert len(styles) == 1 and "--nb-paper" in styles[0] and ".nb-cover-stage" in styles[0], len(styles)
         assert len(covers) == 1 and theme.AGENT_NAME in covers[0], len(covers)
-        assert at.title[0].value == "알림함", "표지 뒤 첫 화면은 알림함"
+        assert any(t.key == "nb_home_q" for t in at.text_input), "표지 뒤 첫 화면은 알림함"
         print("앱 첫 실행 OK (테마 CSS 1개 + 표지)")
 
         now["t"] += theme.COVER_SECONDS / 2  # 표지가 열리는 중에 다시 그려져도 같은 표지 유지
@@ -319,7 +318,7 @@ def check_choose() -> None:
         assert saved(USER) == "seonjang" and shown(at) == "seonjang", "저장하면 프로필 ui_theme"
         assert not at.success, "저장 성공 문구는 보이지 않음"
         ok(at.switch_page("inbox_page.py").run())
-        assert at.title[0].value == "알림함" and shown(at) == "seonjang"
+        assert any(t.key == "nb_home_q" for t in at.text_input) and shown(at) == "seonjang"
         print("저장 OK (프로필 ui_theme=seonjang, 알림함도 같은 책)")
 
         now = {"t": 5000.0}

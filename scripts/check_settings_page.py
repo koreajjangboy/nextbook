@@ -81,7 +81,7 @@ def new_app(page: str = "settings_page.py") -> AppTest:
     at = AppTest.from_file(APP, default_timeout=60)
     at.run()
     assert not at.exception, at.exception
-    assert at.title[0].value == "알림함", "첫 화면은 알림함"
+    assert any(t.key == "nb_home_q" for t in at.text_input), "첫 화면은 알림함"
     return run(at.switch_page(page))
 
 
@@ -160,7 +160,7 @@ def check_load(at: AppTest) -> dict:
 
 def check_libraries(at: AppTest) -> None:
     run(at.switch_page("libraries_page.py"))
-    assert at.title[0].value == "주 이용 도서관"
+    assert at.title[0].value == "나의 도서관"
     # 최대 20곳: 3곳이 차 있어도 더 등록할 수 있음
     assert settings.MAX_LIBRARIES == 20
     at.text_input(key="s_search_q").set_value("가상")

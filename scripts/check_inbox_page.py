@@ -171,19 +171,20 @@ def check_helpers() -> None:
 
 def check_page(ids: dict) -> None:
     at = open_inbox()
-    assert at.title[0].value == "알림함", at.title
+    assert any(t.key == "nb_home_q" for t in at.text_input), at.title
     all_text = texts(at)
     joined = "\n".join(all_text)
 
-    # 1. 이번 주 묶음이 맨 위 (알림 목록보다 먼저)
+    # 1. v7 디자인 순서: 홈 머리 → 알림(책 줄 카드) → 내 책장 → 이번 주 묶음
     headers = [h.value for h in at.header]
-    assert headers[:2] == ["이번 주 묶음", "알림"], headers
+    assert headers[0] == "알림" and "이번 주 묶음" in headers, headers
+    assert headers.index("알림") < headers.index("이번 주 묶음"), headers
     digest = cards.weekly_digest(USER)
     assert digest["count"] == 2, digest["count"]  # AVAIL, ONLOAN (10일 전 OLD는 빠짐)
     assert "- 이번 주 신대방누리도서관에서 빌릴 책 1권: 『새로 들어온 AI 책』" in all_text, all_text
     assert "- 이번 주 근처둘째도서관에서 빌릴 책 1권: 『모두 대출 중인 책』" in all_text
     assert not any(t.startswith("- 이번 주") and TITLES[OLD] in t for t in all_text), "지난 기록은 묶음에서 빠짐"
-    print("이번 주 묶음 OK (맨 위, 도서관별, 7일 지난 기록 제외)")
+    print("이번 주 묶음 OK (알림 아래, 도서관별, 7일 지난 기록 제외)")
 
     # 2. 추천 카드: 개입·묶음만, 최신순
     titles = [t for t in all_text if t.startswith("#### ")]

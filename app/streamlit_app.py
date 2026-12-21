@@ -1,4 +1,5 @@
-"""Streamlit 앱 진입점. 페이지(메뉴 순서): 알림함(Step 3-2, 첫 화면), 도서 검색, 즐겨찾기, 선호 설정(Step 3-1), 주 이용 도서관, 환경설정(내 책 고르기·알림).
+"""Streamlit 앱 진입점. 하단 탭(v7 디자인): 홈(알림함, 첫 화면) · 책 찾기(도서 검색) · 내 책장(즐겨찾기) · 나의 도서관(주 이용 도서관).
+선호 설정·환경설정(내 책 고르기·알림)은 홈 머리의 설정 단추·로고에서, 도서 정보는 책 카드에서 연다.
 겉모습은 책 테마(nextbook.ui.theme): 모든 페이지에 테마 CSS를 넣고, 세션 처음에는 표지가 열린다.
 
 실행: uv run streamlit run app/streamlit_app.py
@@ -19,13 +20,14 @@ theme.apply(DEFAULT_USER)  # 세션 처음에는 기본 사용자 프로필에 �
 
 # 화면 모듈은 각 페이지 파일이 불러온다 (표지를 먼저 그린 뒤)
 page = st.navigation([
-    st.Page("inbox_page.py", title="알림함", url_path="inbox", default=True),
-    st.Page("book_search_page.py", title="도서 검색", url_path="search"),
-    st.Page("favorites_page.py", title="즐겨찾기", url_path="favorites"),
+    st.Page("inbox_page.py", title="홈", url_path="inbox", default=True),
+    st.Page("book_search_page.py", title="책 찾기", url_path="search"),
+    st.Page("favorites_page.py", title="내 책장", url_path="favorites"),
     st.Page("settings_page.py", title="선호 설정", url_path="settings"),
-    st.Page("libraries_page.py", title="주 이용 도서관", url_path="libraries"),
+    st.Page("libraries_page.py", title="나의 도서관", url_path="libraries"),
     st.Page("preferences_page.py", title="환경설정", url_path="preferences"),
     # 메뉴에 없는 페이지: 도서 검색·즐겨찾기의 책 카드에서 연다 (/book?isbn=…)
     st.Page("book_page.py", title="도서 정보", url_path="book", visibility="hidden"),
-])
+], position="hidden")  # 메뉴는 사이드바 대신 하단 탭 바 (사이드바에는 시연용 사용자 바꾸기만 남음)
+theme.tabbar(page.url_path)
 page.run()

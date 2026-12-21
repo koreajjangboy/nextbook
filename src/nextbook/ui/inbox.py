@@ -20,7 +20,7 @@ import streamlit as st
 from nextbook import actions, cards, history_store, library_api, library_store, nearby, profile_store
 from nextbook.events import KST
 from nextbook.names import short_library_name, with_object_particle
-from nextbook.ui import theme
+from nextbook.ui import book_search, theme
 
 DEFAULT_USER = "demo"
 LIMIT = 100  # 한 번에 보여 줄 최근 판단 수
@@ -127,9 +127,8 @@ def where_line(w: dict) -> str:
 
 # ---- 화면 ----
 
-def _digest_section(user_id: str) -> None:
+def _digest_section(digest: dict) -> None:
     st.header("이번 주 묶음")
-    digest = cards.weekly_digest(user_id)
     st.caption(f"최근 7일 동안 바로 알리지 않고 모아 둔 추천 {digest['count']}권 (도서관별)")
     if not digest["count"]:
         st.info(digest["summary"])
@@ -241,25 +240,32 @@ def _search_nearby(decision_id: int, isbn13: str, profile: dict) -> None:
 def _card(row: dict, profile: dict) -> None:
     card = (row.get("detail") or {}).get("card")
     with st.container(border=True, key=f"i_card_{row['id']}"):
-        if card:
-            book = card["book"]
-            st.markdown(f"#### 『{book.get('title') or book.get('isbn13')}』")
-            meta = [x for x in (book.get("authors"), book.get("publisher")) if x]
-            if book.get("class_no"):
-                meta.append(f"KDC {book['class_no']}" + (f" {book['class_nm']}" if book.get("class_nm") else ""))
-            if meta:
-                st.caption(" · ".join(meta))
-        else:
-            st.markdown(f"#### ISBN {row.get('isbn13') or '없음'}")
+        # 윗줄: 왼쪽 표지(표지 사진이 없으면 테마 가죽 표지에 제목) + 오른쪽 제목·서지 (v7 디자인의 책 줄)
+        title = (card or {}).get("book", {}).get("title") or row.get("isbn13") or ""
+        cover_col, head_col = st.columns([0.27, 1], vertical_alignment="center")
+        cover_col.markdown(book_search._cover({"bookname": title}), unsafe_allow_html=True)
+        with head_col:
+            if card:
+                book = card["book"]
+                st.markdown(f"#### 『{book.get('title') or book.get('isbn13')}』")
+                meta = [x for x in (book.get("authors"), book.get("publisher")) if x]
+                if book.get("class_no"):
+                    meta.append(f"KDC {book['class_no']}" + (f" {book['class_nm']}" if book.get("class_nm") else ""))
+                if meta:
+                    st.caption(" · ".join(meta))
+            else:
+                st.markdown(f"#### ISBN {row.get('isbn13') or '없음'}")
         st.caption(f"{when(row)} · {EVENT_LABELS.get(row['event_type'], row['event_type'])} · "
                    f"{DECISION_LABELS.get(row['decision'], row['decision'])}")
         if card:
             st.markdown(f"**{card['status_text']}**")
             st.markdown(f"**추천 이유:** {card['reason']}")
-            if card.get("where"):
-                st.markdown("**조회한 도서관**\n" + "\n".join(where_line(w) for w in card["where"]))
-            if main_on_loan(card):
-                _nearby_section(row, card, profile)
+            if card.get("where") or main_on_loan(card):
+                with st.expander("도서관별 상태"):
+                    if card.get("where"):
+                        st.markdown("**조회한 도서관**\n" + "\n".join(where_line(w) for w in card["where"]))
+                    if main_on_loan(card):
+                        _nearby_section(row, card, profile)
         else:
             st.warning("카드를 만들지 못했습니다. 판단 기록만 보여 줍니다.")
         with st.expander("판단 기록"):
@@ -281,7 +287,6 @@ def _quiet_section(rows: list[dict]) -> None:
 
 def render() -> None:
     s = st.session_state
-    st.title("알림함")
     default = (s.get("s_base") or {}).get("user_id") or DEFAULT_USER
     with st.sidebar:
         user_id = st.text_input("사용자 ID", value=default, key="i_user_id").strip()
@@ -289,8 +294,10 @@ def render() -> None:
     try:
         profile = profile_store.load_profile(user_id)
     except Exception as e:  # DB 미설정·연결 실패
+        theme.home_hero()
         st.error(f"판단 기록을 불러오지 못했습니다: {e}")
         return
+    theme.home_hero((profile or {}).get("libraries"))
     if profile is None:
         st.error(f"'{user_id}' 프로필이 없습니다.")
         return
@@ -299,13 +306,12 @@ def render() -> None:
     try:
         rows = history_store.recent_decisions(user_id, limit=LIMIT)
         pending = history_store.pending_approvals(user_id)
-        _digest_section(user_id)
+        digest = cards.weekly_digest(user_id)
     except Exception as e:  # DB 미설정·연결 실패
         st.error(f"판단 기록을 불러오지 못했습니다: {e}")
         return
 
-    _approval_section(user_id, pending)
-
+    # v7 디자인 순서: 알림(책 줄 카드) → 내 책장 → 이번 주 묶음 → 승인 대기 → 알리지 않은 책
     shown, quiet = split_decisions(rows)
     st.header("알림")
     st.caption(f"최근 판단 {len(rows)}건 중 알린 것 {len(shown)}건 · 최신순")
@@ -313,4 +319,21 @@ def render() -> None:
         st.info("아직 알린 책이 없습니다.")
     for row in shown:
         _card(row, profile)
+    _shelf_preview(profile)
+    _digest_section(digest)
+    _approval_section(user_id, pending)
     _quiet_section(quiet)
+
+
+def _shelf_preview(profile: dict) -> None:
+    """홈의 '내 책장' 줄: 최근 담은 책 3권의 표지와 '전체 보기'(→ 내 책장 탭). 담은 책이 없으면 그리지 않는다."""
+    books = list(reversed(profile.get("wishlist") or []))[:3]
+    if not books:
+        return
+    with st.container(key="i_shelf_head", horizontal=True, vertical_alignment="center"):
+        st.header("내 책장")
+        with st.container(key="i_shelf_more", width="content"):
+            st.page_link("favorites_page.py", label="전체 보기 ›")
+    tiles = "".join(f'<div class="nb7-tile">{book_search._cover({"bookname": b.get("title") or b["isbn13"]})}</div>'
+                    for b in books)
+    st.markdown(f'<div class="nb7-shelf3">{tiles}</div>', unsafe_allow_html=True)
