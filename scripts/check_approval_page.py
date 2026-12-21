@@ -137,7 +137,9 @@ def button_keys(at) -> set[str]:
 
 def check_pending_shown(at, ids: dict) -> None:
     headers = [h.value for h in at.header]
-    assert headers[:3] == ["이번 주 묶음", "승인 대기", "알림"], headers
+    # v7 디자인 순서: 알림 → (내 책장) → 이번 주 묶음 → 승인 대기
+    order = [h for h in headers if h in ("알림", "이번 주 묶음", "승인 대기")]
+    assert order == ["알림", "이번 주 묶음", "승인 대기"], headers
     all_text = texts(at)
     for isbn, aid in ids.items():
         row = hs.get_approval(aid)

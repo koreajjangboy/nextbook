@@ -66,7 +66,7 @@
      내 책장 표시는 선물 꼬리표 종이 아래에 줄무늬 끈, 도서관 칸은 꼬리표 종이. 뒤로는 사탕 줄무늬 화살표(순위 버튼과 같은 꼴).
      머리 장식은 없음(페이지 제목 머리띠가 그 자리), 바닥 장식은 구분선과 같은 전나무 가지 화환 */
   --nb-bi-cover-shadow: 3px 8px 16px rgba(31, 59, 44, 0.45);
-  --nb-bi-stage: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 200'%3E%3Ccircle cx='100' cy='100' r='86' fill='none' stroke='%232f5a3a' stroke-width='15' stroke-dasharray='3 4' opacity='.5'/%3E%3Ccircle cx='100' cy='100' r='86' fill='none' stroke='%233b6b45' stroke-width='6' opacity='.55'/%3E%3Cg opacity='.85'%3E%3Ccircle cx='100' cy='14' r='5' fill='%23c8322a'/%3E%3Ccircle cx='161' cy='39' r='5' fill='%23e8c27a'/%3E%3Ccircle cx='186' cy='100' r='5' fill='%23c8322a'/%3E%3Ccircle cx='161' cy='161' r='5' fill='%23e8c27a'/%3E%3Ccircle cx='39' cy='161' r='5' fill='%23e8c27a'/%3E%3Ccircle cx='14' cy='100' r='5' fill='%23c8322a'/%3E%3Ccircle cx='39' cy='39' r='5' fill='%23e8c27a'/%3E%3C/g%3E%3Cpath d='M100 186 C90 176 80 180 84 190 C88 198 96 192 100 186 C104 192 112 198 116 190 C120 180 110 176 100 186 Z' fill='%23b52a22'/%3E%3C/svg%3E") center / contain no-repeat;
+  --nb-bi-stage: none;
   --nb-bi-badge: repeating-linear-gradient(115deg, #c8322a 0 4px, #f6efe2 4px 7px) 0 100% / 100% 4px no-repeat, var(--nb-tag);
   --nb-bi-badge-line: 1.5px solid var(--nb-accent);
   --nb-bi-card: var(--nb-tag);
@@ -523,4 +523,94 @@
   .nb-theme-giftwrap .nb-cover .nb-cover-sub,
   .nb-theme-giftwrap .nb-cover p.nb-cover-mark { animation: none; }
   .nb-theme-giftwrap.nb-cover-stage { animation-delay: 0.8s; }
+}
+
+
+/* ---- v7 디자인 (겨울 선물): 시안 팔레트와 그림. 앞의 같은 변수를 덮는다 (base.css 끝의 v7 규칙이 씀) ---- */
+:root {
+  --nb-paper: #fbf5ea;
+  --nb-paper-deep: #efe4d1;
+  --nb-ink: #22201d;
+  --nb-ink-soft: #5b544b;
+  --nb-rule: #d9ccb6;
+  --nb-accent: #0d5b3d;
+  --nb-accent-ink: #fffaf1;
+  --nb-ok: #2b5a1c;
+  --nb-busy: #4a443c;
+  --nb-font-body: "Pretendard", "Apple SD Gothic Neo", "Noto Sans KR", "Noto Sans CJK KR", "Malgun Gothic", sans-serif;
+  --nb-font-title: var(--nb-font-body);
+  --nb-fav-on: url("/app/static/nb/giftwrap/bookmark-on.png");
+  --nb-fav-off: url("/app/static/nb/giftwrap/bookmark-off.png");
+  --nb7-desk: #0c2c20 url("/app/static/nb/giftwrap/desktop.webp") center / cover fixed;
+  --nb7-paper: linear-gradient(rgba(251, 245, 234, 0.82), rgba(251, 245, 234, 0.82)), url("/app/static/nb/common/paper.webp");
+  --nb7-home: url("/app/static/nb/giftwrap/home-header.webp") center top / 100% auto no-repeat, #0c2c20;
+  --nb7-head: linear-gradient(rgba(0, 0, 0, 0.28), rgba(0, 0, 0, 0) 46%), url("/app/static/nb/giftwrap/home-header.webp") center bottom / 100% auto no-repeat, #0c2c20;
+  --nb7-head-band: linear-gradient(rgba(251, 245, 234, 0), #fbf5ea);
+  --nb7-head-flourish: none;
+  --nb7-wordmark: url("/app/static/nb/giftwrap/wordmark.svg");
+  --nb7-title: #1f1d1a;
+  --nb7-hero-ink: #ffffff;
+  --nb7-head-ink: #ffffff;
+  --nb7-head-shadow: 0 1px 3px rgba(0, 0, 0, 0.55);
+  --nb7-chip-bg: rgba(12, 44, 32, 0.7);
+  --nb7-chip-line: #e9c66d;
+  --nb7-chip-ink: #fffaf0;
+  --nb7-card: #fffaf2;
+  --nb7-field: #fffdf8;
+  --nb7-bar: rgba(255, 250, 241, 0.97);
+  --nb7-ok-bg: #d9eec3;
+  --nb7-busy-bg: #e7e1d8;
+  --nb7-icon-search: url("/app/static/nb/common/search.svg");
+  --nb7-icon-settings: url("/app/static/nb/common/settings.svg");
+  --nb7-icon-back: url("/app/static/nb/common/back.svg");
+  --nb7-icon-pin: url("/app/static/nb/giftwrap/pin-chip.svg");
+  --nb7-nav-home-on: url("/app/static/nb/giftwrap/nav-home-on.svg");
+  --nb7-nav-home-off: url("/app/static/nb/giftwrap/nav-home-off.svg");
+  --nb7-nav-find-on: url("/app/static/nb/giftwrap/nav-find-on.svg");
+  --nb7-nav-find-off: url("/app/static/nb/giftwrap/nav-find-off.svg");
+  --nb7-nav-shelf-on: url("/app/static/nb/giftwrap/nav-shelf-on.svg");
+  --nb7-nav-shelf-off: url("/app/static/nb/giftwrap/nav-shelf-off.svg");
+  --nb7-nav-library-on: url("/app/static/nb/giftwrap/nav-library-on.svg");
+  --nb7-nav-library-off: url("/app/static/nb/giftwrap/nav-library-off.svg");
+  --nb7-cover-art: url("/app/static/nb/giftwrap/cover-art.webp") center / cover;
+  --nb7-cover-ink: #f3d68a;
+  --nb7-cover-shadow: 0 1px 0 #04190f, 0 0 6px rgba(0, 0, 0, 0.5);
+  --nb7-cover-line: rgba(233, 196, 106, 0.7);
+  --nb7-splash: url("/app/static/nb/giftwrap/wordmark.svg") 52% 17% / 39% auto no-repeat, url("/app/static/nb/giftwrap/splash-3x.webp") center / cover no-repeat;
+  /* 도서 정보: 표지 양옆 덩굴, 머리 장식 없음, 바닥은 테마 풍경, 도서관 칸·담긴 표시는 시안 카드 */
+  --nb-bi-stage: none;
+  --nb-bi-head: none;
+  --nb-bi-foot: url("/app/static/nb/giftwrap/landscape.webp") center 60% / 100% auto no-repeat;
+  --nb-bi-card: #fffaf2;
+  --nb-bi-card-line: 1px solid #d9ccb6;
+  --nb-bi-badge: #fffaf2;
+  --nb-bi-badge-line: #d1a65a;
+
+  /* 표지 사진 없는 책의 네 가지 가죽 (제목에 따라 고름, 모든 테마 같음) */
+  --nb7-cover-0: url("/app/static/nb/manuscript/cover-art.webp") center / cover;
+  --nb7-cover-0-ink: #f3cd6a;
+  --nb7-cover-1: url("/app/static/nb/seonjang/cover-art.webp") center / cover;
+  --nb7-cover-1-ink: #3b2c1a;
+  --nb7-cover-2: url("/app/static/nb/passport/cover-art.webp") center / cover;
+  --nb7-cover-2-ink: #f3cd6a;
+  --nb7-cover-3: url("/app/static/nb/giftwrap/cover-art.webp") center / cover;
+  --nb7-cover-3-ink: #f3d68a;
+  /* 빈 화면·안내 카드 그림 (펼친 책 위 테마 표시) */
+  --nb7-empty: url("/app/static/nb/giftwrap/state-empty.svg");
+  /* 오류·주의 카드 바탕과 테두리 */
+  --nb7-error-bg: rgba(180, 40, 30, 0.06);
+  --nb7-error-line: rgba(180, 40, 30, 0.22);
+  /* v6 그림 세트의 커서(깃펜·붓·만년필·지팡이 사탕)와 누른 자리 작은 장식(금별·매화·별·눈송이) */
+  --nb-cursor: url("/app/static/nb/giftwrap/cursor.png");
+  --nb-press-mark: url("/app/static/nb/giftwrap/particle.svg");
+  --nb-press-place: 50% 50%;
+  --nb-press-size: 26px 26px;
+  --nb-press-from: scale(0.3) rotate(-30deg);
+  --nb-press-to: scale(1) rotate(0deg);
+  --nb-press-motion: 0.28s cubic-bezier(0.3, 0, 0.3, 1.4);
+  --nb-press-opacity: 0.95;
+  /* 홈·머리 그림 아래 끝을 종이색으로 번지게 (그림 아래 베이지와 종이 사이 띠가 보이지 않게) */
+  --nb7-fade: linear-gradient(rgba(251, 245, 234, 0), #fbf5ea 92%);
+  /* 넓은 화면: 책상 그림 가장자리를 어둡게 눌러 가운데 종이가 떠 보이게 */
+  --nb7-vignette: radial-gradient(ellipse 60% 75% at 50% 45%, rgba(0, 0, 0, 0) 40%, rgba(0, 0, 0, 0.42) 100%);
 }

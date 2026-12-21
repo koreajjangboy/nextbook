@@ -62,6 +62,14 @@ REQUIRED_VARS = (
     # 머리 장식(뒤로·제목 아래 가운데, background 값, 없으면 none)·바닥 장식(맨 아래 한 줄, background 값)
     "--nb-bi-cover-shadow", "--nb-bi-stage", "--nb-bi-badge", "--nb-bi-badge-line",
     "--nb-bi-card", "--nb-bi-card-line", "--nb-bi-back", "--nb-bi-head", "--nb-bi-foot",
+    # v7 디자인 (다음책 v6 시안): 책상·종이·홈 머리·하위 화면 띠(바탕·아래 풍경·오른쪽 위 덩굴) 그림, 로고,
+    # 제목·머리 글자색과 그림자, 주 이용 도서관 칩, 카드·입력 칸·탭 바 바탕, 대출 상태 배지 바탕, 아이콘, 하단 탭 그림
+    "--nb7-desk", "--nb7-paper", "--nb7-home", "--nb7-head", "--nb7-head-band", "--nb7-head-flourish",
+    "--nb7-wordmark", "--nb7-title", "--nb7-hero-ink", "--nb7-head-ink", "--nb7-head-shadow",
+    "--nb7-chip-bg", "--nb7-chip-line", "--nb7-chip-ink", "--nb7-card", "--nb7-field", "--nb7-bar",
+    "--nb7-ok-bg", "--nb7-busy-bg", "--nb7-cover-art", "--nb7-cover-ink", "--nb7-cover-shadow", "--nb7-cover-line",
+    "--nb7-splash", "--nb7-empty", "--nb7-error-bg", "--nb7-error-line", "--nb7-fade", "--nb7-vignette", *(f"--nb7-cover-{n}{ink}" for n in range(4) for ink in ("", "-ink")), "--nb7-icon-search", "--nb7-icon-settings", "--nb7-icon-back", "--nb7-icon-pin",
+    *(f"--nb7-nav-{tab}-{state}" for tab in ("home", "find", "shelf", "library") for state in ("on", "off")),
 )
 
 
@@ -85,17 +93,17 @@ class Theme:
 THEMES: dict[str, Theme] = {
     "manuscript": Theme("manuscript", "중세 필사본", "manuscript.css",
                         cover_subtitle="도서관을 대신 지켜보는 독서 비서", cover_mark="Liber Proximus",
-                        blurb="양피지에 갈색 잉크, 붉은 주서. 왼쪽으로 펼침"),
-    "seonjang": Theme("seonjang", "한국 옛 책 (선장본)", "seonjang.css",
+                        blurb="붉은 가죽 표지에 금박 덩굴, 다리와 성이 있는 들판"),
+    "seonjang": Theme("seonjang", "전통 선장본", "seonjang.css",
                       cover_subtitle="도서관을 대신 지켜보는 독서 비서", cover_mark="卷之一",
-                      blurb="한지에 먹, 붉은 인주. 실로 꿰맨 오른쪽을 축으로 펼침"),
-    "passport": Theme("passport", "독서 여권", "passport.css",
+                      blurb="한지에 먹빛 산수, 붉은 해와 매듭 장식"),
+    "passport": Theme("passport", "별빛 바다", "passport.css",
                       cover_subtitle="도서관을 오가는 독서 비서", cover_mark="독서 여권",
-                      blurb="무늬 인쇄 속지에 도장. 수첩처럼 왼쪽으로 펼침"),
+                      blurb="밤바다의 등대와 별자리, 금빛 물결"),
     # 이벤트 테마: 기간에만 고를 수 있음. 이벤트를 늘리면 period를 붙여 여기에 더한다
-    "giftwrap": Theme("giftwrap", "선물 포장 책 (크리스마스)", "giftwrap.css",
+    "giftwrap": Theme("giftwrap", "겨울 선물 (크리스마스)", "giftwrap.css",
                       cover_subtitle="올해의 마지막 책 선물", cover_mark="To. 읽는 당신 From. 다음책",
-                      blurb="크라프트지 포장에 줄무늬 끈과 꼬리표. 리본을 풀면 포장지가 양쪽으로 열림",
+                      blurb="눈 내린 책방 마을과 붉은 리본",
                       period=((12, 1), (12, 25))),
 }
 KST = timezone(timedelta(hours=9), "KST")
@@ -329,3 +337,66 @@ def apply(user_id: str | None = None) -> None:
     st.html(CLICK_JS, unsafe_allow_javascript=True)  # 칸은 base.css가 숨김
     if should_show_cover():
         st.html(cover_html(theme_id))
+
+
+# ---- v7 디자인: 하단 탭 바와 홈 머리 ----
+# 화면 구조: 하단 탭 4개(홈=알림함, 책 찾기=도서 검색, 내 책장=즐겨찾기, 나의 도서관=주 이용 도서관).
+# 선호 설정·환경설정은 홈 머리의 설정 단추·로고에서, 도서 정보는 책 카드에서 연다 (탭에는 없음).
+TABS = (
+    ("home", "홈", "inbox_page.py"),
+    ("find", "책 찾기", "book_search_page.py"),
+    ("shelf", "내 책장", "favorites_page.py"),
+    ("library", "나의 도서관", "libraries_page.py"),
+)
+# 페이지(url_path) → 선택해 보일 탭. 도서 정보는 책 찾기, 설정 화면은 홈 아래로 본다
+TAB_OF_PAGE = {"": "home", "inbox": "home", "settings": "home", "preferences": "home",
+               "search": "find", "book": "find", "favorites": "shelf", "libraries": "library"}
+
+
+def tabbar(url_path: str | None) -> None:
+    """하단 탭 바 (st.page_link 4개). 모양은 base.css의 .st-key-nb_tabbar, 그림은 --nb7-nav-* 변수.
+    선택된 탭은 칸 키 끝에 _on을 붙여 채운 그림·강조색으로 그린다."""
+    current = TAB_OF_PAGE.get(url_path or "")
+    with st.container(key="nb_tabbar"):
+        for tab, label, page in TABS:
+            with st.container(key=f"nb_tab_{tab}{'_on' if tab == current else ''}"):
+                st.page_link(page, label=label)
+
+
+def _home_search() -> None:
+    """홈 검색창 콜백: 검색어를 남기고(nb_goto_q) 다음 실행에서 책 찾기로 옮긴다 (콜백 안에서는 switch_page 불가)."""
+    s = st.session_state
+    q = (s.get("nb_home_q") or "").strip()
+    if q:
+        s["nb_goto_q"] = q
+    s["nb_home_q"] = ""
+
+
+def home_hero(libraries: list[dict] | None = None) -> None:
+    """홈(알림함) 머리: 테마 4:3 그림 위에 로고(→ 환경설정 '내 책 고르기'), 설정 단추(→ 선호 설정),
+    '어떤 책을 찾고 있나요?', 책 제목 검색창(→ 책 찾기에서 바로 검색), 주 이용 도서관 칩(→ 나의 도서관)."""
+    s = st.session_state
+    q = s.pop("nb_goto_q", None)
+    if q:
+        from nextbook.ui import book_search  # 늦게 불러와 순환 import를 피함
+        s["b_q"] = q
+        book_search._search()
+        st.switch_page("book_search_page.py")
+    libs = sorted(libraries or [], key=lambda x: x.get("priority") or 99)
+    if libs:
+        from nextbook.names import short_library_name  # '서울특별시교육청구로도서관' → '구로도서관'
+        first = short_library_name(libs[0].get("lib_name")) or libs[0].get("lib_name") or "주 이용 도서관"
+        loc = first + (f" 외 {len(libs) - 1}곳" if len(libs) > 1 else "")
+    else:
+        loc = "주 이용 도서관 등록하기"
+    with st.container(key="nb_hero"):
+        with st.container(key="nb_hero_bar", horizontal=True, vertical_alignment="center"):
+            with st.container(key="nb_brand", width="content"):
+                st.page_link("preferences_page.py", label=f"{AGENT_NAME} 내 책 고르기")
+            with st.container(key="nb_gear", width="content"):
+                st.page_link("settings_page.py", label="선호 설정")
+        st.html('<h2 class="nb7-ask">어떤 책을 찾고 있나요?</h2>')
+        st.text_input("책 제목", key="nb_home_q", placeholder="책 제목을 입력해 주세요",
+                      label_visibility="collapsed", on_change=_home_search)
+        with st.container(key="nb_loc", width="content"):
+            st.page_link("libraries_page.py", label=f"{loc} ›")

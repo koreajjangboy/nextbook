@@ -185,7 +185,7 @@ def check_page() -> None:
     at.run()
     at = at.switch_page("book_search_page.py").run()
     assert not at.exception, at.exception
-    assert at.title[0].value == "도서 검색"
+    assert at.title[0].value == "책 찾기"
     assert not any("곳에서 찾습니다" in c.value for c in at.caption), "안내 문구 없음"
     # 엔터(검색어 입력)로 검색 → 첫 쪽 3권
     at = at.text_input(key="b_q").set_value("책").run()
@@ -194,10 +194,11 @@ def check_page() -> None:
     assert metrics == {"대출 가능": "1권", "대출 중": "1권"}, metrics  # 소장 안 함은 권수에 없음
     text = "\n".join(m.value for m in at.markdown)
     ok, busy = '<span class="nb-status nb-status-available">대출 가능</span>', '<span class="nb-status nb-status-on_loan">대출 중</span>'
-    assert f'<strong class="nb-book-title">빌릴 수 있는 책</strong> {ok}' in text, "제목은 앞뒤 공백 없이 굵게, 상태는 색 도장"
-    assert f'{ok} <a class="nb-lib-link" href="https://da.example.kr" target="_blank" rel="noopener">다 도서관</a>' in text, \
-        "대출 가능한 도서관은 홈페이지 링크"
-    assert f"{busy} 가 도서관" in text, "대출 중인 도서관은 링크 없이 이름만"
+    # v7 디자인: 제목 줄은 제목만, 상태는 아래 줄마다 배지(색 도장) + 도서관 이름
+    assert '<strong class="nb-book-title">빌릴 수 있는 책</strong>' in text, "제목은 앞뒤 공백 없이 굵게"
+    assert (f'{ok}<span class="nb7-libs"><a class="nb-lib-link" href="https://da.example.kr" target="_blank" '
+            'rel="noopener">다 도서관</a></span>') in text, "대출 가능한 도서관은 홈페이지 링크"
+    assert f'{busy}<span class="nb7-libs">가 도서관</span>' in text, "대출 중인 도서관은 링크 없이 이름만"
     assert "없는 책" not in text and "소장 안 함" not in text, "소장 안 한 책·도서관은 보이지 않음"
     assert any("제목이 맞는 책 7권 중 전국 대출이 많은 3권" in c.value for c in at.caption)
     # 더 보기 → 2쪽(확인 실패 책), 다시 → 3쪽(다음 쪽 책), 끝나면 버튼 없음
@@ -282,12 +283,14 @@ def check_favorites() -> None:
     PROFILE["wishlist"].append({"isbn13": "003", "title": "없는 책"})
     at = at.switch_page("favorites_page.py").run()
     assert not at.exception, at.exception
-    assert at.title[0].value == "즐겨찾기"
+    assert at.title[0].value == "내 책장"
     metrics = {m.label: m.value for m in at.metric}
     assert metrics == {"대출 가능": "1권", "대출 중": "0권", "소장 안 함": "1권"}, metrics
     text = "\n".join(m.value for m in at.markdown)
-    assert '>빌릴 수 있는 책</strong> <span class="nb-status nb-status-available">' in text
-    assert 'href="https://da.example.kr"' in text and '>없는 책</strong> <span class="nb-status nb-status-not_held">' in text
+    # v7 디자인: 내 책장은 표지 격자 (표지 → 제목 → 상태별 도서관: 배지 + 이름, 대출 가능한 곳은 홈페이지 링크)
+    assert '>빌릴 수 있는 책</strong>' in text and '<span class="nb-status nb-status-available">' in text
+    assert 'href="https://da.example.kr"' in text, "내 책장에서도 대출 가능한 도서관은 홈페이지 링크"
+    assert '>없는 책</strong>' in text and '<span class="nb-status nb-status-not_held">' in text
     assert fav_keys(at) == ["b_fav_on_001", "b_fav_on_003"]
     # 해제해도 이 화면에서는 카드가 남고 버튼만 '선택 안 됨', 권수 요약에서는 빠짐
     at = at.button(key="b_fav_on_003").click().run()
@@ -303,7 +306,7 @@ def check_favorites() -> None:
     assert fav_keys(at) == ["b_fav_off_001", "b_fav_off_003"] and not PROFILE["wishlist"]
     # 메뉴로 다시 들어오면 그때의 즐겨찾기만
     at = at.switch_page("favorites_page.py").run()
-    assert any("즐겨찾기한 책이 없습니다" in x.value for x in at.info)
+    assert any("내 책장에 담은 책이 없습니다" in x.value for x in at.info)
     print("즐겨찾기 메뉴 OK (도서관별 상태·권수 요약, 소장 안 함도 표시, 해제해도 화면에 남고 다시 누르면 되돌림)")
 
 
@@ -341,12 +344,12 @@ def check_book_top() -> None:
     assert calls() == before, ("검색에서 넘어오면 정보나루 0번", detail_calls)
     # 뒤로 → 검색 결과 그대로, 카드의 즐겨찾기 버튼도 선택됨
     at = at.button(key="bk_back_btn").click().run()
-    assert at.title[0].value == "도서 검색" and fav_keys(at) == [f"b_fav_on_{INFO_ISBN}"], fav_keys(at)
+    assert at.title[0].value == "책 찾기" and fav_keys(at) == [f"b_fav_on_{INFO_ISBN}"], fav_keys(at)
     # 2) 즐겨찾기에서 (표지 없음, 즐겨찾기 됨): 테마 빈 표지에 제목, 표시
     at = at.switch_page("favorites_page.py").run()
     at = at.button(key="b_open_title_0").click().run()
     text = info_text(at)
-    assert '<div class="nb-bookinfo-cover"><div class="nb-book-cover nb-book-cover-none" aria-hidden="true"><span>정보 페이지 시험</span>' in text, text
+    assert '<div class="nb-bookinfo-cover"><div class="nb-book-cover nb-book-cover-none nb-cover-v3" aria-hidden="true"><span>정보 페이지 시험</span>' in text, text
     assert "내 책장에 담긴 책" in text and not detail_calls, "즐겨찾기에서 와도 상세 0번 (즐겨찾기 화면 자체의 대출 조회는 기존 동작)"
     print("도서 정보 윗부분 OK (검색: 표지 그림·담기 버튼 → 표시, 표지 주소 저장 안 함 / 즐겨찾기: 빈 표지·표시, 정보나루 0번)")
 
@@ -521,7 +524,7 @@ def check_book_page() -> None:
         assert ">정보 페이지 시험</h2>" in text and f"ISBN {INFO_ISBN}" in text, text
         at = at.button(key="bk_back_btn").click().run()
         assert not at.exception, at.exception
-        assert at.title[0].value == "도서 검색"
+        assert at.title[0].value == "책 찾기"
         assert at.text_input(key="b_q").value == "정보 페이지", "검색어도 그대로"
         assert {m.label: m.value for m in at.metric} == {"대출 가능": "1권", "대출 중": "0권"}, "같은 결과"
         assert ">정보 페이지 시험</strong>" in "\n".join(m.value for m in at.markdown)
@@ -538,7 +541,7 @@ def check_book_page() -> None:
     assert not at.exception, at.exception
     assert at.title[0].value == "도서 정보" and f"ISBN {INFO_ISBN}" in "\n".join(m.value for m in at.markdown)
     at = at.button(key="bk_back_btn").click().run()
-    assert at.title[0].value == "즐겨찾기" and fav_keys(at) == [f"b_fav_on_{INFO_ISBN}"]
+    assert at.title[0].value == "내 책장" and fav_keys(at) == [f"b_fav_on_{INFO_ISBN}"]
     print("즐겨찾기 → 도서 정보 → 뒤로 OK")
 
     # 주소로 바로 열기(새 세션 = 새로고침): 제목은 프로필 즐겨찾기에서, 뒤로는 도서 검색(초기 화면)
@@ -553,7 +556,7 @@ def check_book_page() -> None:
     text = "\n".join(m.value for m in at.markdown)
     assert ">정보 페이지 시험</h2>" in text and f"ISBN {INFO_ISBN}" in text, text
     at = at.button(key="bk_back_btn").click().run()
-    assert at.title[0].value == "도서 검색" and not at.metric
+    assert at.title[0].value == "책 찾기" and not at.metric
     PROFILE["wishlist"] = []
     for bad in (None, "12345", "97889662624x2"):
         at = AppTest.from_file(APP, default_timeout=60)
@@ -565,7 +568,7 @@ def check_book_page() -> None:
         assert not at.exception, at.exception
         assert any("ISBN13" in x.value for x in at.info), [x.value for x in at.info]
         at = at.button(key="bk_to_search").click().run()
-        assert at.title[0].value == "도서 검색"
+        assert at.title[0].value == "책 찾기"
     print("주소로 바로 열기 OK (/book?isbn=, 뒤로는 도서 검색, ISBN 없음·잘못됨은 안내 + 도서 검색 버튼)")
 
 

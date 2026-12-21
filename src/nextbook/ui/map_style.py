@@ -32,11 +32,13 @@ VAR_RE = re.compile(r"--nb-([a-z-]+):\s*([^;]+);")
 
 @lru_cache(maxsize=None)
 def theme_vars(theme_id: str) -> dict[str, str]:
-    """테마 CSS 첫 :root 블록의 변수 (이름에서 '--nb-'를 뺀 것 → 값)."""
+    """테마 CSS :root 블록들의 변수 (이름에서 '--nb-'를 뺀 것 → 값, 뒤 블록이 우선)."""
     css = (theme.THEME_DIR / theme.get_theme(theme_id).css_file).read_text(encoding="utf-8")
-    root = css[css.index(":root"):]
-    root = root[:root.index("\n}")]
-    return {name: " ".join(value.split()) for name, value in VAR_RE.findall(root)}
+    found: dict[str, str] = {}
+    # 테마 CSS의 :root 블록을 차례로 읽어 뒤의 값이 앞을 덮는다 (v7 디자인 팔레트·커서는 파일 끝 블록에 있음)
+    for block in re.findall(r":root\s*\{(.*?)\n\}", css, flags=re.S):
+        found.update({name: " ".join(value.split()) for name, value in VAR_RE.findall(block)})
+    return found
 
 
 def colors(theme_id: str) -> dict[str, str]:
@@ -51,6 +53,7 @@ def css(theme_id: str) -> str:
     paper, deep, ink, soft, accent = v["paper"], v["paper-deep"], v["ink"], v["ink-soft"], v["accent"]
     body = v["font-body"]
     tiles = TILE_FILTERS.get(theme_id, "none")
+    rule = v.get("rule", soft)
     # 테마 커서: 앱의 base.css와 같은 규칙 (PC 마우스에서만, 모든 요소에 !important).
     # Leaflet이 확대·축소 버튼·점에는 손가락, 지도 바탕에는 손바닥(끌기) 커서를 걸어 두어 모두 덮는다
     cursor_css = ""
@@ -95,6 +98,17 @@ def css(theme_id: str) -> str:
 .leaflet-control-attribution a {{ color: {soft}; }}
 .leaflet-control-attribution > a[href*="leafletjs"],
 .leaflet-control-attribution > span[aria-hidden="true"] {{ display: none; }}
+/* v7 디자인: 둥근 지도 카드, 둥근 확대·축소 단추(36px), 둥근 이름표, 작은 둥근 저작권 표시 */
+.leaflet-container {{ background: {paper}; border-radius: 16px; }}
+.leaflet-bar {{ border: 1px solid {rule} !important; border-radius: 12px !important; overflow: hidden;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.14) !important; }}
+.leaflet-bar a {{ width: 36px !important; height: 36px !important; line-height: 36px !important; font-size: 20px !important;
+  border-bottom-color: {rule}; }}
+.leaflet-bar a:hover {{ color: {accent}; }}
+.leaflet-tooltip {{ border: 1px solid {rule}; border-radius: 10px; padding: 0.35rem 0.7rem;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.16); }}
+.leaflet-tooltip.nb-mine {{ border-color: {accent}; }}
+.leaflet-control-attribution {{ border: none !important; border-radius: 8px 0 0 0; padding: 1px 8px !important; font-size: 0.66rem; }}
 {cursor_css}"""
 
 
@@ -104,13 +118,43 @@ def apply(fmap: folium.Map, theme_id: str) -> None:
 
 
 def point_icon(theme_id: str) -> folium.DivIcon:
-    """기준점 핀: Leaflet 기본 파란 핀 대신 테마 강조색 핀 (아래 끝이 기준점)."""
-    c = colors(theme_id)
-    svg = (f'<svg xmlns="http://www.w3.org/2000/svg" width="26" height="36" viewBox="0 0 26 36">'
-           f'<path d="M13 35 C13 35 2 20 2 13 A11 11 0 0 1 24 13 C24 20 13 35 13 35 Z" '
-           f'fill="{c["point"]}" stroke="{c["ink"]}" stroke-width="1.5"/>'
-           f'<circle cx="13" cy="13" r="4.2" fill="{c["stroke"]}"/></svg>')
-    return folium.DivIcon(html=svg, icon_size=(26, 36), icon_anchor=(13, 35), class_name="nb-point")
+    """기준점: 디자인 키트의 테마별 내 위치 표시(app/static/nb/<테마>/map-me.svg), 가운데가 기준점."""
+    tid = theme_id if theme_id in PIN else "manuscript"
+    html_ = (f'<img alt="" src="/app/static/nb/{tid}/map-me.svg" '
+             f'style="display:block;width:34px;height:34px;max-width:none;filter:drop-shadow(0 2px 3px rgba(0,0,0,0.3))">')
+    return folium.DivIcon(html=html_, icon_size=(34, 34), icon_anchor=(17, 17), class_name="nb-point")
+
+
+# 도서관 핀 그림(디자인 키트 pin.png, app/static/nb/<테마>/map-pin.png)에서
+# 번호 자리(x, y)·아래 끝점(tx, ty) 비율과 기본 표시 크기(폭, 높이). 키트의 folium_pin.py 값
+PIN = {
+    "manuscript": (0.492, 0.378, 0.488, 0.942, 44, 43),
+    "seonjang": (0.498, 0.416, 0.495, 0.958, 42, 41),
+    "passport": (0.493, 0.351, 0.493, 0.917, 46, 45),
+    "giftwrap": (0.495, 0.544, 0.495, 0.902, 48, 47),
+}
+
+
+def pin_icon(theme_id: str, number: int | None = None, *, mine: bool = False,
+             picked: bool = False) -> folium.DivIcon:
+    """도서관 핀: 테마 그림 핀. 주 이용 도서관은 순위 번호를 넣어 크게, 그 밖은 번호 없이 작고 옅게,
+    고른 도서관은 가장 크게. 아래 끝점이 도서관 자리."""
+    tid = theme_id if theme_id in PIN else "manuscript"
+    x, y, tx, ty, w, h = PIN[tid]
+    scale = 1.25 if picked else 1 if mine else 0.72
+    w, h = round(w * scale), round(h * scale)
+    num = ""
+    if mine and number:
+        size = round((13 if tid == "giftwrap" else 15) * scale) - (2 if number >= 10 else 0)
+        num = (f'<span style="position:absolute;left:{x:.1%};top:{y:.1%};transform:translate(-50%,-50%);'
+               f'font:700 {size}px/1 \'Pretendard\',\'Noto Sans KR\',Arial,sans-serif;color:#fff9e5;'
+               f'text-shadow:0 1px 2px rgba(0,0,0,0.55)">{number}</span>')
+    html_ = (f'<div style="position:relative;width:{w}px;height:{h}px;opacity:{1 if mine or picked else 0.9};'
+             f'filter:drop-shadow(0 2px 2px rgba(0,0,0,0.3))">'
+             f'<img alt="" src="/app/static/nb/{tid}/map-pin.png" '
+             f'style="display:block;width:100%;height:100%;max-width:none">{num}</div>')
+    return folium.DivIcon(html=html_, icon_size=(w, h), icon_anchor=(round(tx * w), round(ty * h)),
+                          class_name="nb-pin")
 
 
 def tooltip(name: str, distance_km: float, mine: bool) -> folium.Tooltip:

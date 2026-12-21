@@ -276,7 +276,7 @@ def check_pick_and_days() -> None:
         assert at.radio(key="s_theme").value == PICKED
         assert (GIFT in radio_ids(at)) is (label == "이듬해 12/1"), (label, radio_ids(at))
         cap = captions(at)
-        assert "2026년 고를 수 있는 기간(12월 1일~25일)이 지나 '한국 옛 책 (선장본)'으로 보입니다" in cap, cap
+        assert "2026년 고를 수 있는 기간(12월 1일~25일)이 지나 '전통 선장본'으로 보입니다" in cap, cap
         assert stored() == want, "화면을 열기만 해서는 프로필을 바꾸지 않음"
         print(f"    {label}: 표지·CSS {shown(at)[0]} / {at.radio(key='s_theme').value} / {stored()}"
               f" (선물 포장 {'목록에 있음' if GIFT in radio_ids(at) else '목록에 없음'})")
@@ -292,7 +292,7 @@ def check_pick_and_days() -> None:
     run(at, OUT["12/26"])
     assert shown(at)[0] == PICKED, shown(at)
     at = open_app(dec16, "inbox_page.py")
-    assert at.title[0].value == "알림함" and shown(at)[0] == GIFT
+    assert any(t.key == "nb_home_q" for t in at.text_input) and shown(at)[0] == GIFT
     run(at, OUT["12/26"])
     assert shown(at)[0] == PICKED
     at = open_app(OUT["12/26"], "inbox_page.py")

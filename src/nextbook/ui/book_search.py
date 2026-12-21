@@ -21,6 +21,7 @@
 """
 
 import html
+import zlib
 from concurrent.futures import ThreadPoolExecutor
 
 import streamlit as st
@@ -279,6 +280,13 @@ def _toggle_fav(book: dict, on: bool, act_key: str) -> None:
     s[act_key] = True
 
 
+def short_title(title: str) -> str:
+    """표지·표지 격자에 쓰는 짧은 제목: 부제(' :' 또는 ':' 뒤)를 뗀다. '소년이 온다 :한강 장편소설' → '소년이 온다'.
+    제목 전체는 책 찾기 줄·도서 정보에 그대로 보인다."""
+    head = (title or "").split(":", 1)[0].strip()
+    return head or (title or "").strip()
+
+
 def _cover(book: dict) -> str:
     """책 표지 HTML. 표지 주소가 없으면 테마 표지 색(--nb-cover)에 제목을 적은 빈 표지 (base.css .nb-book-cover)."""
     url = (book.get("bookImageURL") or "").strip()
@@ -287,8 +295,10 @@ def _cover(book: dict) -> str:
     if url.startswith("https://"):
         return (f'<img class="nb-book-cover" src="{html.escape(url, quote=True)}" alt="" '
                 'loading="lazy" referrerpolicy="no-referrer">')
-    title = html.escape((book.get("bookname") or "").strip())
-    return f'<div class="nb-book-cover nb-book-cover-none" aria-hidden="true"><span>{title}</span></div>'
+    raw = short_title(book.get("bookname") or "")
+    variant = zlib.crc32(raw.encode("utf-8")) % 4  # 같은 책은 늘 같은 가죽 (base.css .nb-cover-v0~3)
+    return (f'<div class="nb-book-cover nb-book-cover-none nb-cover-v{variant}" aria-hidden="true">'
+            f'<span>{html.escape(raw)}</span></div>')
 
 
 # ---- 책 카드 → 도서 정보 페이지 (U-11) ----
@@ -345,53 +355,54 @@ def _link(kind: str, i: int, inner: str, row: dict, act_key: str) -> None:
 
 def _book_item(i: int, row: dict, homepages: dict[str, str], favorites: set[str] | None = None,
                act_key: str = "b_act") -> None:
-    """책 카드. favorites를 주면 제목 줄 오른쪽 끝에 즐겨찾기 버튼 (모양은 테마의 --nb-fav-on/off, base.css).
-    검색 결과 책(bookImageURL 항목이 있음, 값이 비어도)이면 왼쪽에 책 표지, 나머지는 오른쪽 칸에.
-    표지나 제목을 누르면 도서 정보 페이지로."""
+    """책 줄 (v7 디자인): 왼쪽 표지 · 가운데 제목/서지/도서관별 상태 · 오른쪽 책갈피(즐겨찾기, favorites를 줄 때).
+    검색 결과 책(bookImageURL 항목이 있음, 값이 비어도)이면 표지를 그린다. 표지나 제목을 누르면 도서 정보 페이지로."""
     b = row["book"]
-    # 카드 전체(옅은 바탕·왼쪽 굵은 선)와 제목을 상태 색으로 (base.css의 st-key-b_book_<상태>_)
+    # 줄 전체의 상태 키(st-key-b_book_<상태>_)는 그대로 (base.css·검사)
     with st.container(border=True, key=f"b_book_{row['status']}_{i}"):
-        if "bookImageURL" in b:
-            cover_col, body_col = st.columns([0.2, 1], vertical_alignment="top")
-            with cover_col:
+        has_cover = "bookImageURL" in b
+        widths = ([0.2] if has_cover else []) + [1] + ([0.14] if favorites is not None else [])
+        cols = st.columns(widths, vertical_alignment="top")
+        if has_cover:
+            with cols[0]:
                 _link("cover", i, _cover(b), row, act_key)
-            with body_col:
-                _book_body(i, row, homepages, favorites, act_key)
-        else:
-            _book_body(i, row, homepages, favorites, act_key)
+        with cols[1 if has_cover else 0]:
+            _book_body(i, row, homepages, act_key)
+        if favorites is not None:
+            on = b["isbn13"] in favorites
+            cols[-1].button("즐겨찾기 해제" if on else "즐겨찾기", key=f"b_fav_{'on' if on else 'off'}_{b['isbn13']}",
+                            on_click=_toggle_fav, args=(b, not on, act_key),
+                            help="내 책장에서 빼기" if on else "내 책장에 담기")
 
 
-def _book_body(i: int, row: dict, homepages: dict[str, str], favorites: set[str] | None, act_key: str) -> None:
-    """책 카드 안 글자: 제목 줄(+즐겨찾기 버튼), 서지 줄, 도서관 줄."""
+def _book_body(i: int, row: dict, homepages: dict[str, str], act_key: str) -> None:
+    """책 줄 가운데 글자: 제목, 지은이 · 출판사 · 연도, 상태별 도서관 줄(배지 + 도서관 이름)."""
     b = row["book"]
     # 제목은 HTML로 그린다. 정보나루 제목 끝의 공백이 마크다운 '**…**'를 깨뜨려 별표가 그대로 보였음
     title = html.escape((b.get("bookname") or "제목 없음").strip())
-    title_html = f'<strong class="nb-book-title">{title}</strong> {_tag(row["status"])}'
-    if favorites is None:
-        _link("title", i, title_html, row, act_key)
-    else:
-        on = b["isbn13"] in favorites
-        title_col, fav_col = st.columns([1, 0.14], vertical_alignment="top")
-        with title_col:
-            _link("title", i, title_html, row, act_key)
-        fav_col.button("즐겨찾기 해제" if on else "즐겨찾기", key=f"b_fav_{'on' if on else 'off'}_{b['isbn13']}",
-                       on_click=_toggle_fav, args=(b, not on, act_key),
-                       help="즐겨찾기 해제" if on else "즐겨찾기에 추가")
+    _link("title", i, f'<strong class="nb-book-title">{title}</strong>', row, act_key)
     meta = [html.escape(str(x).strip()) for x in (b.get("authors"), b.get("publisher"), b.get("publication_year")) if x]
     if meta:
         st.markdown(f'<span class="nb-book-meta">{" · ".join(meta)}</span>', unsafe_allow_html=True)
+    st.markdown(_lib_lines(row, homepages), unsafe_allow_html=True)
+
+
+def _lib_lines(row: dict, homepages: dict[str, str], sep: str = ", ") -> str:
+    """상태별 도서관 줄 HTML: 줄마다 상태 배지 + 도서관 이름 (대출 가능한 곳은 홈페이지 링크, 소장 안 한 곳은 빼고).
+    책 찾기의 책 줄과 내 책장의 표지 칸이 같이 쓴다."""
     avail = [x for x in row["libs"] if x["loan_available"]]  # 소장 안 한 도서관은 적지 않음
     on_loan = [x for x in row["libs"] if x["has_book"] and not x["loan_available"]]
     unknown = [x for x in row["libs"] if x["has_book"] is None]
     lines = []
     if avail:  # 대출 가능한 도서관은 홈페이지로 연결
-        lines.append(f"{_tag('available')} {', '.join(_lib_link(x, homepages) for x in avail)}")
+        lines.append((_tag("available"), sep.join(_lib_link(x, homepages) for x in avail)))
     if on_loan:
-        lines.append(f"{_tag('on_loan')} {', '.join(html.escape(x['lib_name']) for x in on_loan)}")
+        lines.append((_tag("on_loan"), sep.join(html.escape(x["lib_name"]) for x in on_loan)))
     if unknown:
-        lines.append(f"{_tag('unknown')} {', '.join(html.escape(x['lib_name']) for x in unknown)}")
-    if lines:
-        st.markdown("<br>".join(lines), unsafe_allow_html=True)
+        lines.append((_tag("unknown"), sep.join(html.escape(x["lib_name"]) for x in unknown)))
+    if not lines:
+        lines.append((_tag(row["status"]), ""))
+    return "".join(f'<span class="nb7-libline">{tag}<span class="nb7-libs">{libs}</span></span>' for tag, libs in lines)
 
 
 def _open(title: str) -> tuple[dict, list[dict]] | None:
@@ -410,7 +421,7 @@ def _open(title: str) -> tuple[dict, list[dict]] | None:
     theme.use_profile(profile)
     libraries = profile.get("libraries") or []
     if not libraries:
-        st.info("등록된 주 이용 도서관이 없습니다. '주 이용 도서관' 메뉴에서 먼저 등록하세요.")
+        st.info("등록된 주 이용 도서관이 없습니다. '나의 도서관' 탭에서 먼저 등록하세요.")
         return None
     s["b_libraries"], s["b_profile"] = libraries, profile
     return profile, libraries
@@ -440,7 +451,7 @@ def render_favorites() -> None:
     _goto_book()
     if _came_back("favorites"):  # 도서 정보에서 뒤로 → 나갈 때 보이던 목록 그대로
         s["f_act"] = True
-    opened = _open("즐겨찾기")
+    opened = _open("내 책장")
     if not opened:
         return
     profile, libraries = opened
@@ -450,11 +461,11 @@ def render_favorites() -> None:
     else:  # 이 화면에서 누름 → 푼 책도 남기고, 새로 넣은 책은 덧붙임
         shown = {f["isbn13"] for f in s["f_shown"]}
         s["f_shown"] = s["f_shown"] + [f for f in current if f["isbn13"] not in shown]
-    if s.get("b_error"):
+    if (s.get("b_error") or "").startswith("즐겨찾기"):  # 이 화면에서 난 오류(담기·빼기 실패)만. 책 찾기의 검색 오류는 그 화면에
         st.error(s.pop("b_error"))
     favorites = s["f_shown"]
     if not favorites:
-        st.info("즐겨찾기한 책이 없습니다. '도서 검색'의 책 카드에서 즐겨찾기 버튼을 누르세요.")
+        st.info("내 책장에 담은 책이 없습니다. '책 찾기'의 책 카드에서 오른쪽 책갈피를 누르세요.")
         return
     libs = sorted(libraries, key=lambda x: x.get("priority") or 99)
     try:
@@ -468,11 +479,29 @@ def render_favorites() -> None:
             for f, st_ in zip(favorites, states)]
     rows.sort(key=lambda r: STATUS[r["status"]][1])  # 상태 순, 같은 상태는 즐겨찾기한 순서
     marked = favorite_isbns(profile)
+    st.markdown(f'<p class="nb7-count">저장한 책 <em>{len(marked)}권</em></p>', unsafe_allow_html=True)
     _summary([r for r in rows if r["book"]["isbn13"] in marked],  # 권수 요약은 아직 즐겨찾기인 책만
              ("available", "on_loan", "unknown", "not_held"))
     homepages = _homepages(libraries)
-    for i, row in enumerate(rows):
-        _book_item(i, row, homepages, marked, act_key="f_act")
+    # 내 책장은 표지 3열 격자 (v7 디자인): 표지 → 제목 → 상태별 도서관(배지 + 이름, 대출 가능한 곳은 홈페이지 링크),
+    # 표지 오른쪽 위에 책갈피(빼기·다시 담기)
+    for start in range(0, len(rows), 3):
+        for col, (i, row) in zip(st.columns(3), list(enumerate(rows))[start:start + 3]):
+            with col:
+                _shelf_tile(i, row, marked, homepages)
+
+
+def _shelf_tile(i: int, row: dict, favorites: set[str], homepages: dict[str, str]) -> None:
+    """내 책장 격자의 책 한 권. 표지·제목을 누르면 도서 정보, 책갈피는 즐겨찾기 담기·빼기 (키는 책 카드와 같음)."""
+    b = row["book"]
+    on = b["isbn13"] in favorites
+    title = html.escape(short_title(b.get("bookname") or "") or "제목 없음")
+    with st.container(key=f"b_tile_{row['status']}_{i}"):
+        _link("cover", i, _cover(b), row, "f_act")
+        st.button("즐겨찾기 해제" if on else "즐겨찾기", key=f"b_fav_{'on' if on else 'off'}_{b['isbn13']}",
+                  on_click=_toggle_fav, args=(b, not on, "f_act"), help="내 책장에서 빼기" if on else "내 책장에 담기")
+        _link("title", i, f'<strong class="nb-book-title">{title}</strong>', row, "f_act")
+        st.markdown(f'<div class="nb7-tile-libs">{_lib_lines(row, homepages, sep="<br>")}</div>', unsafe_allow_html=True)
 
 
 def render() -> None:
@@ -481,18 +510,24 @@ def render() -> None:
     if _came_back("search"):  # 도서 정보에서 뒤로 → 다시 검색하지 않고 결과 그대로 (검색 칸 글자는 페이지를 떠나면 지워져 되살림)
         s["b_act"] = True
         s["b_q"] = s["b_query"] if isinstance(s.get("b_query"), str) else ""
-    opened = _open("도서 검색")
+    opened = _open("책 찾기")
     if not opened:
         return
     profile, libraries = opened
     if not s.pop("b_act", False):  # 메뉴로 들어오거나 다시 누름 → 초기 화면
         _reset()
 
-    query_col, button_col = st.columns([4, 1], vertical_alignment="bottom")
-    query_col.text_input("책 이름", key="b_q", placeholder="예: 데이터 분석", on_change=_search)
-    button_col.button("검색", key="b_search", on_click=_search)
-    st.button("선호 도서 검색", key="b_pref", on_click=_search_prefs,
-              help="선호 설정의 관심 키워드로 찾습니다. 제외 조건에 걸린 책과 읽은 책은 뺍니다.")
+    # 검색창은 머리 띠에 걸치는 알약 모양, 그 아래 두 갈래 탭: 제목 검색(검색창 글자) / 관심 키워드(선호 설정)
+    with st.container(key="b_searchbox"):
+        st.text_input("책 제목", key="b_q", placeholder="책 제목을 입력해 주세요", on_change=_search,
+                      label_visibility="collapsed")
+    by_keyword = isinstance(s.get("b_query"), list)
+    with st.container(key="b_modes", horizontal=True):
+        with st.container(key=f"b_mode_title{'' if by_keyword else '_on'}"):
+            st.button("제목 검색", key="b_search", on_click=_search, width="stretch")
+        with st.container(key=f"b_mode_kw{'_on' if by_keyword else ''}"):
+            st.button("관심 키워드", key="b_pref", on_click=_search_prefs, width="stretch",
+                      help="선호 설정의 관심 키워드로 찾습니다. 제외 조건에 걸린 책과 읽은 책은 뺍니다.")
     _run_todo()
     if s.get("b_error"):
         st.error(s["b_error"])
@@ -504,6 +539,7 @@ def render() -> None:
         return
     # 주 이용 도서관 어디에도 없는 책(소장 안 함)은 권수·목록 모두에서 뺀다
     visible = [r for r in rows if r["status"] != "not_held"]
+    st.markdown(f'<p class="nb7-count">검색 결과 <em>{len(visible)}권</em></p>', unsafe_allow_html=True)
     _summary(visible, ("available", "on_loan", "unknown"))
     if isinstance(s["b_query"], list):
         st.caption(f"관심 키워드({', '.join(s['b_query'])})로 찾은 책 {s['b_total']}권 중 "

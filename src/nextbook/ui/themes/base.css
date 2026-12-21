@@ -1155,3 +1155,1002 @@ body :focus-visible:not(input):not(textarea) {
   /* 테마별 클릭 효과도 없음 */
   .nb-click-mark { display: none; }
 }
+
+/* ======================================================================
+   v7 디자인 (다음책 v6 시안 → 앱). 홈 그림 머리, 하위 화면 그림 띠, 하단 탭 바, 둥근 입력·버튼, 가독성 글자 크기.
+   색·그림은 모두 테마 변수(--nb-*, --nb7-*)로만 쓴다. 그림 파일은 app/static/nb/(테마)/ (정적 파일 제공).
+   글자 크기 기준: 페이지 제목 24/32 · 홈 질문 22/30 · 섹션 제목 20/28 · 책 제목 16~17 · 저자·출판사 14 ·
+   검색·입력 16 · 대출 상태 14/600 · 도서관명·거리 14/500 · 하단 메뉴 12 · 주요 버튼 16/600 · 즐겨찾기 44×62
+   ====================================================================== */
+.stApp,
+[data-testid="stAppViewContainer"] { background: var(--nb7-desk); }
+[data-testid="stHeader"] { background: transparent !important; border: none !important; pointer-events: none; }
+[data-testid="stHeader"] button { pointer-events: auto; }
+[data-testid="stExpandSidebarButton"] { opacity: 0.55; background: transparent !important; border: none !important; }
+[data-testid="stMainBlockContainer"] {
+  margin: 1.5rem auto 0;
+  padding: 0 1.25rem 7.5rem;
+  border-radius: 20px 20px 0 0;
+  overflow: clip;
+  background-image: var(--nb7-paper);
+  font-size: 16px;
+  line-height: 1.6;
+  letter-spacing: -0.02em;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+[data-testid="stMainBlockContainer"]::before,
+[data-testid="stMainBlockContainer"]::after { display: none !important; }
+@media (max-width: 34rem) {
+  [data-testid="stMainBlockContainer"] { margin: 0; padding: 0 1.25rem 7rem; border-radius: 0; }
+  [data-testid="stHeader"] { background: transparent !important; border: none !important; }
+}
+
+/* 글자: 본문 16, 보조 설명 14 (잉크 옅은 색), 제목류는 테마 꾸밈을 걷고 시안 크기로 */
+[data-testid="stMainBlockContainer"] p,
+[data-testid="stMainBlockContainer"] li { font-size: 16px; line-height: 1.6; }
+[data-testid="stMainBlockContainer"] [data-testid="stCaptionContainer"],
+[data-testid="stMainBlockContainer"] [data-testid="stCaptionContainer"] p {
+  font-size: 14px; line-height: 21px; font-style: normal !important; color: var(--nb-ink-soft);
+}
+[data-testid="stMainBlockContainer"] [data-testid="stHeading"] h1,
+[data-testid="stMainBlockContainer"] [data-testid="stHeading"] h2,
+[data-testid="stMainBlockContainer"] [data-testid="stHeading"] h3,
+[data-testid="stMainBlockContainer"] [data-testid="stHeading"] h4 {
+  font-family: var(--nb-font-title);
+  letter-spacing: -0.04em;
+  border: none !important;
+  outline: none !important;
+  background: none !important;
+  box-shadow: none !important;
+  text-align: left;
+  padding: 0;
+}
+[data-testid="stMainBlockContainer"] [data-testid="stHeading"] :is(h1, h2, h3, h4) span {
+  border: none !important; outline: none !important; box-shadow: none !important; background: none !important; padding: 0 !important;
+}
+[data-testid="stMainBlockContainer"] [data-testid="stHeading"] :is(h1, h2, h3, h4)::before,
+[data-testid="stMainBlockContainer"] [data-testid="stHeading"] :is(h1, h2, h3, h4)::after { display: none !important; }
+[data-testid="stMainBlockContainer"] [data-testid="stHeading"] h1::first-letter {
+  float: none; font-size: inherit; color: inherit; padding: 0; margin: 0; line-height: inherit; font-family: inherit;
+}
+[data-testid="stMainBlockContainer"] [data-testid="stHeading"] h2 {
+  font-size: 20px; line-height: 28px; font-weight: 700; color: var(--nb7-title); margin: 1.25rem 0 0.25rem;
+}
+[data-testid="stMainBlockContainer"] [data-testid="stHeading"] h3,
+[data-testid="stMainBlockContainer"] [data-testid="stHeading"] h4 {
+  font-size: 17px; line-height: 24px; font-weight: 700; color: var(--nb-ink);
+}
+[data-testid="stMainBlockContainer"] strong { color: inherit; }
+
+/* 하위 화면 머리 띠: 페이지 제목(st.title) 칸을 종이 폭 끝까지 넓혀 테마 그림 띠로 */
+[data-testid="stMainBlockContainer"] [data-testid="stElementContainer"]:has(> [data-testid="stHeading"] h1),
+[data-testid="stMainBlockContainer"] .st-key-bk_head {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  width: calc(100% + 2.5rem) !important;
+  max-width: none !important;
+  margin: 0 -1.25rem 0.75rem !important;
+  min-height: 10.25rem;
+  padding: 2.9rem 1.25rem 0;
+  background: var(--nb7-head);
+  align-items: flex-start !important;
+}
+[data-testid="stMainBlockContainer"] [data-testid="stElementContainer"]:has(> [data-testid="stHeading"] h1)::before,
+[data-testid="stMainBlockContainer"] .st-key-bk_head::before {
+  content: "";
+  position: absolute;
+  left: -4%;
+  right: -4%;
+  bottom: 0;
+  height: 4.6rem;
+  background: var(--nb7-head-band);
+  z-index: -1;
+}
+[data-testid="stMainBlockContainer"] [data-testid="stElementContainer"]:has(> [data-testid="stHeading"] h1)::after,
+[data-testid="stMainBlockContainer"] .st-key-bk_head::after {
+  content: "";
+  position: absolute;
+  top: 0.4rem;
+  right: -1.8rem;
+  width: 12.5rem;
+  height: 5.2rem;
+  background: var(--nb7-head-flourish);
+  z-index: -1;
+}
+[data-testid="stMainBlockContainer"] .st-key-bk_head [data-testid="stElementContainer"]:has(> [data-testid="stHeading"] h1) {
+  width: auto !important; margin: 0 !important; min-height: 0; padding: 0; background: none; overflow: visible;
+}
+[data-testid="stMainBlockContainer"] .st-key-bk_head [data-testid="stElementContainer"]:has(> [data-testid="stHeading"] h1)::before,
+[data-testid="stMainBlockContainer"] .st-key-bk_head [data-testid="stElementContainer"]:has(> [data-testid="stHeading"] h1)::after { display: none; }
+[data-testid="stMainBlockContainer"] [data-testid="stHeading"] h1 {
+  font-size: 24px !important;
+  line-height: 32px !important;
+  font-weight: 700;
+  margin: 0;
+  color: var(--nb7-head-ink) !important;
+  text-shadow: var(--nb7-head-shadow);
+}
+/* 도서 정보 뒤로 버튼: 띠 위의 화살표만 */
+[data-testid="stMainBlockContainer"] .st-key-bk_head .st-key-bk_back_btn button {
+  width: 44px; min-width: 44px; height: 44px; min-height: 44px; margin-left: -0.75rem;
+  border: none !important; background: none !important; padding: 0 !important;
+}
+[data-testid="stMainBlockContainer"] .st-key-bk_head .st-key-bk_back_btn button::before {
+  content: ""; width: 26px; height: 26px; background: var(--nb7-head-ink);
+  -webkit-mask: var(--nb7-icon-back) center / contain no-repeat; mask: var(--nb7-icon-back) center / contain no-repeat;
+}
+[data-testid="stMainBlockContainer"] .st-key-bk_head .st-key-bk_back_btn button p { font-size: 0 !important; }
+
+/* 홈 머리 (알림함): 4:3 테마 그림 위에 로고·설정, 질문, 검색창, 주 이용 도서관 칩 */
+[data-testid="stMainBlockContainer"] .st-key-nb_hero {
+  width: calc(100% + 2.5rem) !important;
+  max-width: none !important;
+  margin: 0 -1.25rem 0.5rem;
+  aspect-ratio: 4 / 3;
+  padding: 2.4rem 1.25rem 1rem;
+  gap: 0.5rem;
+  background: var(--nb7-home);
+  justify-content: flex-start;
+}
+.st-key-nb_hero_bar { justify-content: space-between !important; gap: 0 !important; }
+.st-key-nb_brand [data-testid="stPageLink"] a,
+.st-key-nb_gear [data-testid="stPageLink"] a {
+  display: block; height: 48px; padding: 0 !important; border: none !important; background-color: transparent !important;
+}
+.st-key-nb_brand [data-testid="stPageLink"] a { width: 116px; background: var(--nb7-wordmark) left center / auto 38px no-repeat !important; }
+.st-key-nb_gear [data-testid="stPageLink"] a { width: 44px; position: relative; }
+.st-key-nb_gear [data-testid="stPageLink"] a::after {
+  content: ""; position: absolute; inset: 10px; background: var(--nb7-hero-ink);
+  -webkit-mask: var(--nb7-icon-settings) center / contain no-repeat; mask: var(--nb7-icon-settings) center / contain no-repeat;
+}
+.st-key-nb_brand [data-testid="stPageLink"] a *,
+.st-key-nb_gear [data-testid="stPageLink"] a * { font-size: 0 !important; color: transparent !important; }
+[data-testid="stMainBlockContainer"] h2.nb7-ask {
+  margin: 0.1rem 0 0.25rem;
+  font-family: var(--nb-font-title);
+  font-size: 22px;
+  line-height: 30px;
+  font-weight: 700;
+  letter-spacing: -0.045em;
+  color: var(--nb7-hero-ink);
+  text-shadow: var(--nb7-head-shadow);
+}
+[data-testid="stMainBlockContainer"] .st-key-nb_home_q [data-testid="stTextInputRootElement"] {
+  height: 48px !important;
+  border-radius: 24px !important;
+  border: 1px solid var(--nb-rule) !important;
+  background: var(--nb7-field) var(--nb7-icon-search) 16px center / 22px no-repeat !important;
+  padding-left: 2.6rem;
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.16) !important;
+}
+.st-key-nb_loc [data-testid="stPageLink"] a {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 36px;
+  padding: 0 14px 0 34px !important;
+  border-radius: 20px !important;
+  background: var(--nb7-chip-bg) var(--nb7-icon-pin) 11px center / 17px no-repeat !important;
+  border: 1.5px solid var(--nb7-chip-line) !important;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.2);
+}
+.st-key-nb_loc [data-testid="stPageLink"] a span,
+.st-key-nb_loc [data-testid="stPageLink"] a p { color: var(--nb7-chip-ink) !important; font-size: 14px !important; font-weight: 500 !important; }
+
+/* 카드·안내 상자: 둥근 종이 카드 */
+[data-testid="stMainBlockContainer"] [class*="st-key-i_card_"],
+[data-testid="stMainBlockContainer"] [class*="st-key-i_approval_"],
+[data-testid="stMainBlockContainer"] [class*="st-key-b_book_"] {
+  border-radius: 14px !important;
+  border: 1px solid var(--nb-rule) !important;
+  background: var(--nb7-card) !important;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05) !important;
+  padding: 1rem !important;
+}
+[data-testid="stMainBlockContainer"] [class*="st-key-i_card_"]::before,
+[data-testid="stMainBlockContainer"] [class*="st-key-i_card_"]::after,
+[data-testid="stMainBlockContainer"] [class*="st-key-i_approval_"]::before,
+[data-testid="stMainBlockContainer"] [class*="st-key-i_approval_"]::after { display: none !important; }
+[data-testid="stMainBlockContainer"] [data-testid="stAlertContainer"] {
+  border-radius: 12px !important;
+  border: 1px solid var(--nb-rule) !important;
+  border-left: 4px solid var(--nb-accent) !important;
+  background: var(--nb7-card) !important;
+}
+[data-testid="stMainBlockContainer"] [data-testid="stExpander"] details {
+  border-radius: 12px !important; border: 1px solid var(--nb-rule) !important; background: var(--nb7-card);
+}
+[data-testid="stMainBlockContainer"] [data-testid="stExpander"] summary p { font-size: 15px; font-weight: 600; }
+
+/* 버튼: 높이 44 이상, 16/600, 둥근 모서리. 주 버튼은 강조색 */
+[data-testid="stMainBlockContainer"] [data-testid^="stBaseButton-"] {
+  border-radius: 12px !important;
+  min-height: 44px;
+  border-color: var(--nb-rule);
+  background-color: var(--nb7-card);
+}
+[data-testid="stMainBlockContainer"] [data-testid^="stBaseButton-"] p { font-size: 16px; font-weight: 600; }
+[data-testid="stMainBlockContainer"] [data-testid="stBaseButton-primary"] {
+  min-height: 52px;
+  border-radius: 14px !important;
+  background: var(--nb-accent);
+  border-color: var(--nb-accent);
+  box-shadow: 0 3px 8px rgba(0, 0, 0, 0.18) !important;
+}
+[data-testid="stMainBlockContainer"] [data-testid="stBaseButton-primary"] p { color: var(--nb-accent-ink); }
+
+/* 입력 칸: 밑줄 대신 높이 48의 둥근 상자, 글자 16 */
+[data-testid="stMainBlockContainer"] [data-testid="stTextInputRootElement"],
+[data-testid="stMainBlockContainer"] [data-testid="stNumberInputContainer"],
+[data-testid="stMainBlockContainer"] [data-testid="stSelectbox"] .react-aria-ComboBox > [role="group"],
+[data-testid="stMainBlockContainer"] [data-testid="stMultiSelect"] .react-aria-ComboBox > [role="group"],
+[data-testid="stMainBlockContainer"] textarea {
+  min-height: 48px;
+  border-radius: 12px !important;
+  border: 1px solid var(--nb-rule) !important;
+  background: var(--nb7-field) !important;
+  padding-left: 0.5rem;
+}
+[data-testid="stMainBlockContainer"] [data-testid="stTextInputRootElement"]:focus-within,
+[data-testid="stMainBlockContainer"] [data-testid="stNumberInputContainer"]:focus-within,
+[data-testid="stMainBlockContainer"] [data-testid="stMultiSelect"] .react-aria-ComboBox > [role="group"]:focus-within,
+[data-testid="stMainBlockContainer"] [data-testid="stSelectbox"] .react-aria-ComboBox > [role="group"]:focus-within {
+  border: 2px solid var(--nb-accent) !important;
+}
+[data-testid="stMainBlockContainer"] input,
+[data-testid="stMainBlockContainer"] textarea { font-size: 16px !important; }
+[data-testid="stMainBlockContainer"] [data-testid="stWidgetLabel"] p { font-size: 14px; font-weight: 600; color: var(--nb-ink); }
+[data-testid="stMainBlockContainer"] [data-testid="stMultiSelect"] [data-tag] { border-radius: 14px !important; }
+
+/* 탭(이름으로 검색 / 근처에서 찾기 등): 둥근 두 칸 선택 막대 */
+[data-testid="stMainBlockContainer"] [data-testid="stTabs"] [role="tablist"] {
+  gap: 0; padding: 4px; border-radius: 26px; background: var(--nb-paper-deep); border: none;
+}
+[data-testid="stMainBlockContainer"] [data-testid="stTab"] {
+  flex: 1 1 0; justify-content: center; height: 44px; border-radius: 22px !important; padding: 0 0.75rem;
+}
+[data-testid="stMainBlockContainer"] [data-testid="stTab"] p { font-size: 16px; font-weight: 500; }
+[data-testid="stMainBlockContainer"] [data-testid="stTab"][data-selected="true"] { background: var(--nb7-card); box-shadow: 0 2px 5px rgba(0, 0, 0, 0.12); }
+[data-testid="stMainBlockContainer"] [data-testid="stTab"][data-selected="true"] p { font-weight: 700; }
+[data-testid="stMainBlockContainer"] [data-testid="stTab"] > div:not([data-testid]) { display: none; }
+[data-testid="stMainBlockContainer"] [data-testid="stTabs"] [data-baseweb="tab-border"],
+[data-testid="stMainBlockContainer"] [data-testid="stTabs"] [role="tablist"] + div:not([role]) { display: none; }
+
+/* 도서 검색·내 책장 카드: 표지 + 제목 16/700 + 서지 14 + 상태 배지 14/600 + 도서관 14/500, 즐겨찾기 44×62 */
+[data-testid="stMainBlockContainer"] .nb-book-title { font-size: 16px; line-height: 22px; font-weight: 700; color: var(--nb-ink) !important; }
+[data-testid="stMainBlockContainer"] .nb-book-meta { font-size: 14px; line-height: 21px; }
+[data-testid="stMainBlockContainer"] .nb-status {
+  display: inline-flex; align-items: center; height: 26px; padding: 0 10px; border: none !important; border-radius: 13px;
+  font-size: 14px; font-weight: 600; line-height: 1; vertical-align: 1px; background: var(--nb7-busy-bg);
+}
+[data-testid="stMainBlockContainer"] .nb-status-available { background: var(--nb7-ok-bg); }
+[data-testid="stMainBlockContainer"] [data-testid="stMarkdownContainer"]:has(.nb-status) p { font-size: 14px; font-weight: 500; line-height: 2; }
+.nb-book-cover { border-radius: 3px 7px 7px 3px; box-shadow: 0 1px 1px rgba(0, 0, 0, 0.2), 3px 6px 12px rgba(0, 0, 0, 0.16) !important; }
+[data-testid="stColumn"]:has([class*="st-key-b_fav_"]) { flex: 0 0 44px !important; width: 44px !important; min-width: 44px !important; }
+[class*="st-key-b_fav_"] button {
+  width: 44px !important; min-width: 44px !important; height: 62px !important; min-height: 62px !important;
+  background-size: contain !important; border-radius: 0 !important;
+}
+[data-testid="stMainBlockContainer"] [data-testid="stMetricValue"] { font-size: 22px; font-weight: 700; }
+[data-testid="stMainBlockContainer"] [data-testid="stMetricLabel"] p { font-size: 14px; font-weight: 600; }
+
+/* 하단 탭 바: 홈 · 책 찾기 · 내 책장 · 나의 도서관 (아이콘 26, 글자 12, 선택은 채운 그림·굵게·강조색) */
+.st-key-nb_tabbar {
+  position: fixed !important;
+  left: 50%;
+  bottom: 0;
+  transform: translateX(-50%);
+  width: min(100vw, 30rem) !important;
+  z-index: 999990;
+  display: grid !important;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 0 !important;
+  padding: 6px 4px calc(6px + env(safe-area-inset-bottom));
+  background: var(--nb7-bar);
+  border-top: 1px solid var(--nb-rule);
+  box-shadow: 0 -2px 10px rgba(0, 0, 0, 0.06);
+}
+.st-key-nb_tabbar > [data-testid="stLayoutWrapper"],
+.st-key-nb_tabbar [class*="st-key-nb_tab_"] { width: auto !important; min-width: 0; }
+.st-key-nb_tabbar [data-testid="stPageLink"] a {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;
+  height: 58px; padding: 0 !important; border: none !important; background: transparent !important; border-radius: 12px !important;
+}
+.st-key-nb_tabbar [data-testid="stPageLink"] a::before { content: ""; width: 26px; height: 26px; background: center / contain no-repeat; }
+.st-key-nb_tabbar .st-key-nb_tab_home a::before { background-image: var(--nb7-nav-home-off); }
+.st-key-nb_tabbar .st-key-nb_tab_home_on a::before { background-image: var(--nb7-nav-home-on); }
+.st-key-nb_tabbar .st-key-nb_tab_find a::before { background-image: var(--nb7-nav-find-off); }
+.st-key-nb_tabbar .st-key-nb_tab_find_on a::before { background-image: var(--nb7-nav-find-on); }
+.st-key-nb_tabbar .st-key-nb_tab_shelf a::before { background-image: var(--nb7-nav-shelf-off); }
+.st-key-nb_tabbar .st-key-nb_tab_shelf_on a::before { background-image: var(--nb7-nav-shelf-on); }
+.st-key-nb_tabbar .st-key-nb_tab_library a::before { background-image: var(--nb7-nav-library-off); }
+.st-key-nb_tabbar .st-key-nb_tab_library_on a::before { background-image: var(--nb7-nav-library-on); }
+/* 탭 바를 담은 칸은 흐름에서 빼 본문 첫 줄 위에 틈이 생기지 않게 */
+[data-testid="stLayoutWrapper"]:has(> .st-key-nb_tabbar) { position: fixed; height: 0; z-index: 999990; }
+.st-key-nb_tabbar [data-testid="stElementContainer"],
+.st-key-nb_tabbar [data-testid="stPageLink"],
+.st-key-nb_tabbar [data-testid="stPageLink"] > div { width: 100% !important; }
+.st-key-nb_tabbar [data-testid="stPageLink"] a span,
+.st-key-nb_tabbar [data-testid="stPageLink"] a p { font-size: 12px !important; line-height: 17px; font-weight: 500; color: var(--nb-ink-soft) !important; }
+.st-key-nb_tabbar [class*="_on"] [data-testid="stPageLink"] a span,
+.st-key-nb_tabbar [class*="_on"] [data-testid="stPageLink"] a p { font-weight: 700; color: var(--nb-accent) !important; }
+
+/* ---- v7: 표지 사진 없는 책 = 테마 가죽(--nb7-cover-art) 위 금박 제목, 모든 표지는 입체 그림자 ---- */
+[data-testid="stMainBlockContainer"] .nb-book-cover {
+  border: none;
+  border-radius: 3px 7px 7px 3px;
+  box-shadow: 0 1px 1px rgba(0, 0, 0, 0.2), 2px 4px 6px rgba(0, 0, 0, 0.16), 6px 10px 18px rgba(0, 0, 0, 0.12) !important;
+}
+[data-testid="stMainBlockContainer"] .nb-book-cover-none {
+  position: relative;
+  aspect-ratio: 0.72;
+  align-items: flex-start;
+  padding: 18% 12% 0 16%;
+  background: var(--nb7-cover-art);
+  color: var(--nb7-cover-ink);
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.35;
+  letter-spacing: -0.05em;
+  text-shadow: var(--nb7-cover-shadow);
+}
+[data-testid="stMainBlockContainer"] .nb-book-cover-none::before {
+  content: "";
+  position: absolute;
+  inset: 6% 7% 6% 11%;
+  border: 1px solid var(--nb7-cover-line);
+  border-radius: 2px;
+  pointer-events: none;
+}
+[data-testid="stMainBlockContainer"] .nb-book-cover-none::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  background: linear-gradient(90deg, rgba(0, 0, 0, 0.4) 0, rgba(0, 0, 0, 0.12) 4%, rgba(0, 0, 0, 0) 9%, rgba(0, 0, 0, 0) 92%, rgba(0, 0, 0, 0.12) 100%);
+}
+
+/* ---- v7 홈: 알림 카드 = 왼쪽 표지 + 제목·서지, 아래에 상태·이유. 내 책장 줄 ---- */
+[class*="st-key-i_card_"] { gap: 0.5rem !important; }
+[class*="st-key-i_card_"] [data-testid="stHorizontalBlock"] { flex-wrap: nowrap !important; gap: 14px !important; }
+[class*="st-key-i_card_"] [data-testid="stColumn"]:has(.nb-book-cover) { flex: 0 0 76px !important; width: 76px !important; min-width: 76px !important; }
+[class*="st-key-i_card_"] [data-testid="stColumn"]:has(.nb-book-cover) + [data-testid="stColumn"] { flex: 1 1 0 !important; min-width: 0 !important; }
+[class*="st-key-i_card_"] [data-testid="stMarkdownContainer"] h4 { font-size: 17px; line-height: 24px; margin: 0; padding: 0; }
+[class*="st-key-i_card_"] strong { color: var(--nb-ink); }
+[class*="st-key-i_card_"] p { font-size: 15px; line-height: 1.6; }
+.st-key-i_shelf_head { justify-content: space-between !important; margin-top: 0.75rem; }
+.st-key-i_shelf_head [data-testid="stHeading"] h2 { margin: 0 !important; }
+.st-key-i_shelf_more [data-testid="stPageLink"] a { padding: 0 !important; background: none !important; border: none !important; }
+.st-key-i_shelf_more [data-testid="stPageLink"] a p { font-size: 14px !important; font-weight: 600; color: var(--nb7-title) !important; }
+.nb7-shelf3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; margin: 0.25rem 0 0.5rem; }
+.nb7-tile .nb-book-cover-none { font-size: 14px; }
+
+/* ---- v7 책 찾기: 머리 띠에 걸친 검색 알약 + 두 갈래 밑줄 탭, 권수는 작은 칩, 결과는 줄 목록 ---- */
+[data-testid="stMainBlockContainer"] .st-key-b_searchbox { margin-top: -3.4rem; position: relative; z-index: 2; }
+[data-testid="stMainBlockContainer"] .st-key-b_searchbox [data-testid="stTextInputRootElement"] {
+  height: 48px !important;
+  border-radius: 24px !important;
+  background: var(--nb7-field) var(--nb7-icon-search) 16px center / 22px no-repeat !important;
+  padding-left: 2.6rem;
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.16) !important;
+}
+.st-key-b_modes { gap: 0 !important; border-bottom: 1px solid var(--nb-rule); }
+.st-key-b_modes > [data-testid="stLayoutWrapper"],
+.st-key-b_modes [class*="st-key-b_mode_"] { flex: 1 1 0 !important; }
+[data-testid="stMainBlockContainer"] .st-key-b_modes [data-testid^="stBaseButton-"] {
+  min-height: 48px; border: none !important; border-radius: 0 !important; background: transparent !important; box-shadow: none !important;
+}
+[data-testid="stMainBlockContainer"] .st-key-b_modes [data-testid^="stBaseButton-"] p { font-weight: 500; color: var(--nb-ink-soft); }
+[data-testid="stMainBlockContainer"] .st-key-b_modes [class*="_on"] [data-testid^="stBaseButton-"] { box-shadow: inset 0 -3px 0 var(--nb-accent) !important; }
+[data-testid="stMainBlockContainer"] .st-key-b_modes [class*="_on"] [data-testid^="stBaseButton-"] p { font-weight: 700; color: var(--nb-accent); }
+[data-testid="stMainBlockContainer"] [data-testid="stHorizontalBlock"]:has([class*="st-key-b_metric_"]) { gap: 8px !important; flex-wrap: wrap !important; }
+[data-testid="stMainBlockContainer"] [data-testid="stColumn"]:has([class*="st-key-b_metric_"]) { flex: 0 0 auto !important; width: auto !important; min-width: 0 !important; }
+[data-testid="stMainBlockContainer"] [class*="st-key-b_metric_"] [data-testid="stMetric"] {
+  display: flex; align-items: center; gap: 6px; height: 36px; padding: 0 14px; border-radius: 18px;
+  border: 1px solid var(--nb-rule); background: var(--nb7-card);
+}
+[data-testid="stMainBlockContainer"] [class*="st-key-b_metric_"] [data-testid="stMetric"] > * { display: flex; align-items: center; }
+[data-testid="stMainBlockContainer"] [class*="st-key-b_metric_"] [data-testid="stMetricLabel"] p { font-size: 14px; font-weight: 500; color: var(--nb-ink); }
+[data-testid="stMainBlockContainer"] [class*="st-key-b_metric_"] [data-testid="stMetricValue"],
+[data-testid="stMainBlockContainer"] [class*="st-key-b_metric_"] [data-testid="stMetricValue"] div { font-size: 15px !important; font-weight: 700; line-height: 1; }
+/* 검색 결과 책 줄: 카드 상자 대신 아래 선으로 나눈 목록 */
+[data-testid="stMainBlockContainer"] [class*="st-key-b_book_"] {
+  border: none !important; border-bottom: 1px solid var(--nb-rule) !important; border-radius: 0 !important;
+  background: transparent !important; box-shadow: none !important; padding: 0.9rem 0 1rem !important;
+}
+[class*="st-key-b_book_"] { --nb-book-cover-w: 84px; }
+@media (max-width: 640px) { [class*="st-key-b_book_"] { --nb-book-cover-w: 80px; } }
+[class*="st-key-b_book_"] > [data-testid="stLayoutWrapper"] > [data-testid="stHorizontalBlock"] { gap: 14px !important; }
+[data-testid="stMainBlockContainer"] a.nb-lib-link { color: var(--nb-ink); text-decoration-color: var(--nb-rule); }
+
+/* ---- v7 내 책장: 저장한 책 N권, 표지 3열 격자 (표지 위 오른쪽에 책갈피) ---- */
+[data-testid="stMainBlockContainer"] .nb7-count { font-size: 20px; line-height: 28px; font-weight: 700; margin: 0.25rem 0 0; }
+.nb7-count em { font-style: normal; color: var(--nb-accent); }
+[data-testid="stMainBlockContainer"] [data-testid="stHorizontalBlock"]:has([class*="st-key-b_tile_"]) { gap: 14px !important; flex-wrap: nowrap !important; }
+[data-testid="stMainBlockContainer"] [data-testid="stColumn"]:has([class*="st-key-b_tile_"]) { min-width: 0 !important; }
+[class*="st-key-b_tile_"] { position: relative; gap: 0.35rem !important; align-items: center; text-align: center; }
+[class*="st-key-b_tile_"] .nb-book-cover { aspect-ratio: 0.72; object-fit: cover; }
+[class*="st-key-b_tile_"] [class*="st-key-b_fav_"] { position: absolute !important; top: -6px; right: 2px; z-index: 3; width: auto !important; }
+[class*="st-key-b_tile_"] [class*="st-key-b_fav_"] button { width: 30px !important; min-width: 30px !important; height: 42px !important; min-height: 42px !important; }
+[class*="st-key-b_tile_"] .nb-book-title {
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden;
+  font-size: 16px !important; line-height: 21px !important; font-weight: 600 !important; min-height: 42px; text-align: center;
+}
+[class*="st-key-b_tile_"] .nb-status { height: 26px; font-size: 13px; }
+[class*="st-key-b_tile_"] [data-testid="stMarkdownContainer"] p { text-align: center; }
+
+/* ---- v7 도서 정보: 표지 양옆 덩굴, 책갈피 단추, 도서관 카드 ---- */
+[data-testid="stMainBlockContainer"] .nb-bookinfo-title { font-size: 22px !important; line-height: 30px !important; font-weight: 700; letter-spacing: -0.045em; }
+[data-testid="stMainBlockContainer"] .nb-bookinfo-meta { font-size: 14px; font-weight: 500; color: var(--nb-ink-soft); }
+[data-testid="stMainBlockContainer"] .nb-bookinfo-isbn { font-size: 13px; color: var(--nb-ink-soft); }
+.st-key-bi_page .nb-bookinfo-cover .nb-book-cover { width: 150px; }
+[data-testid="stMainBlockContainer"] .nb-bookinfo-fav,
+.st-key-bi_page .st-key-bk_fav_add [data-testid^="stBaseButton-"] {
+  border-radius: 26px !important; min-height: 50px; padding: 0 26px !important; font-size: 16px; font-weight: 600;
+  border: 1.5px solid var(--nb7-chip-line) !important; background: var(--nb7-card) !important; color: var(--nb-accent);
+}
+[data-testid="stMainBlockContainer"] .nb-bookinfo-fav-icon { width: 30px !important; height: 42px !important; flex: 0 0 30px !important; }
+
+/* ---- v7 나의 도서관: 순위 목록은 둥근 카드, 저장은 전체 폭 ---- */
+.st-key-s_save,
+.st-key-s_save [data-testid="stButton"],
+.st-key-s_save [data-testid^="stBaseButton-"] { width: 100% !important; }
+
+/* ---- v7 표지(앱 첫 화면): 테마 표지 그림 (--nb7-splash). 글자는 그림 위 로고만 ---- */
+.nb-cover { background: var(--nb7-splash) !important; }
+.nb-cover::before, .nb-cover::after { display: none !important; }
+.nb-cover-frame { border: none !important; box-shadow: none !important; background: none !important; }
+.nb-cover-frame > * { visibility: hidden; }
+
+.st-key-bi_page .st-key-bk_body::after { height: 5.5rem; margin: 0.5rem -1.25rem 0; align-self: stretch; }
+.st-key-bi_page .nb-bookinfo-cover::before { inset: -0.5rem -5.5rem -0.5rem; }
+@media (max-width: 34rem) { .st-key-bi_page .nb-bookinfo-cover::before { inset: -0.5rem -5rem -0.5rem; } }
+
+/* 내 책장 격자 칸은 표지 칸 규칙(표지 폭 고정)에 걸리지 않고 세 칸이 같은 폭 */
+[data-testid="stMainBlockContainer"] [data-testid="stHorizontalBlock"] > [data-testid="stColumn"]:has([class*="st-key-b_tile_"]) {
+  flex: 1 1 0 !important; width: auto !important; min-width: 0 !important;
+}
+/* 표지 사진 없는 책은 제목에 따라 네 가지 가죽 중 하나 (--nb7-cover-0~3: 붉은 가죽·한지·남색·전나무색) */
+[data-testid="stMainBlockContainer"] .nb-book-cover-none.nb-cover-v0 { background: var(--nb7-cover-0); color: var(--nb7-cover-0-ink); }
+[data-testid="stMainBlockContainer"] .nb-book-cover-none.nb-cover-v1 { background: var(--nb7-cover-1); color: var(--nb7-cover-1-ink); text-shadow: none; }
+[data-testid="stMainBlockContainer"] .nb-book-cover-none.nb-cover-v2 { background: var(--nb7-cover-2); color: var(--nb7-cover-2-ink); }
+[data-testid="stMainBlockContainer"] .nb-book-cover-none.nb-cover-v3 { background: var(--nb7-cover-3); color: var(--nb7-cover-3-ink); }
+[data-testid="stMainBlockContainer"] [class*="st-key-b_metric_"] [data-testid="stMetricValue"] { margin-left: 4px; }
+
+/* 머리 띠 제목의 첫 글자 장식(테마의 머리글자)은 띠 위에서 걷는다 */
+[data-testid="stMainBlockContainer"] [data-testid="stHeading"] h1::first-letter,
+[data-testid="stMainBlockContainer"] [data-testid="stHeading"] h1 span::first-letter {
+  border: none !important; background: none !important; padding: 0 !important; margin: 0 !important;
+  font-size: inherit !important; color: inherit !important; box-shadow: none !important; float: none !important;
+}
+/* 책 줄: 제목 → 서지 → 상태 줄(배지 + 도서관), 오른쪽 끝 책갈피 칸은 44px */
+.nb7-libline { display: flex; align-items: flex-start; gap: 6px; margin-top: 6px; font-size: 14px; font-weight: 500; line-height: 26px; color: var(--nb-ink-soft); }
+.nb7-libline .nb-status { flex: none; }
+[class*="st-key-b_book_"] [data-testid="stHorizontalBlock"] { flex-wrap: nowrap !important; }
+[class*="st-key-b_book_"] [data-testid="stColumn"]:has([class*="st-key-b_fav_"]) { flex: 0 0 44px !important; }
+[class*="st-key-b_book_"] [data-testid="stColumn"] [data-testid="stVerticalBlock"] { gap: 2px !important; }
+/* 홈 알림 카드: 상태 한 줄을 강조 배지처럼, 추천 이유는 두 줄까지 */
+[class*="st-key-i_card_"] [data-testid="stMarkdownContainer"] p:has(> strong:only-child) {
+  display: inline-block; padding: 2px 12px; border-radius: 14px; background: var(--nb-paper-deep); color: var(--nb-ink);
+  font-size: 14px; font-weight: 600;
+}
+[class*="st-key-i_card_"] [data-testid="stMarkdownContainer"] p:has(> strong:only-child) strong { color: inherit; }
+/* 하위 화면은 하단 메뉴 위에 테마 풍경 띠 (홈 제외). 짧은 화면도 종이가 화면 끝까지 */
+[data-testid="stMainBlockContainer"] { min-height: 100vh; position: relative; }
+[data-testid="stMainBlockContainer"]:not(:has(.st-key-nb_hero))::after {
+  display: block !important;
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 4rem;
+  height: 6rem;
+  background: var(--nb-bi-foot);
+  -webkit-mask: linear-gradient(transparent, rgba(0, 0, 0, 1) 35%);
+  mask: linear-gradient(transparent, rgba(0, 0, 0, 1) 35%);
+  pointer-events: none;
+  z-index: 0;
+}
+.st-key-bi_page .st-key-bk_body::after { display: none; }
+/* 내 책장 격자: 표지·제목·배지가 겹치지 않게 */
+[class*="st-key-b_tile_"] [data-testid="stMarkdownContainer"] { margin-bottom: 0 !important; }
+[class*="st-key-b_tile_"] [class*="st-key-b_link_"] { width: 100%; }
+.nb7-libline .nb7-libs { flex: 1 1 auto; min-width: 0; }
+[data-testid="stMainBlockContainer"]:not(:has(.st-key-nb_hero)) { padding-bottom: 11rem; }
+@media (max-width: 34rem) { [data-testid="stMainBlockContainer"]:not(:has(.st-key-nb_hero)) { padding-bottom: 11rem; } }
+/* 하위 화면 머리 = 홈 그림의 아랫부분 (그림 끝이 종이로 번짐). 높이는 그림 비율에 맞춰 화면 폭의 약 46% */
+[data-testid="stMainBlockContainer"] [data-testid="stElementContainer"]:has(> [data-testid="stHeading"] h1),
+[data-testid="stMainBlockContainer"] .st-key-bk_head { min-height: 0; aspect-ratio: 2.15; }
+[data-testid="stMainBlockContainer"] .st-key-bk_head [data-testid="stElementContainer"]:has(> [data-testid="stHeading"] h1) { aspect-ratio: auto; }
+.st-key-bi_page .nb-bookinfo-cover .nb-book-cover { box-shadow: 0 1px 1px rgba(0, 0, 0, 0.2), 4px 8px 14px rgba(0, 0, 0, 0.2), 12px 22px 34px rgba(0, 0, 0, 0.17) !important; }
+/* 테마별 버튼 모양 꾸밈(리본 끝 자르기 등)은 v7에서 걷고 둥근 단추 하나로 */
+[data-testid="stMainBlockContainer"] [data-testid^="stBaseButton-"] { clip-path: none !important; }
+[data-testid="stMainBlockContainer"] [data-testid^="stBaseButton-"]:not(.st-key-bk_back_btn *)::before,
+[data-testid="stMainBlockContainer"] [data-testid^="stBaseButton-"]::after { display: none !important; }
+.st-key-bk_head .st-key-bk_back_btn [data-testid="stButton"] { width: 44px; }
+[data-testid="stMainBlockContainer"] [data-testid="stBaseButton-primary"]:hover,
+[data-testid="stMainBlockContainer"] [data-testid="stBaseButton-primary"]:focus-visible { background: var(--nb-accent); filter: brightness(1.12); }
+
+/* ---- v7 다듬기: 시안과 같은 모양 ---- */
+/* 홈 알림: 상자 대신 시안의 책 줄 (아래 선으로 나눔), 추천 이유는 두 줄까지, 펼침은 작은 글자 줄 */
+[data-testid="stMainBlockContainer"] [class*="st-key-i_card_"] {
+  border: none !important; border-bottom: 1px solid var(--nb-rule) !important; border-radius: 0 !important;
+  background: transparent !important; box-shadow: none !important; padding: 0.75rem 0 1rem !important;
+}
+[class*="st-key-i_card_"] [data-testid="stMarkdownContainer"] p:has(> strong:first-child:not(:only-child)) {
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; color: var(--nb-ink-soft); font-size: 14px;
+}
+[class*="st-key-i_card_"] [data-testid="stMarkdownContainer"] p:has(> strong:first-child:not(:only-child)) strong { font-weight: 600; color: var(--nb-ink-soft); }
+[class*="st-key-i_card_"] [data-testid="stExpander"] details { border: none !important; background: transparent !important; }
+[class*="st-key-i_card_"] [data-testid="stExpander"] summary { padding: 0.25rem 0; min-height: 36px; }
+[class*="st-key-i_card_"] [data-testid="stExpander"] summary p { font-size: 14px !important; font-weight: 600; color: var(--nb7-title); }
+[class*="st-key-i_card_"] > [data-testid="stLayoutWrapper"]:has([data-testid="stExpander"]) { display: inline-flex; }
+/* 도서 정보: 도서관 칸은 둥근 종이 카드, 상태 배지는 다른 화면과 같게 */
+[data-testid="stMainBlockContainer"] .nb-bookinfo-lib {
+  border: 1px solid var(--nb-rule) !important; border-radius: 14px; background: var(--nb7-card); min-height: 64px; padding: 10px 14px 10px 16px;
+}
+[data-testid="stMainBlockContainer"] .nb-bookinfo-lib .nb-status { font-size: 14px; padding: 0 12px; height: 28px; }
+[data-testid="stMainBlockContainer"] .nb-bookinfo-lib-name { font-size: 16px; font-weight: 600; }
+[data-testid="stMainBlockContainer"] .nb-bookinfo-lib-dist { font-size: 14px; font-weight: 500; color: var(--nb-ink-soft); }
+[data-testid="stMainBlockContainer"] .nb-bookinfo-libs-title { font-size: 20px !important; line-height: 28px; font-weight: 700; color: var(--nb7-title) !important; text-align: left; }
+[data-testid="stMainBlockContainer"] .nb-bookinfo-libs-note { border-top: none; text-align: center; font-size: 13px; }
+/* 내 책장: 권수 칩 세 개를 같은 폭으로 (시안의 전체·대출 가능·대출 중 칩) */
+[data-testid="stMainBlockContainer"] [data-testid="stHorizontalBlock"]:has(.st-key-b_metric_available) { flex-wrap: nowrap !important; }
+[data-testid="stMainBlockContainer"] [data-testid="stHorizontalBlock"]:has(.st-key-b_metric_available) > [data-testid="stColumn"] { flex: 1 1 0 !important; }
+[data-testid="stMainBlockContainer"] [class*="st-key-b_metric_"] [data-testid="stMetric"] { justify-content: center; height: 44px; border-radius: 22px; }
+[data-testid="stMainBlockContainer"] .st-key-b_metric_available [data-testid="stMetric"] { background: var(--nb7-ok-bg); border-color: var(--nb7-ok-bg); }
+/* 시연용 사용자 바꾸기(사이드바) 버튼은 머리 그림을 가리지 않게 아주 작게 */
+[data-testid="stExpandSidebarButton"] { transform: scale(0.8); opacity: 0.4; }
+[class*="st-key-i_card_"] > [data-testid="stLayoutWrapper"] > [data-testid="stHorizontalBlock"] { margin-bottom: 8px; }
+[data-testid="stMainBlockContainer"] .nb7-count { margin-top: 0.75rem; }
+/* 내 책장 표지 칸의 도서관 줄: 배지 아래에 도서관 이름 (좁은 칸이라 세로로 쌓음) */
+.nb7-tile-libs { display: flex; flex-direction: column; align-items: center; gap: 6px; }
+.nb7-tile-libs .nb7-libline { flex-direction: column; align-items: center; gap: 2px; margin: 0; text-align: center; line-height: 20px; }
+.nb7-tile-libs .nb7-libs { font-size: 13px; font-weight: 500; word-break: keep-all; }
+
+/* ---- v7 다듬기 2 ---- */
+/* 개발용 사이드바(시연 사용자 바꾸기)는 열어도 본문·하단 탭을 밀지 않고 위에 덮인다 */
+[data-testid="stSidebar"] { position: fixed !important; left: 0; top: 0; bottom: 0; z-index: 999995; box-shadow: 8px 0 30px rgba(0, 0, 0, 0.3); }
+/* 홈 머리 간격: 질문 → 검색창 12px → 도서관 칩 12px */
+[data-testid="stMainBlockContainer"] .st-key-nb_hero { gap: 0 !important; }
+[data-testid="stMainBlockContainer"] .st-key-nb_hero h2.nb7-ask { margin: 4px 0 12px; }
+[data-testid="stMainBlockContainer"] .st-key-nb_hero .st-key-nb_loc { margin-top: 12px; }
+.st-key-nb_loc [data-testid="stPageLink"] a { height: 38px; }
+/* 고르기 펼친 목록: 종이 쪽지 대신 둥근 흰 카드, 항목은 둥근 줄 */
+[data-testid$="Dropdown"] {
+  background: var(--nb7-card) !important;
+  background-image: none !important;
+  border: 1px solid var(--nb-rule) !important;
+  border-radius: 14px !important;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.16), 0 2px 6px rgba(0, 0, 0, 0.08) !important;
+  padding: 6px !important;
+  margin-top: 6px;
+}
+[data-testid$="Dropdown"] [role="option"] { border-radius: 10px !important; min-height: 44px; padding: 0 12px !important; font-size: 16px; }
+[data-testid$="Dropdown"] [role="option"]:hover,
+[data-testid$="Dropdown"] [role="option"][data-focused="true"],
+[data-testid$="Dropdown"] [role="option"][data-focus-visible="true"] { background: var(--nb-paper-deep) !important; box-shadow: none !important; }
+[data-testid$="Dropdown"] [role="option"][aria-selected="true"] { color: var(--nb-accent) !important; background: transparent; }
+[data-testid="stMainBlockContainer"] [data-testid="stMultiSelect"] [data-tag] { background: var(--nb-paper-deep) !important; border: none !important; height: 30px; padding: 0 10px !important; }
+/* 권수 칩: 이름과 숫자를 한 줄 가운데에 같은 기준선으로 */
+[data-testid="stMainBlockContainer"] [class*="st-key-b_metric_"] [data-testid="stMetric"] { flex-direction: row !important; align-items: center !important; justify-content: center; gap: 6px; }
+[data-testid="stMainBlockContainer"] [class*="st-key-b_metric_"] [data-testid="stMetric"] > *,
+[data-testid="stMainBlockContainer"] [class*="st-key-b_metric_"] [data-testid="stMetric"] label,
+[data-testid="stMainBlockContainer"] [class*="st-key-b_metric_"] [data-testid="stMetricLabel"],
+[data-testid="stMainBlockContainer"] [class*="st-key-b_metric_"] [data-testid="stMetricValue"] {
+  margin: 0 !important; padding: 0 !important; min-height: 0 !important; height: auto !important; width: auto !important; line-height: 20px !important;
+}
+[data-testid="stMainBlockContainer"] [class*="st-key-b_metric_"] [data-testid="stMetricLabel"] p,
+[data-testid="stMainBlockContainer"] [class*="st-key-b_metric_"] [data-testid="stMetricValue"],
+[data-testid="stMainBlockContainer"] [class*="st-key-b_metric_"] [data-testid="stMetricValue"] div { font-size: 15px !important; line-height: 20px !important; }
+[data-testid="stMainBlockContainer"] [class*="st-key-b_metric_"] [data-testid="stMetricLabel"] p { font-weight: 500 !important; }
+[data-testid="stMainBlockContainer"] [class*="st-key-b_metric_"] [data-testid="stMetricValue"] div { font-weight: 700 !important; }
+/* 나의 도서관 순위 목록: 둥근 카드 안 줄, 순위는 작은 원, 이름 16/600, 단추는 둥근 회색 아이콘 */
+[class*="st-key-s_lib_row_"] { padding: 6px 0; min-height: 56px; justify-content: center; }
+[data-testid="stMainBlockContainer"] .nb-lib-rank {
+  display: inline-grid; place-items: center; width: 26px; height: 26px; margin-right: 10px; border-radius: 50%;
+  background: var(--nb-accent); color: var(--nb-accent-ink); font-size: 13px; font-weight: 700; vertical-align: 1px;
+}
+[data-testid="stMainBlockContainer"] .nb-lib-name { font-size: 16px; font-weight: 600; }
+[data-testid="stMainBlockContainer"] a.nb-lib-home { text-decoration: none; }
+[class*="st-key-s_lib_row_"] [data-testid^="stBaseButton-"] {
+  width: 36px !important; min-width: 36px !important; height: 36px !important; min-height: 36px !important;
+  border-radius: 50% !important; background-color: var(--nb-paper-deep) !important; background-size: 60% 60% !important;
+}
+[class*="st-key-s_lib_btns_"] { gap: 6px !important; }
+/* 이름 검색·근처 목록의 '등록'·'등록됨': 높이 34의 작은 알약, 줄 높이 52 */
+[class*="st-key-s_near_row_"], [class*="st-key-s_name_row_"], [class*="st-key-s_near_pick_"] { height: 52px; min-height: 52px; max-height: 52px; padding: 0 4px; }
+[class*="st-key-s_near_row_"] [data-testid^="stBaseButton-"],
+[class*="st-key-s_name_row_"] [data-testid^="stBaseButton-"],
+[class*="st-key-s_near_pick_"] [data-testid^="stBaseButton-"] {
+  height: 34px !important; min-height: 34px !important; border-radius: 17px !important; padding: 0 12px !important;
+}
+[class*="st-key-s_near_row_"] [data-testid^="stBaseButton-"] p,
+[class*="st-key-s_name_row_"] [data-testid^="stBaseButton-"] p,
+[class*="st-key-s_near_pick_"] [data-testid^="stBaseButton-"] p { font-size: 14px !important; }
+[class*="st-key-s_near_row_"] .nb-near-name, [class*="st-key-s_name_row_"] .nb-near-name { font-size: 15px; font-weight: 600; }
+.nb-near-dist { font-size: 14px; }
+/* 근처에서 찾기 지도: 둥근 카드 */
+[data-testid="stMainBlockContainer"] iframe[title="streamlit_folium.st_folium"] { border-radius: 16px; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.12); }
+
+/* ---- v7 다듬기 3: 정렬·목록·반경 ---- */
+/* 본문 스크롤 막대가 본문 폭만 줄여 하단 탭(화면 기준 가운데)과 어긋났다 → 양쪽에 같은 자리를 둬 가운데를 맞춤 */
+[data-testid="stMain"] { scrollbar-gutter: stable both-edges; }
+/* 근처·이름 검색 목록: 바깥 상자만 좌우 16px, 줄은 여백 없이 → 구분선·등록 단추 오른쪽 끝이 일렬 */
+.st-key-s_near_list, .st-key-s_name_list {
+  padding: 4px 16px !important; border-radius: 14px !important; border: 1px solid var(--nb-rule) !important; background: var(--nb7-card) !important;
+}
+[class*="st-key-s_near_row_"], [class*="st-key-s_name_row_"], [class*="st-key-s_near_pick_"] { padding: 0 !important; }
+[class*="st-key-s_near_row_"]:last-child, [class*="st-key-s_name_row_"]:last-child { border-bottom: none !important; }
+[class*="st-key-s_near_row_"] [data-testid="stColumn"]:last-child,
+[class*="st-key-s_name_row_"] [data-testid="stColumn"]:last-child,
+[class*="st-key-s_near_pick_"] [data-testid="stColumn"]:last-child { flex: 0 0 76px !important; }
+/* 반경 슬라이더: 굵은 둥근 막대 + 강조색 손잡이, 값은 손잡이 위 작은 알약 */
+[data-testid="stMainBlockContainer"] [data-testid="stSlider"] [role="group"] > div > div:first-child {
+  height: 6px !important; border-radius: 3px !important; background: var(--nb-paper-deep) !important;
+}
+[data-testid="stMainBlockContainer"] [data-testid="stSlider"] [role="slider"],
+[data-testid="stMainBlockContainer"] [data-testid="stSlider"] [role="group"] div[style*="translate(-50%"] {
+  width: 22px !important; height: 22px !important; border-radius: 50% !important;
+  background: var(--nb-accent) !important; box-shadow: 0 0 0 3px var(--nb7-card), 0 2px 6px rgba(0, 0, 0, 0.25) !important;
+}
+[data-testid="stMainBlockContainer"] [data-testid="stSliderThumbValue"] {
+  font-size: 13px !important; font-weight: 700; color: var(--nb-accent-ink) !important; background: var(--nb-accent);
+  padding: 1px 8px; border-radius: 10px; top: -30px !important;
+}
+[data-testid="stMainBlockContainer"] [data-testid="stSliderThumbValue"] p { color: var(--nb-accent-ink) !important; }
+[data-testid="stMainBlockContainer"] [data-testid="stSliderTickBar"] p { font-size: 12px; color: var(--nb-ink-soft); }
+/* 기준점 이름 칸과 반경 슬라이더: 아래 끝을 맞춤 */
+[data-testid="stMainBlockContainer"] [data-testid="stHorizontalBlock"]:has(.st-key-s_label_w):has(.st-key-s_radius_w) { align-items: flex-end !important; gap: 16px !important; }
+.st-key-s_radius_w { padding-bottom: 4px; }
+/* 근처 지도 상자: 액자 두 겹 대신 둥근 카드 */
+[data-testid="stMainBlockContainer"] .st-key-s_map_box { border: none !important; box-shadow: none !important; padding: 0 !important; outline: none !important; }
+[data-testid="stMainBlockContainer"] .st-key-s_map_box::before, [data-testid="stMainBlockContainer"] .st-key-s_map_box::after { display: none !important; }
+[data-testid="stMainBlockContainer"] .st-key-s_map_box iframe { border-radius: 16px; overflow: hidden; border: 1px solid var(--nb-rule) !important; }
+/* 순위 표시는 '1순위' 글자가 들어가는 작은 알약 */
+[data-testid="stMainBlockContainer"] .nb-lib-rank { width: auto; min-width: 26px; padding: 0 8px; border-radius: 13px; display: inline-flex; align-items: center; height: 24px; }
+/* 맨 위·맨 아래라 쓸 수 없는 ↑↓ 자리는 빈 동그라미 없이 비워 둠 */
+[class*="st-key-s_lib_row_"] [data-testid^="stBaseButton-"]:disabled { background-color: transparent !important; opacity: 0 !important; }
+/* 반경 값 알약이 '반경 (km)' 글자와 겹치지 않게 슬라이더 위에 자리 */
+.st-key-s_radius_w [data-testid="stSlider"] { padding-top: 18px; }
+[data-testid="stMainBlockContainer"] [data-testid="stSliderThumbValue"] { top: -28px !important; }
+/* 권수 칩: '대출 가능 6권'처럼 이름과 숫자 사이 한 칸 */
+[data-testid="stMainBlockContainer"] [class*="st-key-b_metric_"] [data-testid="stMetricValue"] { margin-left: 5px !important; }
+/* 반경 값은 손잡이 아래에 (위의 '반경 (km)' 글자와 겹치지 않게) */
+.st-key-s_radius_w [data-testid="stSlider"] { padding-top: 0; padding-bottom: 22px; }
+[data-testid="stMainBlockContainer"] .st-key-s_radius_w [data-testid="stSliderThumbValue"] { top: 30px !important; }
+/* 도서 정보 머리 줄: 테마별 옛 배치(제목을 한 줄 위로 올림 등)를 걷고 '뒤로 + 제목' 한 줄 */
+.st-key-bi_page .st-key-bk_head { flex-wrap: nowrap !important; flex-direction: row !important; }
+.st-key-bi_page .st-key-bk_head [data-testid="stElementContainer"]:has([data-testid="stHeading"]) { order: 0 !important; flex: 1 1 auto !important; width: auto !important; }
+.st-key-bi_page .st-key-bk_head [data-testid="stHeading"] h1 { padding: 0 !important; }
+/* 테마별 옛 카드 모양(꼬리표 자르기 등)은 v7 책 줄에서 걷음 (표지 왼쪽이 잘렸음) */
+[data-testid="stMainBlockContainer"] [class*="st-key-i_card_"],
+[data-testid="stMainBlockContainer"] [class*="st-key-i_approval_"] { clip-path: none !important; }
+/* 바닥 풍경 띠는 테마의 옛 본문 장식 위치(top 등)를 모두 걷고 맨 아래에만 */
+[data-testid="stMainBlockContainer"]:not(:has(.st-key-nb_hero))::after {
+  top: auto !important; left: 0 !important; right: 0 !important; bottom: 4rem !important; width: auto !important;
+  height: 6rem !important; transform: none !important; opacity: 1 !important; border: none !important;
+}
+/* 도서 정보 머리 줄 (테마 CSS보다 우선) */
+[data-testid="stMainBlockContainer"] .st-key-bi_page .st-key-bk_head { flex-wrap: nowrap !important; flex-direction: row !important; }
+[data-testid="stMainBlockContainer"] .st-key-bi_page .st-key-bk_head [data-testid="stElementContainer"]:has([data-testid="stHeading"]) { order: 0 !important; flex: 1 1 auto !important; width: auto !important; }
+[data-testid="stMainBlockContainer"] .st-key-bi_page .st-key-bk_head [data-testid="stHeading"] h1 { padding: 0 !important; }
+[data-testid="stMainBlockContainer"] .st-key-bk_head .st-key-bk_back_btn button::before {
+  flex: 0 0 28px !important; width: 28px !important; height: 28px !important; display: block !important;
+  filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.45));
+}
+
+/* ======================================================================
+   v7 디자인 시스템 (마지막 층: 위 규칙들을 정리해 덮음)
+   간격 4 · 8 · 12 · 16 · 20 · 24 · 32 / 좌우 여백 20 / 카드 모서리 16, 안쪽 16, 테두리 1px 괘선
+   섹션: 위 32(= 틈 12 + 제목 위 20), 제목 아래 설명 4, 설명 아래 내용 12 / 왼쪽 굵은 선 장식은 쓰지 않음
+   ====================================================================== */
+[data-testid="stMainBlockContainer"] > [data-testid="stVerticalBlock"],
+[data-testid="stMainBlockContainer"] .st-key-bi_page,
+[data-testid="stMainBlockContainer"] .st-key-bk_body { gap: 12px !important; }
+[data-testid="stMainBlockContainer"] [data-testid="stHeading"] h2 { margin: 20px 0 0 !important; padding: 0 !important; }
+/* 제목 칸의 Streamlit 음수 아래 여백을 없애 제목·설명·내용이 겹치지 않게, 제목 아래 설명은 4px */
+[data-testid="stMainBlockContainer"] [data-testid="stHeading"],
+[data-testid="stMainBlockContainer"] [data-testid="stHeading"] [data-testid="stMarkdownContainer"],
+[data-testid="stMainBlockContainer"] [data-testid="stHeadingWithActionElements"] { margin-bottom: 0 !important; }
+[data-testid="stMainBlockContainer"] [data-testid="stElementContainer"]:has([data-testid="stHeading"] h2) + [data-testid="stElementContainer"]:has([data-testid="stCaptionContainer"]) { margin-top: -8px; }
+[data-testid="stMainBlockContainer"] [data-testid="stCaptionContainer"] p { margin: 0; }
+
+/* 안내·오류 상자: 왼쪽 굵은 선 없이 둥근 카드. 아이콘은 숨김 */
+[data-testid="stMainBlockContainer"] [data-testid="stAlertContainer"] {
+  border: 1px solid var(--nb-rule) !important;
+  border-left: 1px solid var(--nb-rule) !important;
+  border-radius: 16px !important;
+  background: var(--nb7-card) !important;
+  padding: 16px !important;
+  box-shadow: none !important;
+}
+[data-testid="stMainBlockContainer"] [data-testid="stAlertContainer"]::before,
+[data-testid="stMainBlockContainer"] [data-testid="stAlertContainer"]::after { display: none !important; }
+[data-testid="stMainBlockContainer"] [data-testid="stAlertContainer"] [data-testid="stIconMaterial"],
+[data-testid="stMainBlockContainer"] [data-testid="stAlertContainer"] [data-testid^="stAlertDynamicIcon"] { display: none !important; }
+[data-testid="stMainBlockContainer"] [data-testid="stAlertContainer"] p { font-size: 15px; line-height: 1.6; }
+/* 안내(빈 화면): 가운데 맞춘 카드 + 테마 그림(펼친 책) */
+[data-testid="stMainBlockContainer"] [data-testid="stAlert"]:has([data-testid="stAlertContentInfo"]) [data-testid="stAlertContainer"] {
+  text-align: center;
+  padding: 92px 20px 20px !important;
+  background: var(--nb7-empty) center 16px / auto 68px no-repeat, var(--nb7-card) !important;
+}
+[data-testid="stMainBlockContainer"] [data-testid="stAlert"]:has([data-testid="stAlertContentInfo"]) p { color: var(--nb-ink-soft); text-align: center; }
+/* 오류·주의: 옅은 붉은 카드 */
+[data-testid="stMainBlockContainer"] [data-testid="stAlert"]:has([data-testid="stAlertContentError"]) [data-testid="stAlertContainer"],
+[data-testid="stMainBlockContainer"] [data-testid="stAlert"]:has([data-testid="stAlertContentWarning"]) [data-testid="stAlertContainer"] {
+  background: var(--nb7-error-bg) !important; border-color: var(--nb7-error-line) !important;
+}
+/* 성공: 옅은 초록 카드 */
+[data-testid="stMainBlockContainer"] [data-testid="stAlert"]:has([data-testid="stAlertContentSuccess"]) [data-testid="stAlertContainer"] {
+  background: var(--nb7-ok-bg) !important; border-color: transparent !important;
+}
+
+/* 접기(판단 기록·알리지 않은 책 등): 같은 카드, 제목 16/600, 펼친 안은 16 여백 */
+[data-testid="stMainBlockContainer"] [data-testid="stExpander"] details { border-radius: 16px !important; overflow: hidden; }
+[data-testid="stMainBlockContainer"] [data-testid="stExpander"] summary { min-height: 52px; padding: 0 16px !important; }
+[data-testid="stMainBlockContainer"] [data-testid="stExpander"] summary p { font-size: 16px !important; font-weight: 600 !important; }
+[data-testid="stMainBlockContainer"] [data-testid="stExpanderDetails"] { padding: 4px 16px 16px !important; }
+[data-testid="stMainBlockContainer"] [data-testid="stExpanderDetails"] p { font-size: 15px; }
+[data-testid="stMainBlockContainer"] [data-testid="stExpanderDetails"] hr { border-top: 1px solid var(--nb-rule) !important; margin: 12px 0; }
+/* 승인 대기 카드: 같은 카드 모양 (테마의 끈·띠 장식은 걷음) */
+[data-testid="stMainBlockContainer"] [class*="st-key-i_approval_"] {
+  border: 1px solid var(--nb-rule) !important; border-radius: 16px !important; background: var(--nb7-card) !important; padding: 16px !important;
+}
+/* 도서 정보·도서관 카드 등 남아 있던 왼쪽 굵은 선 정리 */
+[data-testid="stMainBlockContainer"] .nb-bookinfo-lib,
+[data-testid="stMainBlockContainer"] .nb-bookinfo-lib-available,
+[data-testid="stMainBlockContainer"] .nb-bookinfo-lib-on_loan,
+[data-testid="stMainBlockContainer"] .nb-bookinfo-lib-unknown { border-left: 1px solid var(--nb-rule) !important; }
+[data-testid="stMainBlockContainer"] pre { border-left: none !important; border-radius: 12px !important; }
+
+/* 내 책장 표지 칸: 제목 아래 상태 배지, 도서관은 한 줄에 하나 */
+[class*="st-key-b_tile_"] .nb7-tile-libs .nb7-libs { line-height: 20px; color: var(--nb-ink-soft); }
+[class*="st-key-b_tile_"] .nb7-tile-libs a.nb-lib-link { color: var(--nb-ink); text-decoration: none; border-bottom: 1px solid var(--nb-rule); }
+
+/* 표지(첫 화면) 무대: 앱과 같은 폭의 휴대폰 화면, 책상은 테마 그림. 표지를 넘기면 홈 머리 그림이 보이는 첫 쪽 */
+.nb-cover-stage { --nb-book-w: min(100vw, 30rem); background: var(--nb7-desk) !important; }
+.nb-book { aspect-ratio: auto !important; height: min(100dvh, calc(var(--nb-book-w) * 2.165)); }
+.nb-first-page {
+  justify-content: flex-start !important;
+  padding-top: calc(var(--nb-book-w) * 0.75 + 24px);
+  gap: 8px !important;
+  background: var(--nb7-home), var(--nb-paper) !important;
+  background-size: 100% auto !important;
+  background-position: center top !important;
+  background-repeat: no-repeat !important;
+}
+.nb-first-page::before, .nb-first-page::after { display: none !important; }
+.nb-first-title {
+  width: 140px; height: 50px; font-size: 0 !important; color: transparent !important;
+  background: var(--nb7-wordmark) center / contain no-repeat;
+}
+.st-key-none { display: none; }
+.nb-first-line { font-size: 15px !important; color: var(--nb-ink-soft) !important; }
+[data-testid="stMainBlockContainer"] [data-testid="stCaptionContainer"] { margin-bottom: 4px; }
+/* 테마별 옛 종이 테두리(안쪽 선·왼쪽 선)는 걷음: 페이지 가장자리에 세로줄이 보였음 */
+[data-testid="stMainBlockContainer"] { border: none !important; outline: none !important; }
+/* 도서 정보 뒤로: 옛 화살표 그림(글자 앞 ::before)은 숨기고 v7 화살표 하나만 */
+.st-key-bi_page .st-key-bk_back_btn button p::before { display: none !important; }
+/* 도서관 이름이 글자 중간에서 끊기지 않게 (쉼표 뒤에서만 줄바꿈) */
+.nb7-libs { overflow-wrap: normal !important; word-break: keep-all !important; }
+
+/* ======================================================================
+   v7 다듬기 4: 이음새·배경 강조·환경설정·목록 (프론트만)
+   ====================================================================== */
+/* 홈 머리·하위 머리 그림의 아래 끝 → 종이색으로 번짐 (색 차이 띠 없앰) */
+[data-testid="stMainBlockContainer"] .st-key-nb_hero { position: relative; isolation: isolate; }
+[data-testid="stMainBlockContainer"] .st-key-nb_hero::after {
+  content: ""; position: absolute; left: 0; right: 0; bottom: -1px; height: 64px; background: var(--nb7-fade); z-index: -1; pointer-events: none;
+}
+[data-testid="stMainBlockContainer"] [data-testid="stElementContainer"]:has(> [data-testid="stHeading"] h1)::before,
+[data-testid="stMainBlockContainer"] .st-key-bk_head::before { left: 0; right: 0; bottom: -1px; height: 56px; }
+
+/* 넓은 화면: 책상 그림 가장자리 눌림 + 종이 그림자 + 떠 있는 둥근 하단 탭 */
+.stApp, [data-testid="stAppViewContainer"] { background: var(--nb7-vignette), var(--nb7-desk); }
+@media (min-width: 34.01rem) {
+  [data-testid="stMainBlockContainer"] {
+    margin-top: 28px;
+    border-radius: 28px 28px 0 0;
+    box-shadow: 0 30px 80px rgba(0, 0, 0, 0.45), 0 0 0 1px rgba(0, 0, 0, 0.12);
+  }
+  .st-key-nb_tabbar {
+    bottom: 16px !important;
+    width: min(calc(100vw - 32px), calc(30rem - 32px)) !important;
+    border-radius: 22px;
+    border: 1px solid var(--nb-rule);
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.28) !important;
+    padding: 4px !important;
+  }
+  .st-key-nb_tabbar [data-testid="stPageLink"] a { height: 56px; }
+  [data-testid="stMainBlockContainer"]:not(:has(.st-key-nb_hero))::after { bottom: 5.5rem !important; }
+}
+
+/* 첫 화면 문구: 그림 위에서도 읽히게 */
+.nb-first-line { color: var(--nb7-hero-ink) !important; text-shadow: var(--nb7-head-shadow); font-weight: 600; }
+
+/* 내 책 고르기: 라디오 대신 테마 그림 카드 2×2 (그림 → 이름 → 한 줄 설명, 고른 카드는 강조색 테두리)
+   구조: radiogroup > div(한 칸) > label[stRadioOption](동그라미 + 이름) + stRadioCaption */
+.st-key-s_theme [role="radiogroup"] {
+  display: grid !important; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px !important;
+}
+.st-key-s_theme [role="radiogroup"] > div {
+  position: relative; display: flex; flex-direction: column; margin: 0 !important; padding: 0 0 12px;
+  border: 1.5px solid var(--nb-rule); border-radius: 16px; overflow: hidden; background: var(--nb7-card); min-width: 0;
+}
+.st-key-s_theme [role="radiogroup"] > div::before {
+  content: ""; display: block; aspect-ratio: 16 / 10; background: center 30% / cover no-repeat; pointer-events: none;
+}
+.st-key-s_theme [role="radiogroup"] > div:nth-child(1)::before { background-image: url("/app/static/nb/manuscript/home-header.webp"); }
+.st-key-s_theme [role="radiogroup"] > div:nth-child(2)::before { background-image: url("/app/static/nb/seonjang/home-header.webp"); }
+.st-key-s_theme [role="radiogroup"] > div:nth-child(3)::before { background-image: url("/app/static/nb/passport/home-header.webp"); }
+.st-key-s_theme [role="radiogroup"] > div:nth-child(4)::before { background-image: url("/app/static/nb/giftwrap/home-header.webp"); }
+/* 칸 전체가 눌리게: label을 카드 크기로 덮고, 동그라미는 그림 오른쪽 위 */
+.st-key-s_theme [data-testid="stRadioOption"] { position: static !important; margin: 10px 12px 2px !important; padding: 0 !important; min-width: 0; }
+.st-key-s_theme [data-testid="stRadioOption"]::after { content: ""; position: absolute; inset: 0; z-index: 1; }
+.st-key-s_theme [data-testid="stRadioOption"] > div > div:first-child {
+  position: absolute; top: 8px; right: 8px; margin: 0 !important; z-index: 2; box-shadow: 0 1px 4px rgba(0, 0, 0, 0.3);
+}
+.st-key-s_theme [data-testid="stRadioOption"] p { font-size: 15px; font-weight: 700; line-height: 1.3; margin: 0; word-break: keep-all; }
+.st-key-s_theme [data-testid="stRadioCaption"] { margin: 0 12px !important; padding: 0 !important; }
+.st-key-s_theme [data-testid="stRadioCaption"] p { font-size: 12.5px !important; line-height: 1.45; color: var(--nb-ink-soft); word-break: keep-all; margin: 0; }
+.st-key-s_theme [role="radiogroup"] > div:has(input:checked) { border-color: var(--nb-accent); box-shadow: 0 0 0 1.5px var(--nb-accent); }
+
+/* 알림 강도: 세 칸 카드, 설명을 늘 보이게 (예전엔 마우스를 올려야 보였음) */
+.st-key-s_alert [role="radiogroup"] { display: grid !important; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px !important; }
+.st-key-s_alert [role="radiogroup"] > div {
+  position: relative; display: flex; flex-direction: column; gap: 4px; margin: 0 !important;
+  padding: 12px; border: 1.5px solid var(--nb-rule); border-radius: 14px; background: var(--nb7-card); min-width: 0;
+}
+.st-key-s_alert [data-testid="stRadioOption"] { position: static !important; margin: 0 !important; padding: 0 !important; }
+.st-key-s_alert [data-testid="stRadioOption"]::after { content: ""; position: absolute; inset: 0; z-index: 1; }
+.st-key-s_alert [role="radiogroup"] > div:has(input:checked) { border-color: var(--nb-accent); box-shadow: 0 0 0 1px var(--nb-accent); }
+.st-key-s_alert [data-testid="stRadioOption"] p { font-size: 15px; font-weight: 700; }
+.st-key-s_alert [role="radiogroup"] > div [data-testid="stRadioCaption"],
+.st-key-s_alert [role="radiogroup"] > div:hover [data-testid="stRadioCaption"] {
+  display: block !important; position: static !important; margin: 0 !important; padding: 0 !important;
+  background: none !important; border: none !important; box-shadow: none !important; transform: none !important; opacity: 1 !important; width: auto !important;
+}
+.st-key-s_alert [data-testid="stRadioCaption"] p { font-size: 12.5px !important; line-height: 1.45; color: var(--nb-ink-soft); white-space: normal; word-break: keep-all; margin: 0; }
+.st-key-s_appr_row { justify-content: flex-start !important; gap: 20px !important; }
+
+/* 알리지 않은 책: 한 건 = 작은 꼬리표 줄 + '이름 / 값' 줄, 건 사이만 얇은 선 */
+[class*="st-key-i_quiet_"] { padding: 12px 0; border-bottom: 1px solid var(--nb-rule); gap: 6px !important; }
+[class*="st-key-i_quiet_"]:last-child { border-bottom: none; padding-bottom: 0; }
+[class*="st-key-i_quiet_"] [data-testid="stElementContainer"]:first-child p { font-size: 13px !important; color: var(--nb-ink-soft); }
+[class*="st-key-i_quiet_"] [data-testid="stElementContainer"]:first-child p strong {
+  display: inline-block; padding: 1px 8px; border-radius: 10px; background: var(--nb-paper-deep); color: var(--nb-ink); font-size: 12.5px;
+}
+[class*="st-key-i_quiet_"] [data-testid="stElementContainer"]:last-child p { margin: 0 0 6px !important; font-size: 14px !important; line-height: 1.55; }
+[class*="st-key-i_quiet_"] [data-testid="stElementContainer"]:last-child p strong {
+  display: block; font-size: 12px; font-weight: 600; color: var(--nb-ink-soft); margin-bottom: 1px;
+}
+[class*="st-key-i_card_"] [data-testid="stExpanderDetails"] p strong { color: var(--nb-ink-soft); font-size: 13px; }
+
+/* 목록 스크롤 막대: 얇고 둥근 테마색 */
+.st-key-s_near_list, .st-key-s_name_list, [data-testid="stMainBlockContainer"] [data-testid="stVerticalBlock"][style*="overflow"] {
+  scrollbar-width: thin; scrollbar-color: var(--nb-rule) transparent;
+}
+.st-key-s_near_list::-webkit-scrollbar, .st-key-s_name_list::-webkit-scrollbar { width: 6px; }
+.st-key-s_near_list::-webkit-scrollbar-thumb, .st-key-s_name_list::-webkit-scrollbar-thumb { background: var(--nb-rule); border-radius: 3px; }
+
+/* 등록(할 수 있음) = 강조색 테두리·글자 / 등록됨 = 테두리 없는 옅은 초록 + 체크 */
+[class*="_add_"] [data-testid^="stBaseButton-"] { border: 1.5px solid var(--nb-accent) !important; background: var(--nb7-card) !important; }
+[class*="_add_"] [data-testid^="stBaseButton-"] p { color: var(--nb-accent) !important; font-weight: 700 !important; }
+[class*="_add_"] [data-testid^="stBaseButton-"]:hover { background: var(--nb-accent) !important; }
+[class*="_add_"] [data-testid^="stBaseButton-"]:hover p { color: var(--nb-accent-ink) !important; }
+[class*="_done_"] [data-testid^="stBaseButton-"] { border: none !important; background: var(--nb7-ok-bg) !important; opacity: 1 !important; }
+[class*="_done_"] [data-testid^="stBaseButton-"] p { color: var(--nb-ok) !important; font-weight: 600 !important; }
+[class*="_done_"] [data-testid^="stBaseButton-"] p::before { content: "\2713\00a0"; }
+
+/* 이름 검색·근처 찾기 탭: 고른 칸 그림자·아래 선 없이, 순위 목록 끝 선도 없음 */
+[data-testid="stMainBlockContainer"] [data-testid="stTab"][data-selected="true"],
+[data-testid="stMainBlockContainer"] [data-testid="stTab"][aria-selected="true"] { box-shadow: none !important; border: 1px solid var(--nb-rule) !important; }
+[data-testid="stMainBlockContainer"] [data-testid="stTab"] > div:not([data-testid]) { display: none !important; }
+[class*="st-key-s_lib_row_"]:last-of-type { border-bottom: none !important; }
+
+/* 내 책장 표지 칸: 표지 글자가 책갈피에 가리지 않게, 제목·배지·도서관 간격 8 */
+[class*="st-key-b_tile_"] .nb-book-cover-none { padding-right: 26%; }
+[class*="st-key-b_tile_"] { gap: 8px !important; }
+[class*="st-key-b_tile_"] [class*="st-key-b_link_"] { height: auto !important; min-height: 0 !important; }
+[class*="st-key-b_tile_"] .nb-book-title { min-height: 0 !important; }
+
+/* 내 책장 정리: 권수 제목 ↔ 요약 칩 간격, 칩 높이, 제목은 두 줄 고정 높이(칸마다 배지 줄이 맞게)·단어 단위 줄바꿈 */
+.nb7-count { margin: 0 0 12px !important; }
+[data-testid="stMainBlockContainer"] [data-testid="stHorizontalBlock"]:has([data-testid="stMetric"]) { margin-bottom: 8px; }
+[data-testid="stMainBlockContainer"] [data-testid="stMetric"] { min-height: 44px !important; padding-top: 0 !important; padding-bottom: 0 !important; }
+[class*="st-key-b_tile_"] .nb-book-title {
+  display: -webkit-box !important; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+  word-break: keep-all; line-height: 1.35; height: auto; font-size: 15px;
+}
+[class*="st-key-b_tile_"] .nb7-tile-libs { gap: 4px; font-size: 13px; line-height: 1.5; }
+[class*="st-key-b_tile_"] .nb7-tile-libs a { text-underline-offset: 3px; }
+.st-key-s_alert [role="radiogroup"] { align-items: stretch !important; }
+.st-key-s_alert [role="radiogroup"] > div { height: 100%; box-sizing: border-box; }
+
+/* 내 책장 칸 세로 리듬: 표지 →(10) 제목 →(6) 배지·도서관. 제목 칸은 글자 높이만큼만 */
+[class*="st-key-b_tile_"] { gap: 6px !important; }
+[class*="st-key-b_tile_"] > [data-testid="stLayoutWrapper"]:first-child { margin-bottom: 4px; }
+[class*="st-key-b_tile_"] [class*="st-key-b_link_title_"],
+[class*="st-key-b_tile_"] [class*="st-key-b_link_title_"] [data-testid="stElementContainer"],
+[class*="st-key-b_tile_"] [class*="st-key-b_link_title_"] [data-testid="stMarkdown"] { height: auto !important; min-height: 0 !important; }
+[class*="st-key-b_tile_"] [class*="st-key-b_link_title_"] p { margin: 0 !important; }
+[class*="st-key-b_tile_"] .nb7-tile-libs p { margin: 0 !important; }
+
+/* 홈: 머리 그림이 끝나고 첫 제목(알림)까지 빈 종이가 길게 남지 않게 */
+[data-testid="stLayoutWrapper"]:has(> .st-key-nb_hero) { margin-bottom: -20px; }
+[data-testid="stLayoutWrapper"]:has(> .st-key-nb_hero) + [data-testid="stElementContainer"] h2 { margin-top: 0 !important; }
+/* 제목 옆 '전체 보기' 같은 링크는 제목 글자와 같은 줄 가운데에 */
+[data-testid="stMainBlockContainer"] [data-testid="stHorizontalBlock"]:has(h2) { align-items: center !important; }
+[data-testid="stMainBlockContainer"] [data-testid="stHorizontalBlock"]:has(h2) h2 { margin: 0 !important; }
+
+/* ======================================================================
+   v7 다듬기 6: 도서 정보 표지 가운데, 선택 카드(테마·알림 강도) 체크 배지, 먼저 물어볼 일 목록,
+   고르기 칸 아이콘, 알리지 않은 책 기록 상자, 홈 로고 줄
+   ====================================================================== */
+/* 도서 정보: 표지 상자 안에서 표지를 가운데로 (상자는 가운데였지만 표지가 왼쪽에 붙어 있었음) */
+.nb-bookinfo-cover { display: flex !important; justify-content: center; }
+.nb-bookinfo-cover > .nb-book-cover { margin: 0 auto !important; }
+
+/* 테마·알림 강도 카드: 라디오 동그라미 대신, 고른 카드에만 오른쪽 위 체크 배지 */
+.st-key-s_theme [data-testid="stRadioOption"] > div > div:first-child,
+.st-key-s_alert [data-testid="stRadioOption"] > div > div:first-child { display: none !important; }
+.st-key-s_theme [role="radiogroup"] > div:has(input:checked)::after,
+.st-key-s_alert [role="radiogroup"] > div:has(input:checked)::after {
+  content: "\2713"; position: absolute; top: 8px; right: 8px; z-index: 2; width: 22px; height: 22px; border-radius: 50%;
+  background: var(--nb-accent); color: var(--nb-accent-ink); font: 700 13px/22px var(--nb-font-body, sans-serif); text-align: center;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.25);
+}
+.st-key-s_theme [role="radiogroup"] > div:not(:has(input:checked)) { opacity: 0.92; }
+.st-key-s_theme [role="radiogroup"] > div:not(:has(input:checked)):hover,
+.st-key-s_alert [role="radiogroup"] > div:not(:has(input:checked)):hover { border-color: var(--nb-accent); opacity: 1; }
+/* 알림 강도: 세 칸 모두 같은 너비·높이, 이름과 설명 왼쪽 정렬 */
+.st-key-s_alert,
+.st-key-s_alert [data-testid="stRadio"],
+.st-key-s_alert [data-testid="stRadio"] > div,
+.st-key-s_alert [role="radiogroup"] { width: 100% !important; }
+.st-key-s_alert [role="radiogroup"] > div { width: auto !important; justify-content: flex-start !important; padding: 14px 12px !important; }
+.st-key-s_alert [data-testid="stRadioOption"] { justify-content: flex-start !important; }
+.st-key-s_alert [data-testid="stRadioCaption"] { padding-right: 18px !important; }
+
+/* 먼저 물어볼 일: 한 줄 카드 세 개 (체크 + 이름, 아래 설명) */
+.st-key-s_appr_row { display: flex !important; flex-direction: column !important; gap: 8px !important; justify-content: flex-start !important; }
+.st-key-s_appr_row > * { width: 100% !important; }
+[class*="st-key-s_appr_item_"] {
+  gap: 2px !important; padding: 12px 14px; border: 1.5px solid var(--nb-rule); border-radius: 14px; background: var(--nb7-card);
+}
+[class*="st-key-s_appr_item_"] [data-testid="stCheckbox"] p { font-weight: 700; font-size: 15px; }
+[class*="st-key-s_appr_item_"] [data-testid="stCaptionContainer"] { padding-left: 30px; }
+[class*="st-key-s_appr_item_"] [data-testid="stCaptionContainer"] p { margin: 0 !important; font-size: 13px !important; }
+
+/* 고르기 칸(대주제·제외할 주제) 아이콘: 검은 '모두 지우기' 동그라미 대신 옅은 ×, 열기 화살표는 옅은 잉크색 */
+[data-testid="stMultiSelect"] button[aria-label="Clear all"] svg { display: none !important; }
+[data-testid="stMultiSelect"] button[aria-label="Clear all"]::before {
+  content: "\00d7"; display: block; width: 22px; height: 22px; font: 400 20px/22px var(--nb-font-body, sans-serif); color: var(--nb-ink-soft); text-align: center;
+}
+[data-testid="stMultiSelect"] button[aria-label="Clear all"] { opacity: 0.6; background: none !important; border: none !important; }
+[data-testid="stMultiSelect"] button[aria-label="Clear all"]:hover { opacity: 0.9; }
+[data-testid="stMultiSelect"] button[aria-label="Open"] svg,
+[data-testid="stMultiSelect"] button[aria-label="Open"] svg path,
+[data-testid="stSelectbox"] svg, [data-testid="stSelectbox"] svg path { color: var(--nb-ink-soft) !important; }
+[data-testid="stMultiSelect"] [data-tag] button svg { fill: var(--nb-ink-soft) !important; }
+[data-testid="stMultiSelect"] [data-tag] button:hover svg { fill: var(--nb-ink) !important; }
+
+/* 알리지 않은 책: 판단 기록은 옅은 상자 안에 '이름 | 내용' 두 칸 */
+[class*="st-key-i_quiet_"] [data-testid="stElementContainer"]:last-child [data-testid="stMarkdownContainer"] {
+  padding: 12px 14px; border-radius: 12px; background: var(--nb-paper-deep);
+}
+[class*="st-key-i_quiet_"] [data-testid="stElementContainer"]:last-child p {
+  display: grid; grid-template-columns: 76px minmax(0, 1fr); column-gap: 8px; margin: 0 0 6px !important;
+}
+[class*="st-key-i_quiet_"] [data-testid="stElementContainer"]:last-child p:last-child { margin-bottom: 0 !important; }
+[class*="st-key-i_quiet_"] [data-testid="stElementContainer"]:last-child p strong { margin: 0; padding-top: 1px; }
+[class*="st-key-i_quiet_"] [data-testid="stElementContainer"]:last-child ul { margin: -2px 0 6px 84px !important; font-size: 13px; }
+
+/* 홈 로고 줄: 로고와 질문 사이를 띄우고, 질문은 조금 작고 부드럽게, 톱니는 로고 높이 가운데 */
+[data-testid="stMainBlockContainer"] .st-key-nb_hero_bar { align-items: center !important; }
+[data-testid="stMainBlockContainer"] .st-key-nb_hero h2.nb7-ask { margin: 12px 0 14px !important; font-size: 19px !important; font-weight: 600 !important; letter-spacing: -0.01em; }

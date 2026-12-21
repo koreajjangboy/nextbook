@@ -14,3 +14,7 @@ primaryColor = "#8c2a1b"
 backgroundColor = "#efe2c4"
 secondaryBackgroundColor = "#e2cfa6"
 textColor = "#2b1d13"
+
+[server]
+# v7 디자인 그림(app/static/nb/)을 /app/static/nb/... 주소로 제공
+enableStaticServing = true
