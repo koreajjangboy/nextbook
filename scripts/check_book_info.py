@@ -237,7 +237,6 @@ def check_states_and_distance() -> None:
     assert "라 도서관" not in text and "소장 안 함" not in text
     assert text.count(OK) == 2 and text.count(BUSY) == 1 and text.count(UNKNOWN) == 1
     assert '<a class="nb-lib-link" href="https://na.example.kr" target="_blank" rel="noopener">나 도서관</a>' in text
-    assert f'<p class="nb-bookinfo-libs-note">{book_info.LIBS_NOTE}</p>' in text
     new_h = calls["holding"][before["holding"]:]
     new_e = calls["exists"][before["exists"]:]
     assert sorted(new_h) == [(MIX, 11), (MIX, 31)], new_h
@@ -252,11 +251,10 @@ def check_states_and_distance() -> None:
     rows = lib_rows(text_of(at))
     assert rows == [("가 도서관", "on_loan", "1.1")], rows
     assert lib_calls() - start == 2 + 3, ("소장 목록 2지역 + L1·L2(지역 실패)·L5(지역 모름) 직접", lib_calls() - start)
-    # 어디에도 없음 → 안내 문구, 도장 없음, 전날 기준 안내는 그대로
+    # 어디에도 없음 → 안내 문구, 도장 없음
     at = open_direct(NONE)
     text = text_of(at)
     assert f'<p class="nb-bookinfo-libs-none">{book_info.NONE_HELD}</p>' in text and "nb-status" not in text
-    assert book_info.LIBS_NOTE in text
     # 기준점 없음 → 거리 숨김
     reset(home_point=None)
     with mock.patch.object(library_store, "library_points", return_value=POINTS) as pts:
@@ -391,6 +389,7 @@ def main() -> None:
              mock.patch.object(library_api, "libraries_holding_book", fake_holding), \
              mock.patch.object(library_api, "book_exists", fake_exists), \
              mock.patch.object(library_api, "book_detail", fake_detail), \
+             mock.patch.object(library_api, "cover_url", lambda isbn13: ""), \
              mock.patch.object(library_store, "library_regions", return_value=REGIONS), \
              mock.patch.object(library_store, "library_homepages", return_value=HOMEPAGES), \
              mock.patch.object(library_store, "library_points", return_value={}), \

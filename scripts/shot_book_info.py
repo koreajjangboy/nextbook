@@ -1,14 +1,14 @@
 """도서 정보 페이지(U-11 Step 2 윗부분, Step 3 주 이용 도서관 목록)를 실제 브라우저(Playwright, Edge)로
 네 경우 × 두 폭 × 테마로 찍고 배치를 잰다.
-Step 3: 소제목·전날 기준 안내가 있는지, 도서관 칸·상태 도장이 본문 안에 있는지. 거리는 demo 기준점과
+Step 3: 소제목이 있는지, 도서관 칸·상태 도장이 본문 안에 있는지. 거리는 demo 기준점과
 실제 도서관 좌표(public.libraries에서 읽기만 해 임시 스키마에 복사).
 
 네 경우: A 표지 있음·즐겨찾기 안 됨(도서 검색 'UML' → 첫 책 표지 누름) / B 표지 있음·즐겨찾기 됨(A에서 '내 책장에 담기')
          C 표지 없음·즐겨찾기 됨(주소로 바로, demo 즐겨찾기의 책) / D 표지 없음·즐겨찾기 안 됨(주소로 바로, 다른 책)
 폭: 휴대폰 375px, 넓은 화면 1200px.
-잰 것: 표지·내 책장 표시(버튼)가 본문 가운데(±2px)에 있는지, 표지 폭, 가로 넘침 없음, 표지 그림이 실제로 그려졌는지(A·B).
-Step 4 테마 꾸밈: 뒤로 버튼·제목 글자가 가려지지 않는지(그 자리의 맨 위 요소), 휴대폰에서 뒤로 버튼이 상단 바(3rem) 아래인지,
-바닥 장식·표지 뒤 무대·뒤로 화살표 그림이 그려졌는지.
+잰 것: 표지·내 책장 표시(버튼)가 본문 가운데(±2px)에 있는지, 표지 폭, 가로 넘침 없음, 표지 그림이 실제로 그려졌는지(12/21부터 네 경우 모두).
+Step 4 테마 꾸밈: 뒤로 버튼·제목 글자가 가려지지 않는지(그 자리의 맨 위 요소),
+바닥 장식·뒤로 화살표 그림이 그려졌는지. (v7 디자인: 표지 뒤 무대 그림 없음, 상단 바는 투명이라 높이는 보지 않음)
 
 정보나루는 부르지 않는다: 서버를 DATA4LIBRARY_MODE=cache로 띄워 저장된 응답(data/cache, 예시 캐시)만 읽는다
 (도서관별 대출 여부는 캐시가 없으면 '확인 못 함'). 표지 그림은 브라우저가 알라딘에서 받아 그린다(앱과 같음).
@@ -148,7 +148,7 @@ def check(case: str, m: dict) -> list[str]:
         bad.append("가로 넘침")
     if m["titleRight"] and m["titleRight"] > m["viewW"]:
         bad.append("제목이 화면 밖")
-    want_img, want_marked = case in ("A", "B"), case in ("B", "C")
+    want_img, want_marked = True, case in ("B", "C")  # 12/21부터 C·D(내 책장·주소로 바로)도 표지를 화면용으로 받음
     if m["img"] != want_img:
         bad.append(f"표지 그림 {m['img']} (기대 {want_img})")
     if want_img and not m["imgLoaded"]:
@@ -160,8 +160,6 @@ def check(case: str, m: dict) -> list[str]:
         bad.append(f"주 이용 도서관 소제목 없음 {libs['title']}")
     if not libs["titleClear"]:
         bad.append("소제목이 첫 도서관 칸과 겹침")
-    if libs["note"] != "대출 정보는 전날 기준이에요." or not libs["noteBelow"]:
-        bad.append(f"전날 기준 안내가 없거나 목록 위에 있음 {libs['note']}")
     if not libs["rows"] and not libs["none"]:
         bad.append("도서관 칸도 '소장 안 함' 안내도 없음")
     for r in libs["rows"]:
@@ -174,14 +172,12 @@ def check(case: str, m: dict) -> list[str]:
         bad.append(f"뒤로 버튼이 가려짐 (위 {head['backTop']})")
     if not head["titleFree"]:
         bad.append(f"제목 글자가 가려짐 (글자 줄 {head['titleTextY']})")
-    if m["viewW"] <= 544 and head["backTop"] is not None and head["backTop"] < 48:
-        bad.append(f"휴대폰 상단 바(3rem) 아래로 뒤로 버튼이 들어감 {head['backTop']}")
+    # v7 디자인: Streamlit 상단 바는 투명하고 누르기를 막지 않으므로(base.css) 높이 대신 가림(backFree)만 본다
     if not head["footDeco"] or head["footDeco"] == "none" or head["footH"] < 20:
         bad.append("바닥 장식 없음")
     if head["headDeco"] is None:
         bad.append("머리 장식 자리 없음")
-    if not head["stage"] or head["stage"] == "none":
-        bad.append("표지 뒤 무대 그림 없음")
+    # v7 디자인은 표지 뒤 무대 그림을 쓰지 않음(네 테마 모두 --nb-bi-stage: none)
     if not head["backPic"].startswith("url("):
         bad.append("뒤로 버튼 화살표 그림 없음")
     return bad

@@ -338,6 +338,8 @@
   --nb7-busy-bg: #e7e1d8;
   --nb7-icon-search: url("/app/static/nb/common/search.svg");
   --nb7-icon-settings: url("/app/static/nb/common/settings.svg");
+  --nb7-icon-prefs: url("/app/static/nb/common/prefs.svg");
+  --nb7-icon-shadow: none;  /* 그림 위 선호 설정·환경설정 단추 그림자 */
   --nb7-icon-back: url("/app/static/nb/common/back.svg");
   --nb7-icon-pin: url("/app/static/nb/seonjang/pin-chip.svg");
   --nb7-nav-home-on: url("/app/static/nb/seonjang/nav-home-on.svg");

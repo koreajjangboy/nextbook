@@ -422,7 +422,7 @@ def lib_calls() -> int:
 
 
 def check_book_libs() -> None:
-    """U-11 Step 3: 도서 정보 아랫부분 주 이용 도서관 목록 (상태·거리·홈페이지·전날 기준 안내), 정보나루 호출 수."""
+    """U-11 Step 3: 도서 정보 아랫부분 주 이용 도서관 목록 (상태·거리·홈페이지), 정보나루 호출 수."""
     from nextbook import nearby
     from nextbook.ui import book_info
     PROFILE["wishlist"] = []
@@ -454,13 +454,12 @@ def check_book_libs() -> None:
         assert f'나 도서관</span><span class="nb-bookinfo-lib-dist">{km2:.1f}km</span></div>{busy}' in text
         assert ('<span class="nb-bookinfo-lib-name"><a class="nb-lib-link" href="https://da.example.kr" target="_blank" '
                 f'rel="noopener">다 도서관</a></span></div>{unknown}') in text, "홈페이지 새 탭 링크, 좌표 없으면 거리만 숨김"
-        assert f'<p class="nb-bookinfo-libs-note">{book_info.LIBS_NOTE}</p>' in text
         assert lib_calls() == before, ("책 카드에서 들어오면 도서관 조회 0번 더", lib_calls() - before)
         # 담기 버튼으로 다시 그려도 다시 묻지 않음
         at = at.button(key="bk_fav_add").click().run()
         assert lib_calls() == before and "내 책장에 담긴 책" in info_text(at)
     print(f"주 이용 도서관 목록 OK (우선순위 순 대출 가능·대출 중·확인 못 함, 소장 안 함 빠짐, 거리 {km1:.1f}·{km2:.1f}km, "
-          f"홈페이지 새 탭, 전날 기준 안내 / 도서 검색 {search_cost}번, 카드에서 들어오면 0번 더)")
+          f"홈페이지 새 탭 / 도서 검색 {search_cost}번, 카드에서 들어오면 0번 더)")
 
     # 2) 주소로 바로: 도서 검색에서 그 책 한 권을 확인할 때와 같은 수, 다시 그려도 더 묻지 않음. 기준점 없음 → 거리 숨김
     PROFILE["wishlist"] = []
@@ -482,11 +481,11 @@ def check_book_libs() -> None:
         assert ok in text and "nb-bookinfo-lib-dist" not in text
     print(f"주소로 바로 열기 OK (도서관 조회 {direct_cost}번 = 도서 검색과 같음, 다시 그려도 그대로, 기준점·좌표 없으면 거리만 숨김)")
 
-    # 3) 모두 소장 안 함 → 안내 문구, 도장 없음. 전날 기준 안내는 그대로
+    # 3) 모두 소장 안 함 → 안내 문구, 도장 없음
     at = open_direct(NONE_ISBN)
     text = info_text(at)
     assert f'<p class="nb-bookinfo-libs-none">{book_info.NONE_HELD}</p>' in text and "nb-bookinfo-lib " not in text, text
-    assert "nb-status" not in text and book_info.LIBS_NOTE in text
+    assert "nb-status" not in text
     # 4) 대출 가능 한 곳뿐 (INFO_ISBN: L1만 소장)
     at = open_direct(INFO_ISBN)
     text = info_text(at)
@@ -580,6 +579,7 @@ def main() -> None:
              mock.patch.object(library_api, "libraries_holding_book", fake_holding), \
              mock.patch.object(library_api, "book_exists", fake_book_exists), \
              mock.patch.object(library_api, "book_detail", fake_book_detail), \
+             mock.patch.object(library_api, "cover_url", lambda isbn13: ""), \
              mock.patch.object(library_store, "library_regions", return_value=REGIONS), \
              mock.patch.object(library_store, "library_homepages", return_value=HOMEPAGES), \
              mock.patch.object(profile_store, "load_profile", return_value=PROFILE), \

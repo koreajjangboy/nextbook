@@ -11,7 +11,7 @@
 책 제목, 지은이 · 출판사 · 발행 연도, ISBN, 그 아래 '내 책장에 담긴 책' 표시(프로필 wishlist에 있을 때)
 또는 같은 자리에 '내 책장에 담기' 버튼(누르면 book_search._toggle_fav로 담고 표시로 바뀜).
 본문 아랫부분(st-key-bk_libs, Step 3): '주 이용 도서관' 소제목, 도서관마다 한 칸(이름 → 홈페이지 새 탭, 기준점에서의 거리,
-상태 도장 대출 가능·대출 중·확인 못 함), 맨 아래 '대출 정보는 전날 기준이에요.' 안내.
+상태 도장 대출 가능·대출 중·확인 못 함).
 도서 검색 화면처럼 이 책을 소장하지 않은 도서관은 빼고, 모두 소장하지 않으면 안내 문구만.
 거리는 프로필 home_point와 DB의 도서관 좌표(library_store.library_points)로 nearby.distance_km, 소수 한 자리 km.
 기준점이나 그 도서관 좌표가 없으면 거리만 숨긴다.
@@ -27,7 +27,7 @@
 2. 주소로 바로 들어옴 → 프로필 즐겨찾기·읽은 책 목록의 값, 그래도 제목·서지 중 빠진 것이 있으면
    도서 상세(library_api.book_detail, srchDtlList, 30일 캐시) 1번. 결과(실패 포함)는 세션에 남겨 다시 그려도 다시 묻지 않음.
 책 표지 주소(bookImageURL, 알라딘)는 이용 조건상 화면에만 쓴다: 넘겨받은 bk_book에서 그리기만 하고
-저장(즐겨찾기 담기 포함)·다른 모듈로 넘기지 않는다. 도서 상세는 표지 주소를 지우고 주므로 주소로 바로 들어오면 테마 빈 표지.
+저장(즐겨찾기 담기 포함)·다른 모듈로 넘기지 않는다. 넘겨받은 표지가 없으면(주소로 바로 옴·내 책장에서 옴) book_search.cover_for로 화면용으로만 받는다(없으면 테마 빈 표지).
 """
 
 import html
@@ -42,7 +42,6 @@ SEARCH_PAGE = "book_search_page.py"
 FAVORITES_PAGE = "favorites_page.py"
 ORIGIN_PAGES = {"search": SEARCH_PAGE, "favorites": FAVORITES_PAGE}
 INFO_FIELDS = ("bookname", "authors", "publisher", "publication_year")  # 화면에 쓰는 서지 (빠지면 상세로 채움)
-LIBS_NOTE = "대출 정보는 전날 기준이에요."
 NONE_HELD = "주 이용 도서관 중 이 책을 가진 곳이 없어요."
 
 
@@ -139,6 +138,8 @@ def _top(book: dict, profile: dict | None) -> None:
     meta = [html.escape(str(x).strip()) for x in (book.get("authors"), book.get("publisher"),
                                                     book.get("publication_year")) if str(x or "").strip()]
     cover_book = {**book, "bookname": (book.get("bookname") or "").strip() or "제목 정보 없음"}
+    if not cover_book.get("bookImageURL"):  # 주소로 바로 왔거나 내 책장에서 왔으면 표지를 화면용으로만 받음
+        cover_book["bookImageURL"] = book_search.cover_for(book.get("isbn13"))
     with st.container(key="bk_top"):
         st.markdown(
             f'<div class="nb-bookinfo-cover">{book_search._cover(cover_book)}</div>'
@@ -222,7 +223,6 @@ def _libraries(isbn: str, profile: dict | None) -> None:
                         + "</div>", unsafe_allow_html=True)
         else:
             st.markdown(f'<p class="nb-bookinfo-libs-none">{NONE_HELD}</p>', unsafe_allow_html=True)
-        st.markdown(f'<p class="nb-bookinfo-libs-note">{LIBS_NOTE}</p>', unsafe_allow_html=True)
 
 
 def render() -> None:

@@ -809,13 +809,6 @@
 [data-testid="stMainBlockContainer"] .nb-bookinfo-lib-dist { color: var(--nb-ink-soft); font-size: 0.85rem; line-height: 1.4; }
 [data-testid="stMainBlockContainer"] .nb-bookinfo-lib .nb-status { flex: 0 0 auto; font-size: 0.85rem; padding: 0.1rem 0.55rem; }
 [data-testid="stMainBlockContainer"] .nb-bookinfo-libs-none { color: var(--nb-ink-soft); margin: 0; }
-[data-testid="stMainBlockContainer"] .nb-bookinfo-libs-note {
-  color: var(--nb-ink-soft);
-  font-size: 0.85rem;
-  margin: 0.25rem 0 0;
-  padding-top: 0.6rem;
-  border-top: 1px solid var(--nb-rule);
-}
 /* ---- 도서 정보 페이지 테마 꾸밈 (U-11 Step 4). 페이지 전체가 st-key-bi_page 안에 있다.
    그림·모양은 테마 변수(--nb-bi-*)로만: 표지 뒤 무대(--nb-bi-stage)와 그림자, 내 책장 표시·담기 버튼,
    도서관 칸(위 규칙), 뒤로 버튼 화살표(--nb-bi-back), 머리 장식(뒤로·제목 아래 가운데)·바닥 장식(맨 아래 한 줄).
@@ -1296,17 +1289,31 @@ body :focus-visible:not(input):not(textarea) {
 }
 .st-key-nb_hero_bar { justify-content: space-between !important; gap: 0 !important; }
 .st-key-nb_brand [data-testid="stPageLink"] a,
+.st-key-nb_prefs [data-testid="stPageLink"] a,
 .st-key-nb_gear [data-testid="stPageLink"] a {
   display: block; height: 48px; padding: 0 !important; border: none !important; background-color: transparent !important;
 }
 .st-key-nb_brand [data-testid="stPageLink"] a { width: 116px; background: var(--nb7-wordmark) left center / auto 38px no-repeat !important; }
-.st-key-nb_gear [data-testid="stPageLink"] a { width: 44px; position: relative; }
+/* 선호 설정(조절 막대)·환경설정(톱니바퀴) 단추: 홈 머리(nb_hero_links)와 하위 화면 머리 띠 오른쪽 위(nb_setlinks) */
+.st-key-nb_hero_links, .st-key-nb_setlinks { gap: 0 !important; }
+.st-key-nb_prefs [data-testid="stPageLink"] a,
+.st-key-nb_gear [data-testid="stPageLink"] a { width: 44px; position: relative; filter: var(--nb7-icon-shadow); }
+.st-key-nb_prefs [data-testid="stPageLink"] a::after,
 .st-key-nb_gear [data-testid="stPageLink"] a::after {
   content: ""; position: absolute; inset: 10px; background: var(--nb7-hero-ink);
   -webkit-mask: var(--nb7-icon-settings) center / contain no-repeat; mask: var(--nb7-icon-settings) center / contain no-repeat;
 }
+.st-key-nb_prefs [data-testid="stPageLink"] a::after {
+  -webkit-mask-image: var(--nb7-icon-prefs); mask-image: var(--nb7-icon-prefs);
+}
+/* 하위 화면 그림 띠의 오른쪽 위는 홈 머리 그림과 밝기가 같아 같은 글자색(--nb7-hero-ink)을 씀 */
 .st-key-nb_brand [data-testid="stPageLink"] a *,
+.st-key-nb_prefs [data-testid="stPageLink"] a *,
 .st-key-nb_gear [data-testid="stPageLink"] a * { font-size: 0 !important; color: transparent !important; }
+/* 하위 화면: 머리 띠 위 오른쪽 위에 겹쳐 둠 (자리를 차지하지 않음) */
+[data-testid="stMainBlockContainer"] .st-key-nb_setlinks {
+  position: absolute !important; top: 1rem; right: 0.5rem; z-index: 5; width: auto !important;
+}
 [data-testid="stMainBlockContainer"] h2.nb7-ask {
   margin: 0.1rem 0 0.25rem;
   font-family: var(--nb-font-title);
@@ -1696,7 +1703,6 @@ body :focus-visible:not(input):not(textarea) {
 [data-testid="stMainBlockContainer"] .nb-bookinfo-lib-name { font-size: 16px; font-weight: 600; }
 [data-testid="stMainBlockContainer"] .nb-bookinfo-lib-dist { font-size: 14px; font-weight: 500; color: var(--nb-ink-soft); }
 [data-testid="stMainBlockContainer"] .nb-bookinfo-libs-title { font-size: 20px !important; line-height: 28px; font-weight: 700; color: var(--nb7-title) !important; text-align: left; }
-[data-testid="stMainBlockContainer"] .nb-bookinfo-libs-note { border-top: none; text-align: center; font-size: 13px; }
 /* 내 책장: 권수 칩 세 개를 같은 폭으로 (시안의 전체·대출 가능·대출 중 칩) */
 [data-testid="stMainBlockContainer"] [data-testid="stHorizontalBlock"]:has(.st-key-b_metric_available) { flex-wrap: nowrap !important; }
 [data-testid="stMainBlockContainer"] [data-testid="stHorizontalBlock"]:has(.st-key-b_metric_available) > [data-testid="stColumn"] { flex: 1 1 0 !important; }

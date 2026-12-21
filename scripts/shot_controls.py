@@ -1,5 +1,6 @@
 """모든 페이지의 버튼·글자 입력 칸을 실제 브라우저(Playwright, Edge)로 열어 계산된 스타일을 재고,
-테마가 입혀지지 않은 것(Streamlit 기본 모양: 흰 바탕, 둥근 모서리, 기본 글꼴, 기본 강조색)을 찾는다.
+테마가 입혀지지 않은 것(Streamlit 기본 모양: 흰 바탕, 기본 글꼴, 기본 글자색, 기본 강조색)을 찾는다.
+모서리 모양은 v7 디자인(둥근 입력·버튼)을 따르므로 보지 않는다.
 
 임시 DB 스키마에 demo 프로필과 가짜 도서관을 넣고 Streamlit을 띄운다. 끝나면 스키마를 지운다.
 외부 API는 부르지 않는다 (검색 버튼 등은 누르지 않음, 정보나루는 DATA4LIBRARY_MODE=cache로 저장된 응답만).
@@ -108,8 +109,7 @@ POPOVER_JS = """() => {
 def problems(theme: dict, item: dict) -> list[str]:
     """테마가 안 입혀졌다고 볼 만한 점."""
     bad = []
-    if item["radius"] not in ("0px", "") and not item["key"].startswith(("b_fav_", "s_up_", "s_down_", "s_del_")):
-        bad.append(f"둥근 모서리 {item['radius']}")
+    # 모서리 반경은 보지 않음: v7 디자인(base.css 'v7 디자인' 절)이 둥근 입력·버튼을 씀 (12/21)
     if item["bg"] in ("rgb(255, 255, 255)", "rgb(240, 242, 246)", "rgb(255, 75, 75)", "rgb(14, 17, 23)", "rgb(38, 39, 48)"):
         bad.append(f"Streamlit 기본 바탕 {item['bg']}")
     if item["font"].startswith('"Source Sans"') or item["font"].startswith("Source Sans"):
@@ -179,6 +179,9 @@ def main() -> None:
                         if "--tree" in sys.argv:  # 펼친 목록에서 body까지 올라가며 구조와 모양
                             print(page.evaluate(POPOVER_JS))
                     if action == "search":  # '도서관'으로 검색 → 등록된 3곳은 '등록됨', 나머지 1곳은 '등록'
+                        # v7: 처음에는 '근처에서 찾기' 탭이 열려 있으므로 '이름으로 검색' 탭으로 옮김
+                        page.get_by_role("tab", name="이름으로 검색").click()
+                        page.wait_for_timeout(3000)
                         box = page.locator(".st-key-s_search_q input")
                         box.fill("도서관")
                         box.press("Enter")
