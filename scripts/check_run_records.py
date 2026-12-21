@@ -1,10 +1,11 @@
-"""Step 4-2 검사: 토큰 기록(judge.py)과 scripts/make_run_records.py (실행 기록 5종)를 확인한다.
+"""Step 4-2 검사: 토큰 기록(judge.py)과 scripts/make_run_records.py (실행 기록 7종)를 확인한다.
 
 1. 토큰: 판단 기록 detail.tokens = 모델 답변(AIMessage) usage_metadata의 합 {input, output, total}.
    usage_metadata가 없으면 null, 집계가 실패해도 null이고 판단 결과는 같음
-2. --fake로 5종 생성: 기록마다 JSON·MD, README.md(기록 목록·토큰 합계 표). 필수 항목이 모두 있음.
+2. --fake로 7종 생성: 기록마다 JSON·MD, README.md(기록 목록·토큰 합계 표). 필수 항목이 모두 있음.
    기록의 토큰 합계 = 단계 토큰의 합, README 전체 합계 = 기록 합계의 합
    (보류 시나리오는 검사용 임시 파일을 씀. data/events/demo_hold.json은 쓰지 않음)
+   06 승인 → 실행 결과물 내용이 기록에 그대로, 07 같은 이벤트 건너뜀·repeat_limit·already_returned
 3. 위치 좌표와 책표지 URL이 기록에 없음
 4. 불일치: 의도와 다른 판단은 값을 고치지 않고 '불일치'로 표시하고 종료 코드 1. 보류 시나리오가 없을 때도 불일치·1
 5. --fake 결과는 records/에 쓰지 않음 (--out records/는 거부, 기본은 logs/ 아래)
@@ -213,7 +214,20 @@ def check_records(tmp: Path) -> None:
     sc = recs["05_settings_rejudge"]["settings_change"]
     assert sc["paths"] == ["exclude.keywords"] and sc["after"]["exclude.keywords"] == ["수험서", "자본주의"]
     assert sc["cause"] == "사전 필터(코드)"
-    print("2. --fake 5종 생성: JSON·MD 5쌍 + README.md, 필수 항목 있음 / 개입·보류·침묵(already_read)·"
+    (ap,) = recs["06_approval_executed"]["steps"]
+    fa = ap["final_action"]
+    assert fa["proposal"]["result"] == "pending" and [x["status"] for x in fa["approvals"]] == ["approved"]
+    ex = fa["executed"]
+    assert ex["action"] == "kakao_message" and ex["executed_at"] and "소년이 온다" in ex["content"], ex
+    assert ex["content"] in (out / "06_approval_executed.md").read_text(encoding="utf-8")
+    assert "\\" not in ex["output"], ex["output"]
+    d = recs["07_duplicate_resolved"]
+    assert [(st["decision"], st["stage"], st["rule"]) for st in d["steps"]] == [
+        ("digest", "agent", None), ("silent", "prefilter", "repeat_limit"), ("silent", "prefilter", "already_returned")]
+    assert d["checks"][1]["actual"] == "건너뜀 1건, 새 판단 0건", d["checks"][1]
+    print("   승인 → 실행(카톡 알림 결과물 내용이 기록에 그대로) / 중복·해결: 묶음 → 같은 이벤트 건너뜀 → "
+          "repeat_limit 침묵 → 반납 뒤 already_returned 침묵")
+    print("2. --fake 7종 생성: JSON·MD 7쌍 + README.md, 필수 항목 있음 / 개입·보류·침묵(already_read)·"
           "승인 요청 → 거절(action) → 재제안 skipped·코드 확인 skipped·설정 변경(묶음 → excluded 침묵)")
 
     # README: 목록과 토큰 합계
@@ -221,12 +235,12 @@ def check_records(tmp: Path) -> None:
     for s in stems:
         assert f"[{s}.md]({s}.md)" in readme, s
     n_agent = sum(1 for rec in recs.values() for st in rec["steps"] if st["stage"] == "agent")
-    assert n_agent == 5, n_agent  # 개입 1 + 보류 1 + 침묵 0 + 거절 2 + 설정 변경 1(기준만, 바꾼 쪽은 사전 필터)
+    assert n_agent == 7, n_agent  # 개입 1 + 보류 1 + 침묵 0 + 거절 2 + 설정 변경 1(기준만) + 승인 1 + 중복 1(첫 신착만)
     total = {k: v * n_agent for k, v in PER_JUDGMENT.items()}
     assert total == mr.sum_tokens(rec["tokens_total"] for rec in recs.values())
     assert f"| | **전체** | {n_agent} | {total['input']:,} | {total['output']:,} | {total['total']:,} |" in readme, readme
     assert "| 03 | 침묵 (이미 읽은 책) | 0 | 없음 | 없음 | 없음 |" in readme
-    print(f"   README: 기록 5건 목록, 토큰 합계 표 (모델 판단 {n_agent}번, 전체 입력 {total['input']:,} / "
+    print(f"   README: 기록 7건 목록, 토큰 합계 표 (모델 판단 {n_agent}번, 전체 입력 {total['input']:,} / "
           f"출력 {total['output']:,} / 합계 {total['total']:,} = 기록 합계의 합)")
 
     # 3. 위치 좌표·책표지 URL 없음
@@ -287,7 +301,8 @@ def main() -> None:
     before = snapshot()
     tmp = Path(tempfile.mkdtemp(prefix="check_run_records_"))
     try:
-        with mock.patch.object(cp, "_no_http", counting_no_http), \
+        with mock.patch.object(mr, "ACTIONS_DIR", tmp / "actions"), \
+             mock.patch.object(cp, "_no_http", counting_no_http), \
              mock.patch.object(requests, "get", counting_no_http), \
              mock.patch.object(requests, "post", counting_no_http):
             check_tokens()

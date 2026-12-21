@@ -108,7 +108,10 @@ def main() -> None:
     for rule in ("우선순위 순서대로", "주 이용 도서관 어디에서도 빌릴 수 없을 때만 find_nearby_available",
                  "payload loan_available은 감지기가 방금 확인한 사실", "알림 카드도 같은 조회 결과로",
                  # 12/18 결정: 관련 있지만 지금 못 빌리는 책은 예약 안내 개입, 보류는 근거가 약할 때만
-                 "대출 중이라는 이유로 hold하지 않습니다", "지금 빌릴 수 있는지는 hold의 이유가 아닙니다"):
+                 "대출 중이라는 이유로 hold하지 않습니다", "지금 빌릴 수 있는지는 hold의 이유가 아닙니다",
+                 # 12/21: 관심과 일부만 겹치는 책은 hold, silent는 이어지는 부분이 전혀 없을 때만 (실행 기록 02)
+                 "활용 사례·소재·배경으로만 나오는 책", "act도 silent도 아니라 hold",
+                 "이어지는 부분이 전혀 없거나", "silent가 아니라 hold"):
         assert rule in judge.JUDGE_PROMPT, rule
     print("판단 기록 OK (근거, 확인한 사실, 호출한 도구, 확인한 대출 사실, 알림 강도, LangSmith 실행 id)")
 

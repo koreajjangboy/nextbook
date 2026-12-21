@@ -1,0 +1,381 @@
+{
+  "format": "nextbook-run-record/1",
+  "number": "05",
+  "kind": "05_settings_rejudge",
+  "title": "설정 변경 후 재판단",
+  "mode": "real",
+  "note": "실제 모델 실행 결과입니다. 모델의 판단은 실행마다 달라질 수 있습니다. 의도와 다른 판단은 고치지 않고 '불일치'로 표시했습니다.",
+  "executed_at": "2026-12-21T09:37:16+09:00",
+  "intended": "기준 설정에서 알린 신착이, 제외 키워드를 더한 뒤 다시 판단하면 사전 필터(excluded)에서 침묵",
+  "match": true,
+  "checks": [
+    {
+      "item": "기준 설정 판단",
+      "expected": "알림 (개입 또는 묶음)",
+      "actual": "묶음 (에이전트 act, 강도 normal)",
+      "ok": true
+    },
+    {
+      "item": "바꾼 설정 판단",
+      "expected": "침묵 (사전 필터 excluded)",
+      "actual": "침묵 (사전 필터 excluded)",
+      "ok": true
+    }
+  ],
+  "models": [
+    "openai:gpt-6-luna"
+  ],
+  "tokens_total": {
+    "input": 14696,
+    "output": 530,
+    "total": 15226
+  },
+  "langsmith_run_ids": [
+    "13338151-d115-49ab-bc92-04fffab8880d"
+  ],
+  "settings": {
+    "user_id": "demo",
+    "libraries": [
+      {
+        "lib_code": "111009",
+        "lib_name": "서울특별시교육청구로도서관",
+        "priority": 1
+      },
+      {
+        "lib_code": "111314",
+        "lib_name": "서울도서관",
+        "priority": 2
+      },
+      {
+        "lib_code": "111525",
+        "lib_name": "신대방누리도서관",
+        "priority": 3
+      }
+    ],
+    "home_point": "구로디지털단지역",
+    "nearby_radius_km": 3,
+    "interests": {
+      "kdc": [
+        "3",
+        "5"
+      ],
+      "keywords": [
+        "인공지능",
+        "데이터"
+      ]
+    },
+    "exclude": {
+      "add_code": [
+        "5",
+        "6"
+      ],
+      "dtl_kdc": [],
+      "keywords": [
+        "수험서"
+      ]
+    },
+    "alert_level": "normal",
+    "approval_required": [
+      "reservation_guide",
+      "email_draft",
+      "kakao_message"
+    ],
+    "read_books": [
+      {
+        "isbn13": "9791169095501",
+        "title": "셋. 바깥을 향한 열망:우정 예찬",
+        "finished_on": "2026-11-20"
+      }
+    ],
+    "wishlist": [
+      {
+        "isbn13": "9788936434120",
+        "title": "소년이 온다 :한강 장편소설 ",
+        "added_on": "2026-12-01"
+      }
+    ],
+    "loans": [
+      {
+        "isbn13": "9791124137307",
+        "title": "큰글자도서 한번 시작하면 잠들 수 없는 클래식:24명의 대표 작곡가와 함께 떠나는 유쾌한 클래식 여행",
+        "lib_code": "111314",
+        "due_date": "2026-12-19"
+      }
+    ]
+  },
+  "settings_change": {
+    "variant": "exclude_capitalism",
+    "title": "(다) 제외 키워드에 '자본주의' 추가",
+    "paths": [
+      "exclude.keywords"
+    ],
+    "before": {
+      "exclude.keywords": [
+        "수험서"
+      ]
+    },
+    "after": {
+      "exclude.keywords": [
+        "수험서",
+        "자본주의"
+      ]
+    },
+    "cause": "사전 필터(코드)"
+  },
+  "changed_settings": {
+    "user_id": "demo",
+    "libraries": [
+      {
+        "lib_code": "111009",
+        "lib_name": "서울특별시교육청구로도서관",
+        "priority": 1
+      },
+      {
+        "lib_code": "111314",
+        "lib_name": "서울도서관",
+        "priority": 2
+      },
+      {
+        "lib_code": "111525",
+        "lib_name": "신대방누리도서관",
+        "priority": 3
+      }
+    ],
+    "home_point": "구로디지털단지역",
+    "nearby_radius_km": 3,
+    "interests": {
+      "kdc": [
+        "3",
+        "5"
+      ],
+      "keywords": [
+        "인공지능",
+        "데이터"
+      ]
+    },
+    "exclude": {
+      "add_code": [
+        "5",
+        "6"
+      ],
+      "dtl_kdc": [],
+      "keywords": [
+        "수험서",
+        "자본주의"
+      ]
+    },
+    "alert_level": "normal",
+    "approval_required": [
+      "reservation_guide",
+      "email_draft",
+      "kakao_message"
+    ],
+    "read_books": [
+      {
+        "isbn13": "9791169095501",
+        "title": "셋. 바깥을 향한 열망:우정 예찬",
+        "finished_on": "2026-11-20"
+      }
+    ],
+    "wishlist": [
+      {
+        "isbn13": "9788936434120",
+        "title": "소년이 온다 :한강 장편소설 ",
+        "added_on": "2026-12-01"
+      }
+    ],
+    "loans": [
+      {
+        "isbn13": "9791124137307",
+        "title": "큰글자도서 한번 시작하면 잠들 수 없는 클래식:24명의 대표 작곡가와 함께 떠나는 유쾌한 클래식 여행",
+        "lib_code": "111314",
+        "due_date": "2026-12-19"
+      }
+    ]
+  },
+  "events": [
+    {
+      "event_id": "new_arrival:111525:9791193482155",
+      "user_id": "demo",
+      "type": "new_arrival",
+      "occurred_at": "2026-12-16T08:00:00+09:00",
+      "source": "replay",
+      "payload": {
+        "lib_code": "111525",
+        "lib_name": "신대방누리도서관",
+        "book": {
+          "bookname": "자본주의는 계속 살아남을 것인가?",
+          "authors": "울리케 헤르만 지음;강영옥 옮김",
+          "publisher": "갈라파고스",
+          "publication_year": "2025",
+          "isbn13": "9791193482155",
+          "set_isbn13": "",
+          "addition_symbol": "0",
+          "vol": "",
+          "class_no": "322.01",
+          "class_nm": "사회과학 > 경제학 > 경제정책",
+          "reg_date": "2026-12-02"
+        }
+      }
+    }
+  ],
+  "steps": [
+    {
+      "label": "기준 설정",
+      "event": {
+        "event_id": "new_arrival:111525:9791193482155",
+        "user_id": "demo",
+        "type": "new_arrival",
+        "occurred_at": "2026-12-16T08:00:00+09:00",
+        "source": "replay",
+        "payload": {
+          "lib_code": "111525",
+          "lib_name": "신대방누리도서관",
+          "book": {
+            "bookname": "자본주의는 계속 살아남을 것인가?",
+            "authors": "울리케 헤르만 지음;강영옥 옮김",
+            "publisher": "갈라파고스",
+            "publication_year": "2025",
+            "isbn13": "9791193482155",
+            "set_isbn13": "",
+            "addition_symbol": "0",
+            "vol": "",
+            "class_no": "322.01",
+            "class_nm": "사회과학 > 경제학 > 경제정책",
+            "reg_date": "2026-12-02"
+          }
+        }
+      },
+      "decision_id": 1,
+      "decision": "digest",
+      "decision_label": "묶음",
+      "stage": "agent",
+      "rule": null,
+      "agent_decision": "act",
+      "urgent": false,
+      "alert_level": "normal",
+      "reason": "신착 도서 《자본주의는 계속 살아남을 것인가?》는 경제학(KDC 3) 주제로 관심 분야에 해당합니다. 구로도서관·서울도서관·신대방누리도서관에서 모두 대출 가능합니다.",
+      "evidence": [
+        "도서 분류: 322.01, 사회과학 > 경제학 > 경제정책 (KDC 3)",
+        "사용자 선호 KDC: 3, 5",
+        "서울특별시교육청구로도서관(111009): 소장, 대출 가능",
+        "서울도서관(111314): 소장, 대출 가능",
+        "신대방누리도서관(111525): 소장, 대출 가능",
+        "이 책 알림 이력 0회"
+      ],
+      "tools_called": [
+        "get_user_profile",
+        "get_book_detail",
+        "get_history",
+        "check_book_availability",
+        "check_book_availability",
+        "check_book_availability"
+      ],
+      "final_action": {
+        "notification": "이번 주 묶음에 넣음",
+        "proposed_action": "none",
+        "proposal": null,
+        "approvals": []
+      },
+      "card": {
+        "status": "available",
+        "status_text": "신대방누리도서관에서 바로 빌릴 수 있음 (전날 기준)",
+        "best": {
+          "kind": "main",
+          "source": "agent",
+          "has_book": true,
+          "lib_code": "111525",
+          "lib_name": "신대방누리도서관",
+          "loan_available": true
+        },
+        "where": [
+          {
+            "kind": "main",
+            "source": "agent",
+            "has_book": true,
+            "lib_code": "111525",
+            "lib_name": "신대방누리도서관",
+            "loan_available": true
+          },
+          {
+            "kind": "main",
+            "source": "agent",
+            "has_book": true,
+            "lib_code": "111009",
+            "lib_name": "서울특별시교육청구로도서관",
+            "loan_available": true
+          },
+          {
+            "kind": "main",
+            "source": "agent",
+            "has_book": true,
+            "lib_code": "111314",
+            "lib_name": "서울도서관",
+            "loan_available": true
+          }
+        ]
+      },
+      "card_error": null,
+      "model": "openai:gpt-6-luna",
+      "tokens": {
+        "input": 14696,
+        "total": 15226,
+        "output": 530
+      },
+      "langsmith_run_id": "13338151-d115-49ab-bc92-04fffab8880d",
+      "decided_at": "2026-12-21T09:37:24+09:00"
+    },
+    {
+      "label": "바꾼 설정: (다) 제외 키워드에 '자본주의' 추가",
+      "event": {
+        "event_id": "new_arrival:111525:9791193482155",
+        "user_id": "demo",
+        "type": "new_arrival",
+        "occurred_at": "2026-12-16T08:00:00+09:00",
+        "source": "replay",
+        "payload": {
+          "lib_code": "111525",
+          "lib_name": "신대방누리도서관",
+          "book": {
+            "bookname": "자본주의는 계속 살아남을 것인가?",
+            "authors": "울리케 헤르만 지음;강영옥 옮김",
+            "publisher": "갈라파고스",
+            "publication_year": "2025",
+            "isbn13": "9791193482155",
+            "set_isbn13": "",
+            "addition_symbol": "0",
+            "vol": "",
+            "class_no": "322.01",
+            "class_nm": "사회과학 > 경제학 > 경제정책",
+            "reg_date": "2026-12-02"
+          }
+        }
+      },
+      "decision_id": 1,
+      "decision": "silent",
+      "decision_label": "침묵",
+      "stage": "prefilter",
+      "rule": "excluded",
+      "agent_decision": null,
+      "urgent": null,
+      "alert_level": null,
+      "reason": "'자본주의는 계속 살아남을 것인가?'은 제외 키워드 '자본주의'에 해당",
+      "evidence": [
+        "사전 필터 규칙 'excluded' (코드로 판단)"
+      ],
+      "tools_called": [],
+      "final_action": {
+        "notification": "사전 필터에서 침묵 (규칙 excluded), 알림·행동 없음",
+        "proposed_action": "none",
+        "proposal": null,
+        "approvals": []
+      },
+      "card": null,
+      "card_error": null,
+      "model": null,
+      "tokens": null,
+      "langsmith_run_id": null,
+      "decided_at": "2026-12-21T09:37:25+09:00"
+    }
+  ]
+}
