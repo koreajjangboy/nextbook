@@ -2060,14 +2060,30 @@ body :focus-visible:not(input):not(textarea) {
 [class*="st-key-b_tile_"] .nb-book-title { min-height: 0 !important; }
 
 /* 내 책장 정리: 권수 제목 ↔ 요약 칩 간격, 칩 높이, 제목은 두 줄 고정 높이(칸마다 배지 줄이 맞게)·단어 단위 줄바꿈 */
-.nb7-count { margin: 0 0 4px !important; }
+.nb7-count { margin: 0 0 12px !important; }
 [data-testid="stMainBlockContainer"] [data-testid="stHorizontalBlock"]:has([data-testid="stMetric"]) { margin-bottom: 8px; }
 [data-testid="stMainBlockContainer"] [data-testid="stMetric"] { min-height: 44px !important; padding-top: 0 !important; padding-bottom: 0 !important; }
 [class*="st-key-b_tile_"] .nb-book-title {
   display: -webkit-box !important; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
-  word-break: keep-all; line-height: 1.35; height: 2.7em; font-size: 15px;
+  word-break: keep-all; line-height: 1.35; height: auto; font-size: 15px;
 }
 [class*="st-key-b_tile_"] .nb7-tile-libs { gap: 4px; font-size: 13px; line-height: 1.5; }
 [class*="st-key-b_tile_"] .nb7-tile-libs a { text-underline-offset: 3px; }
 .st-key-s_alert [role="radiogroup"] { align-items: stretch !important; }
 .st-key-s_alert [role="radiogroup"] > div { height: 100%; box-sizing: border-box; }
+
+/* 내 책장 칸 세로 리듬: 표지 →(10) 제목 →(6) 배지·도서관. 제목 칸은 글자 높이만큼만 */
+[class*="st-key-b_tile_"] { gap: 6px !important; }
+[class*="st-key-b_tile_"] > [data-testid="stLayoutWrapper"]:first-child { margin-bottom: 4px; }
+[class*="st-key-b_tile_"] [class*="st-key-b_link_title_"],
+[class*="st-key-b_tile_"] [class*="st-key-b_link_title_"] [data-testid="stElementContainer"],
+[class*="st-key-b_tile_"] [class*="st-key-b_link_title_"] [data-testid="stMarkdown"] { height: auto !important; min-height: 0 !important; }
+[class*="st-key-b_tile_"] [class*="st-key-b_link_title_"] p { margin: 0 !important; }
+[class*="st-key-b_tile_"] .nb7-tile-libs p { margin: 0 !important; }
+
+/* 홈: 머리 그림이 끝나고 첫 제목(알림)까지 빈 종이가 길게 남지 않게 */
+[data-testid="stLayoutWrapper"]:has(> .st-key-nb_hero) { margin-bottom: -20px; }
+[data-testid="stLayoutWrapper"]:has(> .st-key-nb_hero) + [data-testid="stElementContainer"] h2 { margin-top: 0 !important; }
+/* 제목 옆 '전체 보기' 같은 링크는 제목 글자와 같은 줄 가운데에 */
+[data-testid="stMainBlockContainer"] [data-testid="stHorizontalBlock"]:has(h2) { align-items: center !important; }
+[data-testid="stMainBlockContainer"] [data-testid="stHorizontalBlock"]:has(h2) h2 { margin: 0 !important; }

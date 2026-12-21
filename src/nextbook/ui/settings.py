@@ -398,25 +398,25 @@ def _libraries_within(lat: float, lon: float, radius_km: float) -> list[dict]:
     return nearby.libraries_within(lat, lon, radius_km)
 
 
-def _library_markers(fmap, libs: list[dict], registered: set[str],
-                     theme_id: str = theme.DEFAULT_THEME, pick: str | None = None) -> None:
-    """반경 안의 도서관을 점으로 찍는다. 주 이용 도서관은 테마 강조색으로 조금 크게, 그 밖은 옅은 잉크색,
-    지도·목록에서 고른 도서관은 가장 크게 잉크 테두리로 맨 위에. 이름표 모양은 map_style.
-    점을 눌러도 지도 클릭(기준점 옮기기)으로 번지지 않게 bubbling_mouse_events=False."""
+def _library_markers(fmap, libs: list[dict], registered, theme_id: str = theme.DEFAULT_THEME,
+                     pick: str | None = None) -> None:
+    """반경 안의 도서관을 테마 핀 그림으로 찍는다 (map_style.pin_icon). 주 이용 도서관은 우선순위 번호를 넣어 크게,
+    그 밖은 번호 없이 작게, 지도·목록에서 고른 도서관은 가장 크게 맨 위에. registered는 우선순위 순서의 코드 목록
+    (집합이면 번호 없이). 핀을 눌러도 지도 클릭(기준점 옮기기)으로 번지지 않음 (Leaflet 핀 기본값)."""
     import folium
 
     from nextbook.ui import map_style
 
-    c = map_style.colors(theme_id)
-    for lib in sorted(libs, key=lambda x: (x["lib_code"] == pick, x["lib_code"] in registered)):
-        mine, picked = lib["lib_code"] in registered, lib["lib_code"] == pick
+    ranks = {code: i + 1 for i, code in enumerate(registered)} if isinstance(registered, (list, tuple)) else {}
+    mine_codes = set(registered)
+    for lib in sorted(libs, key=lambda x: (x["lib_code"] == pick, x["lib_code"] in mine_codes)):
+        mine, picked = lib["lib_code"] in mine_codes, lib["lib_code"] == pick
         name = short_library_name(lib["lib_name"] or lib["lib_code"])
-        folium.CircleMarker(
-            (lib["latitude"], lib["longitude"]), radius=10 if picked else 8 if mine else 6,
+        folium.Marker(
+            (lib["latitude"], lib["longitude"]),
+            icon=map_style.pin_icon(theme_id, ranks.get(lib["lib_code"]), mine=mine, picked=picked),
             tooltip=map_style.tooltip(name, lib["distance_km"], mine),
-            color=c["ink"] if picked else c["stroke"], weight=3 if picked else 2,
-            fill=True, fill_color=c["mine"] if mine else c["other"], fill_opacity=0.9,
-            bubbling_mouse_events=False,
+            z_index_offset=1000 if picked else 500 if mine else 0,
         ).add_to(fmap)
 
 
@@ -546,7 +546,7 @@ def _near_section() -> None:
     if s["s_use_point"]:  # 반경 원은 눌러도 반응하지 않게 (안쪽 빈 곳 클릭이 기준점 옮기기로 가도록)
         folium.Circle(center, radius=s["s_radius"] * 1000, color=c["point"], weight=1.5, dash_array="6 4",
                       fill=True, fill_color=c["point"], fill_opacity=0.06, interactive=False).add_to(fmap)
-    _library_markers(fmap, libs, registered, tid, pick)
+    _library_markers(fmap, libs, [str(lib["lib_code"]) for lib in s["s_libs"]], tid, pick)
     if s["s_use_point"]:
         folium.Marker(center, icon=map_style.point_icon(tid),
                       tooltip=folium.Tooltip(html.escape(s["s_label"] or "기준점"))).add_to(fmap)
