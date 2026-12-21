@@ -1842,3 +1842,99 @@ body :focus-visible:not(input):not(textarea) {
   flex: 0 0 28px !important; width: 28px !important; height: 28px !important; display: block !important;
   filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.45));
 }
+
+/* ======================================================================
+   v7 디자인 시스템 (마지막 층: 위 규칙들을 정리해 덮음)
+   간격 4 · 8 · 12 · 16 · 20 · 24 · 32 / 좌우 여백 20 / 카드 모서리 16, 안쪽 16, 테두리 1px 괘선
+   섹션: 위 32(= 틈 12 + 제목 위 20), 제목 아래 설명 4, 설명 아래 내용 12 / 왼쪽 굵은 선 장식은 쓰지 않음
+   ====================================================================== */
+[data-testid="stMainBlockContainer"] > [data-testid="stVerticalBlock"],
+[data-testid="stMainBlockContainer"] .st-key-bi_page,
+[data-testid="stMainBlockContainer"] .st-key-bk_body { gap: 12px !important; }
+[data-testid="stMainBlockContainer"] [data-testid="stHeading"] h2 { margin: 20px 0 0 !important; padding: 0 !important; }
+/* 제목 칸의 Streamlit 음수 아래 여백을 없애 제목·설명·내용이 겹치지 않게, 제목 아래 설명은 4px */
+[data-testid="stMainBlockContainer"] [data-testid="stHeading"],
+[data-testid="stMainBlockContainer"] [data-testid="stHeading"] [data-testid="stMarkdownContainer"],
+[data-testid="stMainBlockContainer"] [data-testid="stHeadingWithActionElements"] { margin-bottom: 0 !important; }
+[data-testid="stMainBlockContainer"] [data-testid="stElementContainer"]:has([data-testid="stHeading"] h2) + [data-testid="stElementContainer"]:has([data-testid="stCaptionContainer"]) { margin-top: -8px; }
+[data-testid="stMainBlockContainer"] [data-testid="stCaptionContainer"] p { margin: 0; }
+
+/* 안내·오류 상자: 왼쪽 굵은 선 없이 둥근 카드. 아이콘은 숨김 */
+[data-testid="stMainBlockContainer"] [data-testid="stAlertContainer"] {
+  border: 1px solid var(--nb-rule) !important;
+  border-left: 1px solid var(--nb-rule) !important;
+  border-radius: 16px !important;
+  background: var(--nb7-card) !important;
+  padding: 16px !important;
+  box-shadow: none !important;
+}
+[data-testid="stMainBlockContainer"] [data-testid="stAlertContainer"]::before,
+[data-testid="stMainBlockContainer"] [data-testid="stAlertContainer"]::after { display: none !important; }
+[data-testid="stMainBlockContainer"] [data-testid="stAlertContainer"] [data-testid="stIconMaterial"],
+[data-testid="stMainBlockContainer"] [data-testid="stAlertContainer"] [data-testid^="stAlertDynamicIcon"] { display: none !important; }
+[data-testid="stMainBlockContainer"] [data-testid="stAlertContainer"] p { font-size: 15px; line-height: 1.6; }
+/* 안내(빈 화면): 가운데 맞춘 카드 + 테마 그림(펼친 책) */
+[data-testid="stMainBlockContainer"] [data-testid="stAlert"]:has([data-testid="stAlertContentInfo"]) [data-testid="stAlertContainer"] {
+  text-align: center;
+  padding: 92px 20px 20px !important;
+  background: var(--nb7-empty) center 16px / auto 68px no-repeat, var(--nb7-card) !important;
+}
+[data-testid="stMainBlockContainer"] [data-testid="stAlert"]:has([data-testid="stAlertContentInfo"]) p { color: var(--nb-ink-soft); text-align: center; }
+/* 오류·주의: 옅은 붉은 카드 */
+[data-testid="stMainBlockContainer"] [data-testid="stAlert"]:has([data-testid="stAlertContentError"]) [data-testid="stAlertContainer"],
+[data-testid="stMainBlockContainer"] [data-testid="stAlert"]:has([data-testid="stAlertContentWarning"]) [data-testid="stAlertContainer"] {
+  background: var(--nb7-error-bg) !important; border-color: var(--nb7-error-line) !important;
+}
+/* 성공: 옅은 초록 카드 */
+[data-testid="stMainBlockContainer"] [data-testid="stAlert"]:has([data-testid="stAlertContentSuccess"]) [data-testid="stAlertContainer"] {
+  background: var(--nb7-ok-bg) !important; border-color: transparent !important;
+}
+
+/* 접기(판단 기록·알리지 않은 책 등): 같은 카드, 제목 16/600, 펼친 안은 16 여백 */
+[data-testid="stMainBlockContainer"] [data-testid="stExpander"] details { border-radius: 16px !important; overflow: hidden; }
+[data-testid="stMainBlockContainer"] [data-testid="stExpander"] summary { min-height: 52px; padding: 0 16px !important; }
+[data-testid="stMainBlockContainer"] [data-testid="stExpander"] summary p { font-size: 16px !important; font-weight: 600 !important; }
+[data-testid="stMainBlockContainer"] [data-testid="stExpanderDetails"] { padding: 4px 16px 16px !important; }
+[data-testid="stMainBlockContainer"] [data-testid="stExpanderDetails"] p { font-size: 15px; }
+[data-testid="stMainBlockContainer"] [data-testid="stExpanderDetails"] hr { border-top: 1px solid var(--nb-rule) !important; margin: 12px 0; }
+/* 승인 대기 카드: 같은 카드 모양 (테마의 끈·띠 장식은 걷음) */
+[data-testid="stMainBlockContainer"] [class*="st-key-i_approval_"] {
+  border: 1px solid var(--nb-rule) !important; border-radius: 16px !important; background: var(--nb7-card) !important; padding: 16px !important;
+}
+/* 도서 정보·도서관 카드 등 남아 있던 왼쪽 굵은 선 정리 */
+[data-testid="stMainBlockContainer"] .nb-bookinfo-lib,
+[data-testid="stMainBlockContainer"] .nb-bookinfo-lib-available,
+[data-testid="stMainBlockContainer"] .nb-bookinfo-lib-on_loan,
+[data-testid="stMainBlockContainer"] .nb-bookinfo-lib-unknown { border-left: 1px solid var(--nb-rule) !important; }
+[data-testid="stMainBlockContainer"] pre { border-left: none !important; border-radius: 12px !important; }
+
+/* 내 책장 표지 칸: 제목 아래 상태 배지, 도서관은 한 줄에 하나 */
+[class*="st-key-b_tile_"] .nb7-tile-libs .nb7-libs { line-height: 20px; color: var(--nb-ink-soft); }
+[class*="st-key-b_tile_"] .nb7-tile-libs a.nb-lib-link { color: var(--nb-ink); text-decoration: none; border-bottom: 1px solid var(--nb-rule); }
+
+/* 표지(첫 화면) 무대: 앱과 같은 폭의 휴대폰 화면, 책상은 테마 그림. 표지를 넘기면 홈 머리 그림이 보이는 첫 쪽 */
+.nb-cover-stage { --nb-book-w: min(100vw, 30rem); background: var(--nb7-desk) !important; }
+.nb-book { aspect-ratio: auto !important; height: min(100dvh, calc(var(--nb-book-w) * 2.165)); }
+.nb-first-page {
+  justify-content: flex-start !important;
+  padding-top: calc(var(--nb-book-w) * 0.75 + 24px);
+  gap: 8px !important;
+  background: var(--nb7-home), var(--nb-paper) !important;
+  background-size: 100% auto !important;
+  background-position: center top !important;
+  background-repeat: no-repeat !important;
+}
+.nb-first-page::before, .nb-first-page::after { display: none !important; }
+.nb-first-title {
+  width: 140px; height: 50px; font-size: 0 !important; color: transparent !important;
+  background: var(--nb7-wordmark) center / contain no-repeat;
+}
+.st-key-none { display: none; }
+.nb-first-line { font-size: 15px !important; color: var(--nb-ink-soft) !important; }
+[data-testid="stMainBlockContainer"] [data-testid="stCaptionContainer"] { margin-bottom: 4px; }
+/* 테마별 옛 종이 테두리(안쪽 선·왼쪽 선)는 걷음: 페이지 가장자리에 세로줄이 보였음 */
+[data-testid="stMainBlockContainer"] { border: none !important; outline: none !important; }
+/* 도서 정보 뒤로: 옛 화살표 그림(글자 앞 ::before)은 숨기고 v7 화살표 하나만 */
+.st-key-bi_page .st-key-bk_back_btn button p::before { display: none !important; }
+/* 도서관 이름이 글자 중간에서 끊기지 않게 (쉼표 뒤에서만 줄바꿈) */
+.nb7-libs { overflow-wrap: normal !important; word-break: keep-all !important; }

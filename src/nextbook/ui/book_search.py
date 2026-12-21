@@ -280,6 +280,13 @@ def _toggle_fav(book: dict, on: bool, act_key: str) -> None:
     s[act_key] = True
 
 
+def short_title(title: str) -> str:
+    """표지·표지 격자에 쓰는 짧은 제목: 부제(' :' 또는 ':' 뒤)를 뗀다. '소년이 온다 :한강 장편소설' → '소년이 온다'.
+    제목 전체는 책 찾기 줄·도서 정보에 그대로 보인다."""
+    head = (title or "").split(":", 1)[0].strip()
+    return head or (title or "").strip()
+
+
 def _cover(book: dict) -> str:
     """책 표지 HTML. 표지 주소가 없으면 테마 표지 색(--nb-cover)에 제목을 적은 빈 표지 (base.css .nb-book-cover)."""
     url = (book.get("bookImageURL") or "").strip()
@@ -288,7 +295,7 @@ def _cover(book: dict) -> str:
     if url.startswith("https://"):
         return (f'<img class="nb-book-cover" src="{html.escape(url, quote=True)}" alt="" '
                 'loading="lazy" referrerpolicy="no-referrer">')
-    raw = (book.get("bookname") or "").strip()
+    raw = short_title(book.get("bookname") or "")
     variant = zlib.crc32(raw.encode("utf-8")) % 4  # 같은 책은 늘 같은 가죽 (base.css .nb-cover-v0~3)
     return (f'<div class="nb-book-cover nb-book-cover-none nb-cover-v{variant}" aria-hidden="true">'
             f'<span>{html.escape(raw)}</span></div>')
@@ -380,7 +387,7 @@ def _book_body(i: int, row: dict, homepages: dict[str, str], act_key: str) -> No
     st.markdown(_lib_lines(row, homepages), unsafe_allow_html=True)
 
 
-def _lib_lines(row: dict, homepages: dict[str, str]) -> str:
+def _lib_lines(row: dict, homepages: dict[str, str], sep: str = ", ") -> str:
     """상태별 도서관 줄 HTML: 줄마다 상태 배지 + 도서관 이름 (대출 가능한 곳은 홈페이지 링크, 소장 안 한 곳은 빼고).
     책 찾기의 책 줄과 내 책장의 표지 칸이 같이 쓴다."""
     avail = [x for x in row["libs"] if x["loan_available"]]  # 소장 안 한 도서관은 적지 않음
@@ -388,11 +395,11 @@ def _lib_lines(row: dict, homepages: dict[str, str]) -> str:
     unknown = [x for x in row["libs"] if x["has_book"] is None]
     lines = []
     if avail:  # 대출 가능한 도서관은 홈페이지로 연결
-        lines.append((_tag("available"), ", ".join(_lib_link(x, homepages) for x in avail)))
+        lines.append((_tag("available"), sep.join(_lib_link(x, homepages) for x in avail)))
     if on_loan:
-        lines.append((_tag("on_loan"), ", ".join(html.escape(x["lib_name"]) for x in on_loan)))
+        lines.append((_tag("on_loan"), sep.join(html.escape(x["lib_name"]) for x in on_loan)))
     if unknown:
-        lines.append((_tag("unknown"), ", ".join(html.escape(x["lib_name"]) for x in unknown)))
+        lines.append((_tag("unknown"), sep.join(html.escape(x["lib_name"]) for x in unknown)))
     if not lines:
         lines.append((_tag(row["status"]), ""))
     return "".join(f'<span class="nb7-libline">{tag}<span class="nb7-libs">{libs}</span></span>' for tag, libs in lines)
@@ -488,13 +495,13 @@ def _shelf_tile(i: int, row: dict, favorites: set[str], homepages: dict[str, str
     """내 책장 격자의 책 한 권. 표지·제목을 누르면 도서 정보, 책갈피는 즐겨찾기 담기·빼기 (키는 책 카드와 같음)."""
     b = row["book"]
     on = b["isbn13"] in favorites
-    title = html.escape((b.get("bookname") or "제목 없음").strip())
+    title = html.escape(short_title(b.get("bookname") or "") or "제목 없음")
     with st.container(key=f"b_tile_{row['status']}_{i}"):
         _link("cover", i, _cover(b), row, "f_act")
         st.button("즐겨찾기 해제" if on else "즐겨찾기", key=f"b_fav_{'on' if on else 'off'}_{b['isbn13']}",
                   on_click=_toggle_fav, args=(b, not on, "f_act"), help="내 책장에서 빼기" if on else "내 책장에 담기")
         _link("title", i, f'<strong class="nb-book-title">{title}</strong>', row, "f_act")
-        st.markdown(f'<div class="nb7-tile-libs">{_lib_lines(row, homepages)}</div>', unsafe_allow_html=True)
+        st.markdown(f'<div class="nb7-tile-libs">{_lib_lines(row, homepages, sep="<br>")}</div>', unsafe_allow_html=True)
 
 
 def render() -> None:

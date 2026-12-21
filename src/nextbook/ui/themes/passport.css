@@ -335,4 +335,9 @@
   --nb7-cover-2-ink: #f3cd6a;
   --nb7-cover-3: url("/app/static/nb/giftwrap/cover-art.webp") center / cover;
   --nb7-cover-3-ink: #f3d68a;
+  /* 빈 화면·안내 카드 그림 (펼친 책 위 테마 표시) */
+  --nb7-empty: url("/app/static/nb/passport/state-empty.svg");
+  /* 오류·주의 카드 바탕과 테두리 */
+  --nb7-error-bg: rgba(180, 40, 30, 0.06);
+  --nb7-error-line: rgba(180, 40, 30, 0.22);
 }

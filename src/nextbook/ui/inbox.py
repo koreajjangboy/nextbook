@@ -129,7 +129,7 @@ def where_line(w: dict) -> str:
 
 def _digest_section(digest: dict) -> None:
     st.header("이번 주 묶음")
-    st.caption(f"최근 7일 동안 바로 알리지 않고 모아 둔 추천 {digest['count']}권 (도서관별)")
+    st.caption(f"바로 알리지 않고 모아 둔 이번 주 추천 {digest['count']}권 · 도서관별")
     if not digest["count"]:
         st.info(digest["summary"])
         return
@@ -314,7 +314,8 @@ def render() -> None:
     # v7 디자인 순서: 알림(책 줄 카드) → 내 책장 → 이번 주 묶음 → 승인 대기 → 알리지 않은 책
     shown, quiet = split_decisions(rows)
     st.header("알림")
-    st.caption(f"최근 판단 {len(rows)}건 중 알린 것 {len(shown)}건 · 최신순")
+    if shown:
+        st.caption(f"다음책이 알려 드린 책 {len(shown)}권 · 최신순")
     if not shown:
         st.info("아직 알린 책이 없습니다.")
     for row in shown:
@@ -334,6 +335,6 @@ def _shelf_preview(profile: dict) -> None:
         st.header("내 책장")
         with st.container(key="i_shelf_more", width="content"):
             st.page_link("favorites_page.py", label="전체 보기 ›")
-    tiles = "".join(f'<div class="nb7-tile">{book_search._cover({"bookname": b.get("title") or b["isbn13"]})}</div>'
+    tiles = "".join(f'<div class="nb7-tile">{book_search._cover({"bookname": book_search.short_title(b.get("title") or b["isbn13"])})}</div>'
                     for b in books)
     st.markdown(f'<div class="nb7-shelf3">{tiles}</div>', unsafe_allow_html=True)
