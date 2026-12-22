@@ -12,7 +12,7 @@
 
 행동 (모두 바깥으로 보내지 않고 결과물을 만드는 데까지만 한다):
 - reservation_guide 예약 안내: 어느 도서관에서 어떻게 빌리거나 예약할지 정리한 안내문
-- email_draft 메일 초안: 사용자 본인에게 보낼 대출 안내 메일 초안 (발송하지 않음)
+- email_draft 메일 알림 (12/22까지 이름은 메일 초안): 사용자 본인에게 보낼 대출 안내 메일 (발송하지 않음)
 - kakao_message 카톡 알림: 사용자 본인에게 보낼 짧은 카카오톡 메시지 (카카오 연동 전이라 발송하지 않음)
 실행 결과물은 logs/actions/ 아래 마크다운 파일로 저장한다.
 
@@ -31,7 +31,7 @@ from nextbook.config import LOG_DIR
 from nextbook.events import Event, now_iso
 from nextbook.names import short_library_name, with_object_particle
 
-ACTIONS = {"reservation_guide": "예약 안내", "email_draft": "메일 초안", "kakao_message": "카톡 알림"}
+ACTIONS = {"reservation_guide": "예약 안내", "email_draft": "메일 알림", "kakao_message": "카톡 알림"}
 OUTPUT_DIR = LOG_DIR / "actions"
 
 
@@ -98,7 +98,7 @@ def _email_draft(card: dict) -> dict:
     if where:
         body += ["", "조회한 도서관:", *where]
     body += ["", "이 메일은 초안이며 발송되지 않았습니다."]
-    content = "\n".join([f"# 메일 초안", "", f"**받는 사람:** 사용자 본인", "", f"**제목:** {subject}", "",
+    content = "\n".join([f"# 메일 알림", "", f"**받는 사람:** 사용자 본인", "", f"**제목:** {subject}", "",
                          "```", *body, "```"])
     return {"title": subject, "content": content}
 

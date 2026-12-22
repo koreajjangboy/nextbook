@@ -311,9 +311,9 @@ def check_save_and_reload(at: AppTest, demo: dict) -> None:
     assert list(alert.proto.captions) == [settings.ALERT_HELP[a] for a in settings.ALERT_NAMES]
     assert {"**알림 강도**", "**알아서 해 줄 일**"} <= {m.value for m in at.markdown}
     # 알아서 해 줄 일: 체크 = 미리 허락(알아서 실행). demo는 모두 승인 필요로 저장돼 있어 처음에는 모두 꺼짐 (12/22)
-    assert not at.checkbox(key="s_appr_reservation_guide").value and not at.checkbox(key="s_appr_email_draft").value
+    assert not at.checkbox(key="s_appr_email_draft").value
     assert not at.checkbox(key="s_appr_kakao_message").value
-    assert [c.label for c in at.checkbox if c.key.startswith("s_appr_")] == ["예약 안내", "메일 초안", "카톡 알림"]
+    assert [c.label for c in at.checkbox if c.key.startswith("s_appr_")] == ["메일 알림", "카톡 알림"], "예약 안내는 화면에 없음"
     at.radio(key="s_alert").set_value("active")
     at.checkbox(key="s_appr_email_draft").check()
     run(at)
@@ -349,7 +349,7 @@ def check_save_and_reload(at: AppTest, demo: dict) -> None:
         # 제외할 독자 대상도 화면에서 뺐으므로 저장된 값 그대로
         "exclude": {"add_code": demo["exclude"]["add_code"], "dtl_kdc": ["8"], "keywords": []},
         "alert_level": "active",
-        "approval_required": ["reservation_guide", "kakao_message"],  # 체크한 메일 초안만 빠짐 (= 미리 허락)
+        "approval_required": ["reservation_guide", "kakao_message"],  # 체크한 메일 알림만 빠짐, 예약 안내는 늘 들어감
     }
     assert saved == expected, json.dumps(saved, ensure_ascii=False, indent=1)
     assert set(saved) == set(demo), "프로필 키 구성이 demo.json과 같아야 함 (jsonb라 순서는 보존되지 않음)"
