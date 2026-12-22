@@ -69,16 +69,26 @@ def _main_order(event: Event, profile: dict) -> list[str]:
     return libs
 
 
+def _detected(event: Event) -> dict[str, str | None]:
+    """감지기가 방금 '대출 가능'으로 확인한 도서관 {lib_code: lib_name} (찜한 책 대출 가능 이벤트의 여러 도서관)."""
+    if event.type != "wishlist_available":
+        return {}
+    return {str(x["lib_code"]): x.get("lib_name") for x in event.payload.get("available_libraries") or []}
+
+
 def _where_from_checked(event: Event, profile: dict, checked: dict) -> list[dict]:
-    """에이전트가 도구로 확인한 사실만으로 도서관 목록을 만든다 (주 이용 도서관 순서 → 근처 도서관)."""
-    names = _library_names(profile)
-    main = checked.get("main") or {}
+    """에이전트가 도구로 확인한 사실로 도서관 목록을 만든다 (주 이용 도서관 순서 → 근처 도서관).
+    찜한 책은 감지기가 확인한 나머지 도서관도 함께 담는다."""
+    detected = _detected(event)
+    names = {**detected, **_library_names(profile)}
+    agent = checked.get("main") or {}
+    main = {**{code: {"has_book": True, "loan_available": True} for code in detected}, **agent}
     order = _main_order(event, profile)
     codes = [c for c in order if c in main] + [c for c in main if c not in order]
     where = [{"kind": "main" if code in order else "other", "lib_code": code,
               "lib_name": names.get(code) or event.payload.get("lib_name"),
               "has_book": main[code]["has_book"], "loan_available": main[code]["loan_available"],
-              "source": "agent"} for code in codes]
+              "source": "agent" if code in agent else "detector"} for code in codes]
     where += _nearby_entries(checked.get("nearby") or [], {w["lib_code"] for w in where}, "agent")
     return where
 
@@ -99,11 +109,14 @@ def _where(event: Event, profile: dict, checked: dict | None = None) -> list[dic
             any(x.get("loan_available") for x in agent_nearby or []):
         return _where_from_checked(event, profile, checked)
 
-    names = _library_names(profile)
+    detected = _detected(event)
+    names = {**detected, **_library_names(profile)}
     isbn = event.isbn13
     where = []
     for code in _main_order(event, profile):
         source = "code"
+        if any(w["loan_available"] for w in where) and code not in detected:
+            continue  # 빌릴 곳을 찾았으면 나머지 도서관은 조회하지 않음 (호출량 절약)
         if code in agent_main:
             has_book, available = agent_main[code]["has_book"], agent_main[code]["loan_available"]
             source = "agent"
@@ -111,12 +124,12 @@ def _where(event: Event, profile: dict, checked: dict | None = None) -> list[dic
             # 감지기가 방금 확인한 상태를 그대로 쓴다 (다시 조회하지 않음)
             has_book, available = True, bool(event.payload.get("loan_available"))
             source = "detector"
+        elif code in detected:
+            has_book, available, source = True, True, "detector"
         else:
             has_book, available = _check(code, isbn)
         where.append({"kind": "main", "lib_code": code, "lib_name": names.get(code) or event.payload.get("lib_name"),
                       "has_book": has_book, "loan_available": available, "source": source})
-        if available:
-            break  # 빌릴 곳을 찾으면 나머지 도서관은 조회하지 않음 (호출량 절약)
 
     if any(w["loan_available"] for w in where):
         return where
@@ -143,8 +156,10 @@ def _status(where: list[dict]) -> tuple[str, str, dict | None]:
     available = [w for w in where if w["loan_available"]]
     if available:
         best = available[0]
-        near = " — 근처 도서관" if best["kind"] == "nearby" else ""
-        return "available", f"{name(best)}에서 바로 빌릴 수 있음{near} (전날 기준)", best
+        if best["kind"] == "nearby":
+            return "available", f"{name(best)}에서 바로 빌릴 수 있음 — 근처 도서관 (전날 기준)", best
+        libs = " · ".join(dict.fromkeys(name(w) for w in available if w["kind"] != "nearby"))
+        return "available", f"{libs}에서 바로 빌릴 수 있음 (전날 기준)", best
     held = [w for w in where if w["has_book"]]
     if held:
         return "on_loan", f"{name(held[0])}에 있지만 지금은 대출 중", held[0]

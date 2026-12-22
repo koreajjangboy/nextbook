@@ -51,6 +51,7 @@ JUDGE_PROMPT = """당신은 사용자의 도서관 독서 비서 "다음책"입�
     주 이용 도서관 어디에서도 빌릴 수 없을 때만 find_nearby_available을 씁니다.
   - 찜한 책 대출 가능(wishlist_available) 이벤트의 payload loan_available은 감지기가 방금 확인한 사실입니다.
     다시 조회하지 않아도 되고, 다시 조회가 실패해도 이 사실을 근거로 씁니다.
+    payload에 available_libraries가 있으면 지금 빌릴 수 있는 주 이용 도서관 전부입니다. 여러 곳이면 reason에 모두 적습니다.
   - get_history로 이 책을 이미 알렸는지, 최근 알림이 많은지 확인합니다.
 - 사용자 승인 없이 외부 행동(예약, 메일 발송 등)을 하지 않습니다. 필요하면 proposed_action으로 제안만 합니다.
 

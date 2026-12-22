@@ -3,7 +3,7 @@
 만든 이벤트는 재생기와 같은 처리 흐름(replay.process)을 거친다.
 - 신착 입고 (기본 꺼짐, NEXTBOOK_LIVE_ARRIVALS=1로 켬): 주 이용 도서관의 이번 달·지난달 신착
   (newArrivalBook). 기준선, 이미 본 책에서 멈추기, 관심 필터, 하루 판단 상한과 다음 날 이월
-- 찜한 책 대출 가능: 도서관별 대출 가능 여부를 이전 상태와 비교 (bookExist)
+- 찜한 책 대출 가능: 도서관별 대출 가능 여부를 이전 상태와 비교 (bookExist). 책마다 이벤트 하나
 - 반납 기한 임박: 프로필의 대출 중인 책, 반납일 3일 전(D-3)과 1일 전(D-1)
 인기 순위 변화(popularity_change)는 재생 시나리오에서만 쓴다.
 
@@ -168,34 +168,44 @@ def run_new_arrivals(user_id: str, judge_handler, today: date | None = None) -> 
 def detect_wishlist_available(profile: dict, today: date | None = None) -> list[dict]:
     """찜한 책이 주 이용 도서관에서 '대출 불가 → 가능'으로 바뀌면 이벤트를 만든다.
 
+    책마다 이벤트는 하나다. 여러 도서관에서 빌릴 수 있으면 payload의 available_libraries에 모두 담아
+    한 알림으로 알린다 (도서관마다 따로 보내면 두 번째부터는 중복으로 침묵해 그 도서관이 빠졌다).
     대출 가능 여부는 정보나루 기준 조회일 전날 상태다. 상태는 매번 저장해 다음 비교에 쓴다.
     """
     user_id = profile["user_id"]
     today = today or today_kst()
+    libraries = sorted(profile["libraries"], key=lambda lib: lib.get("priority", 99))
+    # 모두 조회한 뒤에 저장한다. 도중에 조회가 실패하면 저장된 상태가 그대로라 다음 실행에서 다시 감지한다.
+    checked = [(entry, [(lib, library_api.book_exists(lib["lib_code"], entry["isbn13"])) for lib in libraries])
+               for entry in profile["wishlist"]]
     events = []
-    for lib in profile["libraries"]:
-        lib_code = lib["lib_code"]
-        for entry in profile["wishlist"]:
-            status = library_api.book_exists(lib_code, entry["isbn13"])
+    for entry, statuses in checked:
+        available, became = [], []
+        for lib, status in statuses:
             change = history_store.update_availability(
-                user_id, lib_code, entry["isbn13"], status["has_book"], status["loan_available"])
-            if not change["became_available"]:
-                continue
-            previous = change["previous"]
-            events.append(_event(
-                user_id, "wishlist_available",
-                # 날짜를 넣어, 나중에 다시 대출 중이 됐다가 풀리면 새 이벤트가 되게 한다.
-                make_event_id("wishlist_available", lib_code, entry["isbn13"], today.isoformat()),
-                {
-                    "lib_code": lib_code,
-                    "lib_name": lib.get("lib_name"),
-                    "book": _book_from_entry(entry),
-                    "has_book": status["has_book"],
-                    "loan_available": status["loan_available"],
-                    "previous_loan_available": previous["loan_available"] if previous else None,
-                    "basis": status["basis"],
-                },
-            ))
+                user_id, lib["lib_code"], entry["isbn13"], status["has_book"], status["loan_available"])
+            if status["loan_available"]:
+                available.append({"lib_code": lib["lib_code"], "lib_name": lib.get("lib_name")})
+            if change["became_available"]:
+                became.append((lib, status, change["previous"]))
+        if not became:
+            continue
+        lib, status, previous = became[0]  # 새로 빌릴 수 있게 된 곳 중 우선순위가 가장 높은 도서관
+        events.append(_event(
+            user_id, "wishlist_available",
+            # 날짜를 넣어, 나중에 다시 대출 중이 됐다가 풀리면 새 이벤트가 되게 한다.
+            make_event_id("wishlist_available", lib["lib_code"], entry["isbn13"], today.isoformat()),
+            {
+                "lib_code": lib["lib_code"],
+                "lib_name": lib.get("lib_name"),
+                "book": _book_from_entry(entry),
+                "has_book": status["has_book"],
+                "loan_available": status["loan_available"],
+                "previous_loan_available": previous["loan_available"] if previous else None,
+                "available_libraries": available,
+                "basis": status["basis"],
+            },
+        ))
     return events
 
 

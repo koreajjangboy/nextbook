@@ -67,12 +67,20 @@ def _where_lines(card: dict) -> list[str]:
     return lines
 
 
+def _library_names(card: dict) -> str:
+    """안내할 도서관 이름. 지금 빌릴 수 있는 주 이용 도서관이 여러 곳이면 모두, 아니면 카드의 대표 도서관."""
+    names = [_library_name(w) for w in card.get("where") or []
+             if w.get("loan_available") and w.get("kind") != "nearby"]
+    if card.get("status") == "available" and names:
+        return ", ".join(dict.fromkeys(names))
+    return _library_name(card["best"])
+
+
 def _reservation_guide(card: dict) -> dict:
     best = card.get("best")
     status = card.get("status")
     if status == "available" and best:
-        name = _library_name(best)
-        how = (f"{name}에 방문해 대출하세요. 대출 가능 여부는 전날 기준이라, "
+        how = (f"{_library_names(card)}에 방문해 대출하세요. 대출 가능 여부는 전날 기준이라, "
                "가기 전에 도서관 홈페이지 소장 검색에서 한 번 더 확인하는 것을 권합니다.")
     elif status == "on_loan" and best:
         name = _library_name(best)
@@ -104,11 +112,11 @@ def _email_draft(card: dict) -> dict:
 
 
 def _kakao_message(card: dict) -> dict:
-    """카톡은 짧게: 책, 상태, 빌릴 곳 한 곳만."""
+    """카톡은 짧게: 책, 상태, 빌릴 곳."""
     lines = [f"[다음책] {_book_line(card)}", card["status_text"]]
     best = card.get("best")
     if best and card.get("status") in ("available", "on_loan"):
-        lines.append(f"도서관: {_library_name(best)}")
+        lines.append(f"도서관: {_library_names(card)}")
     lines.append(card["reason"])
     content = "\n".join(["# 카톡 알림", "", "**받는 사람:** 사용자 본인 (나에게 보내기)", "",
                          "```", *lines, "```", "", "카카오톡 연동 전이라 실제로 보내지는 않습니다."])

@@ -130,6 +130,30 @@ def check_detectors() -> None:
         assert len(new) == 1 and new[0]["payload"]["previous_loan_available"] is False
         report = replay.process(events, handler=lambda e: None)
         assert report.handled == [new[0]["event_id"]], report
+        assert [x["lib_code"] for x in new[0]["payload"]["available_libraries"]] == ["111"]
+
+        # 찜한 책이 여러 도서관에서 빌릴 수 있게 되면 이벤트는 하나, 도서관은 우선순위대로 모두
+        saved = ps.load_profile("sample")
+        two = [{"lib_code": "333", "lib_name": "둘째", "priority": 2}, {"lib_code": "222", "lib_name": "첫째", "priority": 1}]
+        ps.save_profile({**saved, "libraries": two})
+        new = [e for e in detectors.detect_all("sample", today) if e["type"] == "wishlist_available"]
+        assert len(new) == 1 and new[0]["payload"]["lib_code"] == "222", new
+        assert [x["lib_code"] for x in new[0]["payload"]["available_libraries"]] == ["222", "333"], new
+        validate(new[0])
+        assert not [e for e in detectors.detect_all("sample", today) if e["type"] == "wishlist_available"]
+
+        # 도중에 조회가 실패하면 상태를 저장하지 않아, 다음 실행에서 다시 감지한다
+        ps.save_profile({**saved, "libraries": [{"lib_code": "444", "priority": 1}, {"lib_code": "555", "priority": 2}]})
+        good = library_api.book_exists.side_effect
+        def flaky(lib, isbn):
+            if lib == "555":
+                raise library_api.LibraryAPIError("일시 오류")
+            return good(lib, isbn)
+        with mock.patch.object(library_api, "book_exists", side_effect=flaky):
+            assert not [e for e in detectors.detect_all("sample", today) if e["type"] == "wishlist_available"]
+        new = [e for e in detectors.detect_all("sample", today) if e["type"] == "wishlist_available"]
+        assert len(new) == 1 and len(new[0]["payload"]["available_libraries"]) == 2, new
+        ps.save_profile(saved)
 
     with mock.patch.object(library_api, "new_arrivals",
                            side_effect=library_api.LibraryAPIError("키 미활성")), \
@@ -153,7 +177,7 @@ def check_detectors() -> None:
     assert summary == {"baseline": 1, "queued": 0, "failed": ["bad"]}, summary
     assert seen == [("bad", "2026-12"), ("111", "2026-12"), ("111", "2026-11")], seen
     ps.save_profile(profile)
-    print("실시간 감지기 OK (찜한 책 대출 가능, D-3/D-1, API 실패 시 나머지 계속, 신착은 따로)")
+    print("실시간 감지기 OK (찜한 책 대출 가능: 여러 도서관은 한 이벤트, D-3/D-1, API 실패 시 나머지 계속, 신착은 따로)")
 
 
 if __name__ == "__main__":

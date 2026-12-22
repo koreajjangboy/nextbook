@@ -20,7 +20,7 @@ os.environ["LANGSMITH_TRACING"] = "false"
 from langchain_core.language_models.fake_chat_models import GenericFakeChatModel  # noqa: E402
 from langchain_core.messages import AIMessage  # noqa: E402
 
-from nextbook import cards, db, history_store as hs, judge, library_api, nearby, profile_store as ps  # noqa: E402
+from nextbook import actions, cards, db, history_store as hs, judge, library_api, nearby, profile_store as ps  # noqa: E402
 from nextbook.events import validate  # noqa: E402
 
 MAIN_A, MAIN_B, NEAR = "111", "222", "333"
@@ -175,6 +175,17 @@ def main() -> None:
         facts = hs.recent_decisions("sample", limit=1)[0]["detail"]["checked_availability"]
         assert facts == {"main": {}, "nearby": None}, facts
         assert o.card["status"] == "available" and o.card["best"]["source"] == "detector"
+
+        # ③-2 찜한 책을 두 도서관에서 빌릴 수 있으면 한 카드에 모두 (다시 조회하지 않음, 카톡 내용에도 모두)
+        both = [{"lib_code": MAIN_A, "lib_name": "가도서관"}, {"lib_code": MAIN_B, "lib_name": "나도서관"}]
+        for steps in ([], [check(MAIN_A, AVAIL_A)]):  # 에이전트가 다시 조회하지 않아도, 한 곳만 조회해도
+            EXISTS_CALLS.clear()
+            o = judge.judge(event("wishlist_available", AVAIL_A, loan_available=True, available_libraries=both),
+                            fake_agent("act", True, steps))
+            assert [w["lib_code"] for w in o.card["where"] if w["loan_available"]] == [MAIN_A, MAIN_B], o.card
+            assert o.card["status_text"].startswith("가도서관 · 나도서관에서 바로"), o.card["status_text"]
+            assert len(EXISTS_CALLS) == len(steps), EXISTS_CALLS
+            assert "도서관: 가도서관, 나도서관" in actions.prepare("kakao_message", o.card)["content"]
 
         # ④ 에이전트가 빌릴 곳을 못 찾았으면 코드가 이어서 찾되, 에이전트가 확인한 도서관은 다시 조회하지 않음
         EXISTS_CALLS.clear()
