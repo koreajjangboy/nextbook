@@ -2,7 +2,8 @@
 
 - 실행 기록 표와 토큰 숫자는 records/*.json(make_run_records.py)과
   records/personalization/*.json(compare_personalization.py)에서 읽어 채운다. 손으로 옮겨 적지 않는다.
-- 사진·화면 캡처는 아직 넣지 않는다. 들어갈 자리는 점선 빈칸(그림 자리)으로 둔다.
+- 3쪽 흐름도는 이 스크립트가 SVG로 그린다. 4쪽 화면은 docs/description/img/*.png(shot_description.py가 찍음)이고,
+  그림 파일이 없으면 점선 빈칸(그림 자리)으로 둔다.
 - PDF는 Microsoft Edge 헤드리스 인쇄로 만든다 (API 호출 없음).
 
 실행:
@@ -16,6 +17,7 @@ import json
 import shutil
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -49,6 +51,56 @@ def table(head: list[str], rows: list[list[str]], cls: str = "") -> str:
 
 def fig(what: str, height_mm: int) -> str:
     return f'<div class="fig" style="height:{height_mm}mm"><span>그림 자리 — {what}</span></div>'
+
+
+def shot(name: str, what: str) -> str:
+    """4쪽 화면 그림. 아직 찍지 않았으면 그림 자리."""
+    if not (OUT_DIR / "img" / f"{name}.png").exists():
+        return fig(what, 88)
+    return f'<div class="shot"><img src="img/{name}.png" alt="{esc(what)}"></div>'
+
+
+def flow_svg() -> str:
+    """3쪽 처리 흐름도 (docs/flowchart.mmd를 한눈에 읽히게 줄인 것). 단위는 mm."""
+    def box(x, y, w, h, lines, kind=""):
+        step = 4.1
+        y0 = y + h / 2 - step * (len(lines) - 1) / 2 + 1.1
+        ink = ' style="fill:#fff"' if kind == "agent" else ""
+        text = "".join(f'<text{ink} x="{x + w / 2}" y="{y0 + i * step}" class="{"t" if i == 0 else "s"}">{esc(t)}</text>'
+                       for i, t in enumerate(lines))
+        return f'<rect x="{x}" y="{y}" width="{w}" height="{h}" class="b {kind}"/>{text}'
+
+    def line(d, label="", lx=0, ly=0, dash=False):
+        t = f'<text x="{lx}" y="{ly}" class="l">{esc(label)}</text>' if label else ""
+        return f'<path d="{d}" class="a{" d" if dash else ""}" marker-end="url(#ar)"/>{t}'
+
+    parts = [
+        box(0, 10, 30, 16, ["실시간 감지기", "새로 들어온 책", "찜한 책·반납 기한"]),
+        box(37, 10, 28, 16, ["이벤트 처리", "검증·시각 순", "처리한 건 건너뜀"]),
+        box(73, 10, 28, 16, ["사전 필터 (코드)", "읽은 책·제외 조건", "거절·반복 한도"], "code"),
+        box(109, 10, 32, 16, ["Deep Agents 판단", "gpt-6-luna", "근거 확인 뒤 결정"], "agent"),
+        box(109, 34, 32, 10, ["읽기 도구 6종", "정보나루·DB 조회"]),
+        '<rect x="148" y="-1.4" width="30" height="40.8" rx="1.2" class="grp"/>',
+        box(150, 0, 26, 8, ["개입"], "act"),
+        box(150, 10, 26, 8, ["묶음"]),
+        box(150, 20, 26, 8, ["보류"]),
+        box(150, 30, 26, 8, ["침묵"], "quiet"),
+        box(73, 34, 28, 10, ["침묵", "모델 호출 없음"], "quiet"),
+        box(109, 51, 32, 11, ["외부 행동", "미리 허락한 것만"], "act"),
+        box(150, 51, 26, 11, ["알림함", "카드·묶음·기록"]),
+        box(0, 51, 101, 11, ["판단 기록 (PostgreSQL) · LangSmith 추적", "결정·이유·확인한 사실·도구·토큰, 행동과 결과"], "log"),
+        line("M30 18 H36.4"),
+        line("M65 18 H72.4"), line("M101 18 H108.4", "통과", 104.6, 16.6),
+        line("M87 26 V33.4", "걸림", 91.5, 30.8),
+        line("M121 26 V33.4"), line("M129 34 V26.6"),
+        line("M141 18 H147.4"),
+        line("M163 39.4 V50.4"), line("M150 56.5 H141.6", "제안", 145.8, 55.4),
+        line("M109 56.5 H101.6"),
+        line("M51 51 V26.6", "다음 판단에 반영", 38.5, 41, dash=True),
+    ]
+    return ('<svg class="flow" viewBox="-0.5 -2 179 65" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="처리 흐름도">'
+            '<defs><marker id="ar" viewBox="0 0 6 6" refX="5" refY="3" markerWidth="4.5" markerHeight="4.5" orient="auto">'
+            '<path d="M0 0 L6 3 L0 6 z" fill="#6b655c"/></marker></defs>' + "".join(parts) + "</svg>")
 
 
 def ul(*items: str) -> str:
@@ -105,14 +157,14 @@ def p1_cover(recs: list[dict]) -> str:
 그래서 이 일을 대신 맡아 줄 에이전트를 만들었습니다.</p>
 <p class="pitch">매번 도서관 홈페이지를 찾아보지 않아도, 단골 도서관에서 생긴 변화를 대신 지켜보다가
 <b>내 관심과 맞을 때만</b> 어디서 빌릴 수 있는지와 이유를 붙여 알려 주는 개인 에이전트입니다.
-맞지 않으면 침묵하고, 분명하지 않으면 알림함에만 두며, 바깥으로 나가는 행동은 승인을 받은 뒤에만 실행합니다.</p>
+맞지 않으면 침묵하고, 분명하지 않으면 알림함에만 두며, 바깥으로 나가는 행동은 미리 허락받은 것만 실행합니다.</p>
 {table(["항목", "내용"], [
     ["팀명", f"<b>{esc(TEAM)}</b>"],
     ["사용자", "공공도서관을 이용하며, 관심 주제의 책을 빌릴 수 있는 때를 놓치고 싶지 않은 사람"],
-    ["입력 이벤트", "실시간 감지기: 찜한 책 대출 가능, 반납 기한, 신착 입고<br>"
-                  "시나리오 재생: 위 세 가지와 인기 순위 변화, 다 읽음"],
+    ["입력 이벤트", "찜한 책 대출 가능, 반납 기한, 신착 입고 (실시간 감지)<br>"
+                  "인기 순위 변화, 다 읽음 (판단까지 구현, 자동 감지는 아직 없음)"],
     ["판단", "LangChain Deep Agents (OpenAI gpt-6-luna) + 읽기 도구 6종, 그 앞의 사전 필터(코드)"],
-    ["결과", "책 카드(대출 가능한 도서관·추천 이유), 승인 뒤 실행하는 예약 안내·메일 발송·카톡 알림"],
+    ["결과", "책 카드(대출 가능한 도서관·예약 버튼), 이번 주 묶음, 미리 허락한 메일·카톡 알림"],
     ["데이터", "도서관 정보나루 Open API"],
     ["실행 기록", f"{len(recs)}건, 실제 모델 gpt-6-luna (<code>records/</code>)"],
     ["소스", f"<code>{REPO}</code>"],
@@ -134,7 +186,7 @@ def p2_problem() -> str:
     ["찜한 책", "대출 가능한지 수시로 검색", "빌릴 수 있게 되면 도서관과 함께 알림"],
     ["반납", "반납일을 잊어 연체", "D-3·D-1에 알림, 이미 반납했으면 생략"],
     ["일부만 맞는 책", "추천 목록에 섞여 직접 판단", "알리지 않고 알림함에만 둠(보류)"],
-    ["외부 행동", "-", "미리보기를 보고 승인해야 실행"],
+    ["외부 행동", "-", "미리 허락한 것만 대신 실행"],
     ["같은 알림", "여러 번 반복", "처리한 이벤트는 건너뜀, 같은 책은 정한 횟수까지"],
 ], "fit")}
 <h3>사용자가 정하는 것</h3>
@@ -144,7 +196,7 @@ def p2_problem() -> str:
     ["관심 키워드", "인공지능, 데이터", "중심 주제면 '분명히 맞음', 곁가지면 보류"],
     ["제외 조건", "키워드 '수험서'", "사전 필터에서 모델 없이 침묵"],
     ["알림 강도", "보통 (조용·보통·적극)", "급하지 않은 개입을 바로 알릴지 묶을지"],
-    ["승인이 필요한 행동", "예약 안내, 메일 발송, 카톡 알림", "제안만 하고 승인 뒤 실행"],
+    ["알아서 해 줄 일", "없음 (메일 알림·카톡 알림 꺼 둠)", "켠 행동만 실행, 끈 행동은 제안만 기록"],
 ], "fit")}"""
     return page(2, "해결하는 문제와 사용 전후", body,
                 "“내가 매번 묻지 않아도 무엇을 해야 하는지 알아차리고, 실제로 도움이 되는 다음 단계까지 준비할 수 있는가?” "
@@ -153,41 +205,36 @@ def p2_problem() -> str:
 
 def p3_architecture() -> str:
     body = f"""
-{fig("처리 흐름도: 감지기·재생기 → 이벤트 처리(검증·중복 건너뜀) → 사전 필터 → Deep Agents 판단(읽기 도구 6종) → 개입·묶음·보류·침묵 → 카드·승인 요청 → 알림함", 62)}
+{flow_svg()}
 {table(["구성 요소", "하는 일", "코드"], [
     ["실시간 감지기", "신착·찜한 책·반납 기한을 이벤트로 만듦", "<code>detectors.py</code>"],
-    ["시나리오 재생기", "저장한 이벤트를 같은 흐름으로 재생", "<code>replay.py</code>"],
     ["이벤트 처리", "형식 검증, 시각 순 정렬, 처리한 건 건너뜀", "<code>events.py</code>"],
     ["사전 필터", "분명한 침묵을 모델 없이 결정 (규칙 6개)", "<code>prefilter.py</code>"],
     ["판단 에이전트", "근거를 모아 개입·보류·침묵과 행동 제안", "<code>judge.py</code>"],
     ["알림 강도 규칙", "급하지 않은 개입을 묶음으로 넘김", "<code>judge.py</code>"],
     ["책 카드", "대출 가능한 도서관과 상태 문구", "<code>cards.py</code>"],
-    ["승인과 실행", "미리보기 저장, 승인하면 실행, 거절 기록", "<code>actions.py</code>"],
+    ["행동과 실행", "허락한 행동만 실행, 제안·승인·거절 기록", "<code>actions.py</code>"],
     ["저장소", "프로필·판단·승인 기록(PostgreSQL), 캐시", "<code>history_store.py</code>"],
     ["화면", "알림함·검색·설정 등 7개 (Streamlit)", "<code>app/</code>"],
     ["추적", "판단마다 LangSmith 실행 id·태그", "<code>judge.py</code>"],
 ])}
-<p class="note">실시간 연동과 로컬 이벤트 재생은 같은 이벤트 형식과 같은 처리 흐름을 지납니다. 제출한 실행 기록은 재생으로 만들었습니다.</p>"""
+<p class="note">제출한 실행 기록은 예시 이벤트를 같은 처리 흐름에 넣어 만들었습니다(만든 방법은 10쪽).</p>"""
     return page(3, "서비스 구성", body,
                 "이벤트 하나가 들어오면 코드가 먼저 걸러 내고, 남은 것만 에이전트가 판단합니다. "
-                "판단 뒤의 묶음 처리·카드·승인은 다시 코드가 맡습니다.")
+                "판단 뒤의 묶음 처리·카드·행동 실행은 다시 코드가 맡습니다.")
 
 
 def p4_screens() -> str:
-    body = f"""
-<div class="grid2">
-<div>{fig("알림함: 이번 주 묶음, 개입 카드, 승인 대기 행동", 70)}<p class="cap"><b>알림함</b> — 개입은 카드로, 묶음은 이번 주 목록으로,
-보류·침묵은 ‘알리지 않은 책’ 기록으로 남습니다. 승인 대기 행동은 미리보기를 보고 승인하거나
-‘이 행동만’ / ‘이 책 관심 없음’으로 거절합니다.</p></div>
-<div>{fig("선호 설정: 관심 주제·키워드, 제외 조건, 알림 강도, 승인이 필요한 행동", 70)}<p class="cap"><b>선호 설정</b> — 저장하면 다음 판단부터 바로 반영됩니다.
-같은 이벤트도 설정에 따라 다르게 판단합니다(9쪽).</p></div>
-<div>{fig("도서 검색과 도서 정보: 주 이용 도서관별 소장·대출 가능", 70)}<p class="cap"><b>도서 검색 · 도서 정보</b> — 주 이용 도서관의 대출 가능 여부를 우선순위대로 보여 주고,
-즐겨찾기(찜)에 담으면 대출 가능해질 때 알림 대상이 됩니다.</p></div>
-<div>{fig("주 이용 도서관: 지도에서 기준점과 도서관 고르기", 70)}<p class="cap"><b>주 이용 도서관</b> — 도서관과 우선순위, 근처 도서관을 찾을 기준점·반경을 정합니다.
-신착 정보를 주지 않는 도서관은 등록할 때 안내합니다.</p></div>
-</div>
-<p class="note">화면은 휴대폰 크기를 기준으로 만들었고, 책 테마 네 가지(중세 필사본, 한국 옛 책, 독서 여권, 크리스마스 선물 포장) 중에서 고릅니다.</p>"""
-    return page(4, "화면", body, "화면의 화려함은 심사 대상이 아니므로, 판단 결과를 바로 쓰게 하는 데 필요한 화면만 둡니다.")
+    shots = [
+        ("inbox", "알림함", "바로 알린 책과 빌릴 수 있는 도서관. 대출 중이면 도서관 홈페이지로 가는 예약 버튼"),
+        ("book", "도서 정보", "주 이용 도서관과 근처 도서관의 대출 가능 여부"),
+        ("libraries", "나의 도서관", "확인할 순서와 근처 도서관 찾기. 지도 © OpenStreetMap contributors"),
+        ("settings", "선호 설정", "관심 주제·키워드와 제외 조건. 저장하면 다음 판단부터 반영"),
+        ("actions", "환경설정: 알림", "알림 강도와 알아서 해 줄 일. 체크한 일만 실행"),
+        ("themes", "환경설정: 테마", "중세 필사본, 전통 선장본, 별빛 바다, 겨울 선물 중에서 선택"),
+    ]
+    cells = "".join(f'<div>{shot(n, t)}<p class="cap"><b>{t}</b> — {d}</p></div>' for n, t, d in shots)
+    return page(4, "화면", f'<div class="grid3">{cells}</div>')
 
 
 def p5_rules() -> str:
@@ -204,20 +251,17 @@ def p5_rules() -> str:
     ["1", "이미 해결된 건", "반납한 책의 기한, 찜에서 뺐거나 대출 중인 책"],
     ["2", "이미 읽은 책", "읽은 책 목록에 있는 책의 신착"],
     ["3", "제외 조건", "제외할 주제(KDC), 제외 키워드(제목·책소개)"],
-    ["4", "관심 없음으로 거절한 책", "승인 화면에서 ‘이 책 관심 없음’을 고른 책"],
+    ["4", "관심 없음으로 거절한 책", "‘이 책 관심 없음’으로 거절해 둔 책"],
     ["5", "알림 반복 한도", "신착·인기 순위는 1번, 찜한 책은 3번까지"],
     ["6", "알림 강도 ‘조용’", "인기 순위 변화"],
 ])}
-<p class="note">반납 기한과 다 읽음은 사용자 자신의 일이라 2~6번 규칙을 적용하지 않습니다. ‘이 행동만’ 거절은 4번에 해당하지 않습니다.
-규칙에 걸리면 토큰이 들지 않고 판단도 매번 같습니다.</p>
 <h3>알림 강도</h3>
 {table(["강도", "개입(급함)", "개입(급하지 않음)", "인기 순위 변화"], [
     ["조용", "바로 알림", "묶음", "사전 필터에서 침묵"],
     ["보통", "바로 알림", "묶음", "에이전트 판단"],
     ["적극", "바로 알림", "바로 알림", "에이전트 판단"],
 ])}"""
-    return page(5, "판단 기준", body,
-                "핵심 원칙은 ‘조급하게 만들지 않는다’입니다. 알릴 이유가 분명할 때만 알리고, 분명하지 않으면 보류, 이유가 없으면 침묵합니다.")
+    return page(5, "판단 기준", body)
 
 
 def p6_deepagents() -> str:
@@ -242,8 +286,8 @@ def p6_deepagents() -> str:
     ["쓰지 않은 옵션", "<code>subagents</code>, <code>interrupt_on</code>, <code>memory</code>, <code>skills</code>, <code>checkpointer</code>"],
     ["판단 결과 없음", "한 번 더 묻고, 그래도 없으면 다음에 다시 판단"],
 ])}
-<p class="note">이벤트 처리 순서(검증 → 사전 필터 → 판단 → 묶음 나누기 → 카드 → 승인 요청)는 코드가 정하고, 에이전트는 판단 하나만 맡습니다.
-외부 행동을 도구로 주지 않고 제안(<code>proposed_action</code>)만 받아, 승인 전에는 실행될 길이 없게 했습니다.</p>"""
+<p class="note">이벤트 처리 순서(검증 → 사전 필터 → 판단 → 묶음 나누기 → 카드 → 행동 실행)는 코드가 정하고, 에이전트는 판단 하나만 맡습니다.
+외부 행동을 도구로 주지 않고 제안(<code>proposed_action</code>)만 받아, 허락하지 않은 행동은 실행될 길이 없게 했습니다.</p>"""
     return page(6, "Deep Agents 활용", body,
                 "에이전트는 하나이고, 판단에 필요한 사실을 읽기 도구로 직접 확인한 뒤에만 결정합니다. 추측으로 판단하지 않습니다.")
 
@@ -274,7 +318,7 @@ def event_cell(r: dict, i: int, s: dict) -> str:
 
 
 APPR = {"pending": "대기", "approved": "승인", "rejected": "거절", "skipped": "건너뜀"}
-ACT = {"kakao_message": "카톡 알림", "email_draft": "메일 발송", "reservation_guide": "예약 안내"}
+ACT = {"kakao_message": "카톡 알림", "email_draft": "메일 알림", "reservation_guide": "예약 안내"}
 
 
 def p7_cases(recs: list[dict]) -> str:
@@ -293,7 +337,7 @@ def p7_cases(recs: list[dict]) -> str:
             rows.append(f"<tr><td>{event_cell(r, i, s)}</td><td>{dec}</td><td>{esc(appr) or '-'}</td></tr>")
             if s.get("stage") == "agent" and s.get("reason"):
                 reasons.append(f"<b>{r['number']} {LABEL.get(s.get('decision'), s.get('decision'))}</b> — {esc(s['reason'])}")
-    table_html = ('<table class="small cases"><thead><tr><th>이벤트와 책</th><th>판단</th><th>승인 요청</th></tr></thead><tbody>'
+    table_html = ('<table class="small cases"><thead><tr><th>이벤트와 책</th><th>판단</th><th>외부 행동</th></tr></thead><tbody>'
                   + "".join(rows) + "</tbody></table>")
     body = f"""
 {table_html}
@@ -314,24 +358,26 @@ def p8_control(recs: list[dict]) -> str:
         lines = [ln for ln in ex.get("content", "").splitlines() if "실제로 보내지는 않습니다" not in ln]
         executed = esc("\n".join(lines).rstrip())
     body = f"""
-<h3>승인과 거절</h3>
+<h3>허락과 거절</h3>
 {table(["경우", "다음책이 하는 일", "실행 기록"], [
-    ["승인", "미리보기 그대로 실행하고 결과를 기록", "06"],
+    ["환경설정에서 켠 행동", "제안되면 바로 실행하고 결과를 기록", "-"],
+    ["켜지 않은 행동", "실행하지 않고 제안만 기록", "01"],
+    ["기록된 제안을 승인", "만들어 둔 내용 그대로 실행하고 결과를 기록", "06"],
     ["이 행동만 거절", "같은 행동은 다시 제안하지 않음 (코드가 막음)", "04"],
     ["이 책 관심 없음", "다음부터 사전 필터에서 침묵", "-"],
-    ["승인이 필요 없는 행동", "설정에서 승인을 끈 행동만 바로 실행", "-"],
 ])}
+<p class="note">화면에서는 허락할 행동을 미리 정하고, 건마다 승인·거절하는 일은 명령줄(<code>nextbook.actions</code>)로 합니다. 06과 04는 이 코드로 만든 기록입니다.</p>
 <h3>06에서 승인 뒤 실행한 내용</h3>
 <pre>{executed}</pre>
 <h3>추적: 무엇을 남기는가</h3>
 {table(["기록", "내용"], [
     ["판단 기록", "결정·이유·확인한 사실·도구·모델·토큰·실행 id"],
     ["처리한 이벤트", "이벤트 id, 다시 들어오면 건너뜀"],
-    ["승인 요청", "행동·미리보기·상태·거절 범위·실행 결과"],
+    ["행동 제안", "행동·미리보기·상태·거절 범위·실행 결과"],
     ["LangSmith", "판단마다 실행 하나: 도구 호출 순서·입출력·태그"],
 ])}"""
     return page(8, "통제와 추적", body,
-                "에이전트는 외부 행동을 실행할 수 없고 제안만 합니다. 승인·거절은 기록되어 다음 판단에 반영됩니다.")
+                "에이전트는 외부 행동을 실행할 수 없고 제안만 합니다. 실행은 사용자가 허락한 행동만 코드가 하고, 거절은 다음 판단에 반영됩니다.")
 
 
 def p9_personal(recs: list[dict], pers: dict | None) -> str:
@@ -390,26 +436,24 @@ def p10_scope() -> str:
     ["가져다 쓴 것", "LangChain·Deep Agents·LangGraph, LangSmith, OpenAI 모델"],
     ["", "Streamlit·streamlit-folium, PostgreSQL 18 + pgvector(Docker)"],
     ["", "도서관 정보나루 Open API, OpenStreetMap 지도"],
-    ["새로 만든 것 (12/15~)", "정보나루 클라이언트, 응답 캐시·예시 캐시"],
-    ["", "이벤트 형식·감지기·재생기, 사전 필터"],
+    ["새로 만든 것", "정보나루 클라이언트, 응답 캐시·예시 캐시"],
+    ["", "이벤트 형식·실시간 감지기, 사전 필터"],
     ["", "판단 에이전트 (프롬프트·읽기 도구 6종·응답 형식)"],
-    ["", "알림 강도 규칙, 책 카드, 승인·거절·실행, DB 스키마"],
+    ["", "알림 강도 규칙, 책 카드, 행동 허락·거절·실행, DB 스키마"],
     ["", "화면 7개와 책 테마 4종"],
     ["", "실행 기록·개인화 비교 스크립트, 검사 스크립트"],
 ], "kv")}
 <h3>재현 방법</h3>
-{ul("Docker로 DB를 띄우고 마이그레이션 → 예시 캐시로 도서관 목록 → <code>replay data/events/demo_basic.json --no-llm</code>: API 키 없이 사전 필터까지 재현",
-    "<code>OPENAI_API_KEY</code>가 있으면 같은 시나리오를 에이전트 판단까지, <code>scripts/make_run_records.py</code>로 실행 기록 7건을 다시 만듦",
-    "자세한 명령은 저장소 README(설치 → Docker DB → 마이그레이션 → 예시 재생 → 화면 실행)")}
+{ul("예시 데이터로 사전 필터와 알림함 화면까지 재현할 수 있습니다: Docker로 DB를 띄우고 마이그레이션 → 예시 캐시로 도서관 목록 → <code>replay data/events/demo_basic.json --no-llm</code>",
+    "<code>OPENAI_API_KEY</code>를 넣으면 같은 예시로 에이전트 판단까지 실행하고, <code>scripts/make_run_records.py</code>로 실행 기록 7건을 다시 만들 수 있습니다.",
+    "자세한 명령은 저장소 README에서 설치 → Docker DB → 마이그레이션 → 예시 실행 → 화면 실행 순서로 볼 수 있습니다.")}
 <h3>알려진 한계</h3>
 {ul("모델 판단은 실행마다 달라질 수 있습니다. 실행 기록은 의도와 다르면 고치지 않고 ‘불일치’로 남깁니다.",
-    "예시 데이터의 책·도서관 정보는 정보나루 실제 응답이지만, 찜한 책 대출 가능·반납 기한·인기 순위 변화·다 읽음 이벤트는 예시 사용자에 맞춘 가상 상황이고 인기 순위 숫자는 가상입니다.",
     "대출 가능 여부는 정보나루 기준 조회일 전날 상태입니다.",
-    "신착은 첫 실행이라 기준선만 기록해 아직 신착 알림은 나오지 않았습니다.",
-    "외부 행동(예약 안내·메일 발송·카톡 알림)은 승인하면 결과물 파일로 만들 뿐 실제로 보내지 않습니다.",
-    "키 없이 재현할 수 있는 범위는 예시 데이터까지입니다. 모델 응답을 기록해 두었다가 재생하는 기능은 없습니다.")}
+    "실시간 신착 감지는 기준선만 기록한 상태로, 새로 들어온 책이 아직 없어 신착 알림은 나오지 않았습니다(12/22 기준).",
+    "이번 제출본에서는 메일 알림·카톡 알림을 실제로 보내지 않고 결과물 파일로 만듭니다.")}
 <h3>데이터 출처</h3>
-{ul("도서·도서관 데이터: 도서관 정보나루 Open API (https://www.data4library.kr). 책표지 URL은 화면 표시에만 쓰고 모델 입력에서는 뺐습니다.",
+{ul("도서·도서관 데이터: 도서관 정보나루 Open API (https://www.data4library.kr).",
     "지도: © OpenStreetMap contributors")}"""
     return page(10, "구현 범위, 재현 방법, 한계", body)
 
@@ -442,6 +486,17 @@ ul { margin: 1mm 0 2mm; padding-left: 5mm; } li { margin: 0.6mm 0; }
 pre { font-family: Consolas, "Malgun Gothic", monospace; font-size: 8pt; background: #f6f2ea; border: 0.4pt solid #d6cfc2; padding: 2.5mm 3mm; white-space: pre-wrap; margin: 1mm 0 2mm; }
 .fig { border: 0.6pt dashed #9b9286; display: flex; align-items: center; justify-content: center; text-align: center; color: #8a8276; font-size: 8.6pt; margin: 2mm 0; padding: 3mm; background: repeating-linear-gradient(135deg, #fbf9f5 0 6px, #f6f2ea 6px 7px); }
 .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 3mm 6mm; }
+.grid3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 2mm 5mm; margin-top: 4mm; } .grid3 .cap { font-size: 8pt; margin: 1.5mm 0 1mm; }
+.shot { width: 54mm; height: 98mm; margin: 0 auto; border: 0.4pt solid #b8b0a3; border-radius: 1.5mm; overflow: hidden; }
+.shot img { display: block; width: 100%; }
+.flow { display: block; width: 100%; margin: 1mm 0 3mm; font-family: "Malgun Gothic", sans-serif; }
+.flow .b { fill: #fbf9f5; stroke: #9b9286; stroke-width: 0.25; rx: 1; }
+.flow .grp { fill: none; stroke: #9b9286; stroke-width: 0.25; stroke-dasharray: 1 0.8; }
+.flow .code { fill: #efe9df; } .flow .agent { fill: #7a2e22; stroke: #7a2e22; } .flow .act { stroke: #7a2e22; stroke-width: 0.45; }
+.flow .quiet, .flow .log { fill: #f1eeea; }
+.flow text { text-anchor: middle; } .flow .t { font-size: 3.1px; font-weight: 700; fill: #1d1b18; }
+.flow .s { font-size: 2.6px; fill: #4a453e; } .flow .l { font-size: 2.4px; fill: #6b655c; }
+.flow .a { fill: none; stroke: #6b655c; stroke-width: 0.3; } .flow .d { stroke-dasharray: 1 0.8; }
 .cover { padding-top: 26mm; }
 .cover .kicker { font-size: 10pt; color: #7a2e22; margin: 0 0 4mm; }
 .cover h1 { font-size: 34pt; margin: 0; }
@@ -484,8 +539,16 @@ def main(argv=None) -> int:
         print("Microsoft Edge를 찾지 못해 PDF를 만들지 않았습니다.", file=sys.stderr)
         return 1
     pdf_path = OUT_DIR / "description.pdf"
+    pdf_path.unlink(missing_ok=True)  # 예전 PDF가 새것처럼 보이지 않게
     subprocess.run([edge, "--headless", "--disable-gpu", "--no-pdf-header-footer",
                     f"--print-to-pdf={pdf_path}", html_path.resolve().as_uri()], check=True, timeout=120)
+    # Edge는 PDF를 다 쓰기 전에 끝날 수 있어, 파일이 끝(%%EOF)까지 쓰일 때까지 기다린다
+    deadline = time.monotonic() + 30
+    while not (pdf_path.exists() and pdf_path.read_bytes().rstrip().endswith(b"%%EOF")):
+        if time.monotonic() > deadline:
+            print("PDF가 만들어지지 않았습니다.", file=sys.stderr)
+            return 1
+        time.sleep(0.3)
     print(f"PDF: {pdf_path.relative_to(ROOT)}")
     return 0
 

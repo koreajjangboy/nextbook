@@ -6,9 +6,9 @@
 #   docker compose down -v      # 멈추고 데이터까지 지움
 #
 # .env의 DATABASE_URL (.env.example 참고):
-#   postgresql://nextbook:nextbook@127.0.0.1:55432/nextbook
+#   postgresql://nextbook:nextbook@127.0.0.1:15432/nextbook
 #
-# - 호스트 포트는 55432: 이미 설치된 PostgreSQL이 흔히 쓰는 5432·5433과 겹치지 않게 함
+# - 호스트 포트는 15432: 이미 설치된 PostgreSQL이 흔히 쓰는 5432·5433과 겹치지 않게 함
 # - 127.0.0.1에만 열어 같은 컴퓨터에서만 접속할 수 있음 (비밀번호는 로컬 재현용)
 # - PostgreSQL 18 이미지부터 데이터 폴더가 /var/lib/postgresql/18/docker로 바뀌었고
 #   이미지의 VOLUME도 /var/lib/postgresql로 옮겨졌다. 그래서 볼륨은 /var/lib/postgresql에 붙인다
@@ -24,7 +24,7 @@ services:
       POSTGRES_PASSWORD: nextbook
       POSTGRES_DB: nextbook
     ports:
-      - "127.0.0.1:55432:5432"
+      - "127.0.0.1:15432:5432"
     volumes:
       - nextbook_pgdata:/var/lib/postgresql
     healthcheck:
