@@ -294,8 +294,7 @@ def _theme_section() -> None:
         s["s_theme"] = theme.profile_theme(base, today)
         s["ui_theme"] = s["s_theme"]
     st.radio("책", options=ids, key="s_theme", format_func=lambda t: theme.THEMES[t].name,
-             captions=[theme.THEMES[t].blurb for t in ids], on_change=_preview_theme,
-             label_visibility="collapsed")
+             on_change=_preview_theme, label_visibility="collapsed", width="stretch")
     if theme.event_ended(base, today):  # 저장된 이벤트 테마의 기간이 끝나 이벤트 전 책으로 보임
         saved = theme.get_theme(base.get("ui_theme"))
         year = f"{str(base.get(theme.EVENT_UNTIL_KEY))[:4]}년 " if base.get(theme.EVENT_UNTIL_KEY) else ""

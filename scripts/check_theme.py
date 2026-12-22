@@ -118,7 +118,7 @@ def check_css() -> None:
                                                    "var(--nb-cursor) 5 27, auto !important", "text !important"}, \
             f"{tid}: 커서는 base.css의 테마 커서(누르는 동안 끝점만 옮김)와 입력 칸 기본 커서만 {cursors}"
         assert "max-width: 30rem" in full and "@media (max-width: 34rem)" in full, "모바일 폭 책 페이지"
-        assert t.name and t.blurb and not EMOJI.search(t.name + t.blurb + t.cover_mark + t.cover_subtitle)
+        assert t.name and not EMOJI.search(t.name + t.cover_mark + t.cover_subtitle)
         hinge = re.search(r"--nb-hinge:\s*(\w+)", css).group(1)
         angle = float(re.search(r"--nb-open-angle:\s*(-?[\d.]+)deg", css).group(1))
         # 축이 왼쪽이면 음수, 오른쪽이면 양수 각도라야 표지 바깥쪽 가장자리가 보는 사람 쪽으로 넘어옴

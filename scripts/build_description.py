@@ -231,7 +231,7 @@ def p4_screens() -> str:
         ("libraries", "나의 도서관", "확인할 순서와 근처 도서관 찾기. 지도 © OpenStreetMap contributors"),
         ("settings", "선호 설정", "관심 주제·키워드와 제외 조건. 저장하면 다음 판단부터 반영"),
         ("actions", "환경설정: 알림", "알림 강도와 알아서 해 줄 일. 체크한 일만 실행"),
-        ("themes", "환경설정: 테마", "중세 필사본, 전통 선장본, 별빛 바다, 겨울 선물 중에서 선택"),
+        ("themes", "환경설정: 테마", "중세 필사본, 전통 선장본, 별빛 바다, 크리스마스 중에서 선택"),
     ]
     cells = "".join(f'<div>{shot(n, t)}<p class="cap"><b>{t}</b> — {d}</p></div>' for n, t, d in shots)
     return page(4, "화면", f'<div class="grid3">{cells}</div>')
