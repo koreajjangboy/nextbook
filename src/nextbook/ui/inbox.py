@@ -15,6 +15,9 @@
 판단 기록은 history_store.recent_decisions()로 읽는다. 화면을 그리는 것만으로는 정보나루를 호출하지 않는다.
 """
 
+import html
+from datetime import datetime, timedelta
+
 import streamlit as st
 
 from nextbook import actions, cards, history_store, library_api, library_store, nearby, profile_store
@@ -77,6 +80,39 @@ def search_nearby(isbn13: str, profile: dict) -> list[dict]:
     return nearby_options(result["holding"], exclude_codes=main_codes)
 
 
+def short_date(row: dict) -> str:
+    """카드 날짜 (월/일)."""
+    return row["created_at"].astimezone(KST).strftime("%m/%d")
+
+
+def status_for_user(text: str) -> str:
+    """카드 상태 문장에서 사용자에게 필요 없는 꼬리(전날 기준 등)를 뗀다. 저장된 카드·실행 기록은 그대로."""
+    return text.replace(" (전날 기준)", "").replace(" — 근처 도서관", "")
+
+
+def available_html(card: dict) -> str:
+    """표지 오른쪽 맨 위 줄 (12/22): 지금 빌릴 수 있는 도서관(주 이용 도서관 → 근처 도서관 순, 근처는 거리).
+    없으면 '대출 불가능'. 도서관 정보가 없는 카드(반납 기한·다 읽음)는 상태 문장(반납일 D-n 등)."""
+    where = card.get("where") or []
+    if not where:
+        return f'<span class="nb-status nb-status-unknown">{html.escape(card.get("status_text") or "")}</span>'
+    names = []
+    main = [w for w in where if w.get("kind") != "nearby"]
+    near = sorted((w for w in where if w.get("kind") == "nearby"),
+                  key=lambda w: (w.get("distance_km") is None, w.get("distance_km") or 0))
+    for w in main + near:  # 주 이용 도서관 먼저, 근처는 가까운 순
+        if w.get("loan_available"):
+            name = short_library_name(w.get("lib_name")) or f"도서관 {w['lib_code']}"
+            if w.get("kind") == "nearby" and w.get("distance_km") is not None:
+                name += f" {w['distance_km']}km"
+            if name not in names:
+                names.append(name)
+    if not names:
+        return '<span class="nb-status nb-status-on_loan">대출 불가능</span>'
+    return ('<span class="nb-status nb-status-available">대출 가능</span> '
+            f'<span class="nb-card-libs">{html.escape(" · ".join(names))}</span>')
+
+
 def when(row: dict) -> str:
     return row["created_at"].astimezone(KST).strftime("%m/%d %H:%M")
 
@@ -127,14 +163,40 @@ def where_line(w: dict) -> str:
 
 # ---- 화면 ----
 
-def _digest_section(digest: dict) -> None:
+def this_week_holds(rows: list[dict], days: int = 7, now=None) -> list[dict]:
+    """이번 주(최근 days일) 보류된 책. '이번 주 묶음' 아래 '확인해 볼 만한 책'으로 따로 보인다 (알림함에만 둠)."""
+    now = now or datetime.now(KST)
+    since = now - timedelta(days=days)
+    return [r for r in rows if r["decision"] == "hold" and r["created_at"] >= since]
+
+
+def _book_title(isbn: str | None) -> str:
+    """보류 책 제목 (보류에는 카드가 없음). 도서 상세(30일 캐시)에서 세션에 한 번만, 못 받으면 빈 값."""
+    if not isbn:
+        return ""
+    store = st.session_state.setdefault("i_titles", {})
+    if isbn not in store:
+        try:
+            store[isbn] = str(library_api.book_detail(isbn).get("bookname") or "").strip()
+        except Exception:
+            store[isbn] = ""
+    return store[isbn]
+
+
+def _digest_section(digest: dict, holds: list[dict]) -> None:
     st.header("이번 주 묶음")
-    st.caption(f"바로 알리지 않고 모아 둔 이번 주 추천 {digest['count']}권 · 도서관별")
     if not digest["count"]:
         st.info(digest["summary"])
-        return
-    for line in digest["summary"].split("\n"):
-        st.markdown(f"- {line}")
+    else:
+        for line in digest["summary"].split("\n"):
+            st.markdown(f"- {line}")
+    if holds:  # 보류: 관심과 일부만 맞거나 판단이 어려운 책. 알리지 않고 여기에만 둔다 (추천과 구분)
+        with st.container(key="i_holds"):
+            st.markdown(f"**확인해 볼 만한 책** {len(holds)}권")
+            st.caption("관심과 일부만 맞아 알리지 않고 여기에만 둔 책이에요.")
+            for r in holds:
+                title = book_search.short_title(_book_title(r.get("isbn13")))
+                st.markdown(f"- 『{title}』 — {r['reason']}" if title else f"- {r['reason']}")
 
 
 def _approval_section(user_id: str, pending: list[dict]) -> None:
@@ -143,8 +205,7 @@ def _approval_section(user_id: str, pending: list[dict]) -> None:
     if not pending and not done:
         return
     st.header("승인 대기")
-    st.caption("에이전트가 제안한 행동입니다. 승인하기 전에는 아무것도 실행하지 않고, "
-               "승인하면 아래 미리보기와 똑같은 내용으로 결과물을 만듭니다 (바깥으로 보내지 않음).")
+    st.caption("승인하면 미리보기 내용 그대로 실행해요.")
     for m in done:
         (st.success if m["kind"] == "approved" else st.info if m["kind"] == "rejected" else st.warning)(m["text"])
     if not pending:
@@ -160,15 +221,13 @@ def _approval_item(row: dict) -> None:
     aid = row["id"]
     with st.container(border=True, key=f"i_approval_{aid}"):
         st.markdown(f"**{label}** — {actions.display_title(label, preview.get('title') or row['action'])}")
-        st.caption(f"요청 #{aid} · {row['requested_at'].astimezone(KST):%m/%d %H:%M} · "
-                   f"ISBN {row.get('isbn13') or '없음'}")
+        st.caption(f"{row['requested_at'].astimezone(KST):%m/%d}")
         if payload.get("rationale"):
-            st.markdown(f"**제안 이유:** {payload['rationale']}")
-        with st.expander("미리보기 (승인하면 이 내용 그대로 실행)", expanded=True):
+            st.markdown(payload["rationale"])
+        with st.expander("미리보기", expanded=True):
             st.markdown(preview.get("content") or "미리보기가 없습니다.")
         st.text_input("거절 메모 (선택)", key=f"i_note_{aid}")
-        st.caption(f"'이 행동만 거절'은 이 책에 {with_object_particle(label)} 다시 제안하지 않고 책 알림은 계속합니다. "
-                   "'이 책 관심 없음'은 이 책을 다음부터 알리지 않습니다.")
+        st.caption(f"'이 행동만 거절': {with_object_particle(label)} 다시 묻지 않음 · '이 책 관심 없음': 이 책은 더 알리지 않음")
         c1, c2, c3 = st.columns(3)
         c1.button("승인", key=f"i_approve_{aid}", type="primary", on_click=_decide,
                   args=(row["user_id"], aid, "approve", label))
@@ -204,7 +263,7 @@ def _decide(user_id: str, approval_id: int, choice: str, label: str) -> None:
 
 def _nearby_section(row: dict, card: dict, profile: dict) -> None:
     s = st.session_state
-    st.markdown("**근처에서 빌리기** — 주 이용 도서관에서는 지금 대출 중입니다.")
+    st.markdown("**근처에서 빌리기**")
     point = profile.get("home_point")
     if not point:
         st.caption("주 이용 도서관의 '근처에서 찾기'에서 기준점을 정하면 반경 안의 다른 도서관을 찾아 드립니다.")
@@ -220,7 +279,7 @@ def _nearby_section(row: dict, card: dict, profile: dict) -> None:
             st.markdown(f"- {short_library_name(lib.get('lib_name')) or lib['lib_code']} — {lib['distance_km']}km, 대출 가능")
     else:
         st.caption(f"기준점({point.get('label') or '설정한 위치'}) 반경 {radius}km 안에 대출 가능한 도서관을 찾지 못했습니다.")
-    st.caption(f"{basis} · 반경 {radius}km · 가까운 순")
+    st.caption(f"반경 {radius}km · 가까운 순")
     st.button("근처 다시 찾기", key=f"i_near_{row['id']}", on_click=_search_nearby,
               args=(row["id"], card["book"]["isbn13"], profile))
 
@@ -244,55 +303,51 @@ def _card(row: dict, profile: dict) -> None:
         title = (card or {}).get("book", {}).get("title") or row.get("isbn13") or ""
         cover_col, head_col = st.columns([0.27, 1], vertical_alignment="center")
         isbn = (card or {}).get("book", {}).get("isbn13") or row.get("isbn13")
-        cover_col.markdown(book_search._cover({"bookname": title, "bookImageURL": book_search.cover_for(isbn)}),
-                           unsafe_allow_html=True)
+        cover = book_search.cover_for(isbn)
+        # 표지·제목을 누르면 도서 정보 (책 찾기와 같은 투명 버튼 겹치기, base.css st-key-b_link_*). 뒤로 → 알림함
+        open_book = {"isbn13": isbn, "bookname": title, "bookImageURL": cover,
+                     "authors": (card or {}).get("book", {}).get("authors"),
+                     "publisher": (card or {}).get("book", {}).get("publisher")}
+
+        def link(kind: str, inner) -> None:
+            with st.container(key=f"b_link_{kind}_i{row['id']}"):
+                inner()
+                if isbn:
+                    st.button(f"{title} 도서 정보", key=f"b_open_{kind}_i{row['id']}", on_click=book_search._open_book,
+                              args=(open_book, "inbox"), help="도서 정보 보기")
+
+        with cover_col:
+            link("cover", lambda: st.markdown(book_search._cover({"bookname": title, "bookImageURL": cover}),
+                                              unsafe_allow_html=True))
         with head_col:
             if card:
                 book = card["book"]
-                st.markdown(f"#### 『{book.get('title') or book.get('isbn13')}』")
+                st.markdown(available_html(card), unsafe_allow_html=True)  # 맨 위: 대출 가능한 도서관 (없으면 대출 불가능)
+                link("title", lambda: st.markdown(f"#### 『{book.get('title') or book.get('isbn13')}』"))
                 meta = [x for x in (book.get("authors"), book.get("publisher")) if x]
-                if book.get("class_no"):
-                    meta.append(f"KDC {book['class_no']}" + (f" {book['class_nm']}" if book.get("class_nm") else ""))
                 if meta:
                     st.caption(" · ".join(meta))
             else:
                 st.markdown(f"#### ISBN {row.get('isbn13') or '없음'}")
-        st.caption(f"{when(row)} · {EVENT_LABELS.get(row['event_type'], row['event_type'])} · "
-                   f"{DECISION_LABELS.get(row['decision'], row['decision'])}")
-        if card:
-            st.markdown(f"**{card['status_text']}**")
-            st.markdown(f"**추천 이유:** {card['reason']}")
-            if card.get("where") or main_on_loan(card):
-                with st.expander("도서관별 상태"):
-                    if card.get("where"):
-                        st.markdown("**조회한 도서관**\n" + "\n".join(where_line(w) for w in card["where"]))
-                    if main_on_loan(card):
-                        _nearby_section(row, card, profile)
-        else:
-            st.warning("카드를 만들지 못했습니다. 판단 기록만 보여 줍니다.")
-        with st.expander("판단 기록"):
-            st.markdown("\n\n".join(record_lines(row)))
+        # 카드는 표지 + 오른쪽(대출 가능한 도서관, 제목, 지은이·출판사)만 (12/22). 무슨 일·상태 문장·이유·도서관별 펼침은
+        # 두지 않음 (판단 이유는 실행 기록 records/에 남음)
 
 
 def _quiet_section(rows: list[dict]) -> None:
     with st.expander(f"알리지 않은 책 ({len(rows)}건)", expanded=False):
-        st.caption("다음책이 알리지 않기로 한 책과 그 이유예요.")
+        st.caption("알리지 않기로 한 책과 그 이유예요.")
         if not rows:
             st.markdown("알리지 않은 책이 없습니다.")
         for row in rows:  # 한 건씩 묶어(i_quiet_<id>) 윗줄은 작은 꼬리표, 아래는 '이름 / 값' 줄 (base.css)
             with st.container(key=f"i_quiet_{row['id']}"):
-                st.markdown(f"**{DECISION_LABELS.get(row['decision'])}** · "
-                            f"{EVENT_LABELS.get(row['event_type'], row['event_type'])} · {when(row)} · "
-                            f"ISBN {row.get('isbn13') or '없음'}")
-                st.markdown("\n\n".join(record_lines(row)))
+                st.markdown(f"**{EVENT_LABELS.get(row['event_type'], row['event_type'])}** · {short_date(row)}")
+                st.markdown(row["reason"])  # 이유만 (판단 단계·도구 같은 내부 기록은 실행 기록 records/에)
 
 
 def render() -> None:
-    s = st.session_state
-    default = (s.get("s_base") or {}).get("user_id") or DEFAULT_USER
-    with st.sidebar:
-        user_id = st.text_input("사용자 ID", value=default, key="i_user_id").strip()
-        st.button("새로 고침", key="i_refresh")
+    book_search._goto_book()  # 알림 카드의 표지·제목을 눌렀으면 도서 정보로
+    st.session_state.pop("bk_back", None)  # 도서 정보에서 뒤로 돌아옴 (알림함은 늘 새로 그림)
+    user_id = theme.session_user()
     try:
         profile = profile_store.load_profile(user_id)
     except Exception as e:  # DB 미설정·연결 실패
@@ -307,25 +362,21 @@ def render() -> None:
     theme.use_profile(profile)
     try:
         rows = history_store.recent_decisions(user_id, limit=LIMIT)
-        pending = history_store.pending_approvals(user_id)
         digest = cards.weekly_digest(user_id)
     except Exception as e:  # DB 미설정·연결 실패
         st.error(f"판단 기록을 불러오지 못했습니다: {e}")
         return
 
-    # v7 디자인 순서: 알림(책 줄 카드) → 내 책장 → 이번 주 묶음 → 승인 대기 → 알리지 않은 책
-    shown, quiet = split_decisions(rows)
+    # 12/22 기준: '알림'은 바로 알린 책(개입)만, '이번 주 묶음'은 급하지 않은 추천(묶음) + 따로 표시한 보류 책.
+    # 침묵은 화면에 없음. 바로/묶음은 알림 강도가 정하고, 외부 행동은 환경설정 '알아서 해 줄 일'에 체크한 것만
+    # 미리 허락한 것으로 보고 실행한다 (승인 대기 칸 없음). 판단 기록은 실행 기록(records/)에 남는다.
+    shown = [r for r in rows if r["decision"] == "act"]
     st.header("알림")
-    if shown:
-        st.caption(f"다음책이 알려 드린 책 {len(shown)}권 · 최신순")
     if not shown:
-        st.info("아직 알린 책이 없습니다.")
+        st.info("아직 바로 알린 책이 없습니다.")
     for row in shown:
         _card(row, profile)
-    _shelf_preview(profile)
-    _digest_section(digest)
-    _approval_section(user_id, pending)
-    _quiet_section(quiet)
+    _digest_section(digest, this_week_holds(rows))
 
 
 def _shelf_preview(profile: dict) -> None:

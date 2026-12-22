@@ -251,6 +251,18 @@ def cover_html(theme_id: str | None = None) -> str:
     )
 
 
+DEFAULT_USER = "demo"
+
+
+def session_user() -> str:
+    """이 세션의 사용자. 화면에는 사용자 ID 칸이 없다(12/22 삭제). 처음 열 때 주소의 ?user=로 정할 수 있고
+    (시연·검사용, 예: ?user=inbox_demo), 없으면 demo. 세션 동안 바뀌지 않는다."""
+    s = st.session_state
+    if "nb_user" not in s:
+        s["nb_user"] = (st.query_params.get("user") or "").strip() or DEFAULT_USER
+    return s["nb_user"]
+
+
 def saved_profile(user_id: str) -> dict | None:
     """user_id 프로필. 없으면 None, DB를 못 읽으면 빈 dict(기본 테마로 보이게)."""
     from nextbook import profile_store  # 화면 밖 검사(check_css 등)가 DB 없이 이 모듈을 쓰도록 늦게 불러옴
@@ -357,6 +369,22 @@ TAB_OF_PAGE = {"": "home", "inbox": "home", "settings": "home", "preferences": "
 SETTINGS_LINKS = (("nb_prefs", "선호 설정", "settings_page.py"), ("nb_gear", "환경설정", "preferences_page.py"))
 
 
+# 선호 설정·환경설정의 '뒤로'가 돌아갈 화면: 마지막으로 본 하단 탭 화면 (없으면 홈)
+BACK_PAGES = {"": "inbox_page.py", "inbox": "inbox_page.py", "search": "book_search_page.py",
+              "favorites": "favorites_page.py", "libraries": "libraries_page.py"}
+
+
+def remember_page(url_path: str | None) -> None:
+    """하단 탭 화면이면 기억해 둔다 (back_page). streamlit_app이 페이지마다 부른다."""
+    page = BACK_PAGES.get(url_path or "")
+    if page:
+        st.session_state["nb_back_page"] = page
+
+
+def back_page() -> str:
+    return st.session_state.get("nb_back_page", BACK_PAGES["inbox"])
+
+
 def _settings_links() -> None:
     """선호 설정(조절 막대 그림)·환경설정(톱니바퀴 그림) 단추 두 개. 그림은 base.css(--nb7-icon-prefs·--nb7-icon-settings)."""
     for key, label, page in SETTINGS_LINKS:
@@ -392,7 +420,7 @@ def _home_search() -> None:
 
 
 def home_hero(libraries: list[dict] | None = None) -> None:
-    """홈(알림함) 머리: 테마 4:3 그림 위에 로고(→ 환경설정 '내 책 고르기'), 선호 설정·환경설정 단추,
+    """홈(알림함) 머리: 테마 4:3 그림 위에 로고, 선호 설정·환경설정 단추,
     '어떤 책을 찾고 있나요?', 책 제목 검색창(→ 책 찾기에서 바로 검색), 주 이용 도서관 칩(→ 나의 도서관)."""
     s = st.session_state
     q = s.pop("nb_goto_q", None)
@@ -410,8 +438,8 @@ def home_hero(libraries: list[dict] | None = None) -> None:
         loc = "주 이용 도서관 등록하기"
     with st.container(key="nb_hero"):
         with st.container(key="nb_hero_bar", horizontal=True, vertical_alignment="center"):
-            with st.container(key="nb_brand", width="content"):
-                st.page_link("preferences_page.py", label=f"{AGENT_NAME} 내 책 고르기")
+            with st.container(key="nb_brand", width="content"):  # 로고만 (링크 없음, 12/22)
+                st.html(f'<div class="nb7-brand" role="img" aria-label="{AGENT_NAME}"></div>')
             with st.container(key="nb_hero_links", horizontal=True, width="content", gap="small"):
                 _settings_links()
         st.html('<h2 class="nb7-ask">어떤 책을 찾고 있나요?</h2>')

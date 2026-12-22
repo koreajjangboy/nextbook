@@ -1,14 +1,12 @@
-"""Step 3-3 알림함의 승인 대기(승인 / 이 행동만 거절 / 이 책 관심 없음 버튼)를 streamlit.testing.v1.AppTest로 검사한다.
+"""알림함과 외부 행동(예약 안내·메일 초안·카톡 알림) 승인을 streamlit.testing.v1.AppTest로 검사한다.
 
-가짜 모델 에이전트가 외부 행동(예약 안내·메일 초안)을 제안한 판단 4건을 임시 DB 스키마에 넣고:
-1. 알림함에 '승인 대기'가 미리보기·제안 이유와 버튼 3개로 보이고, 승인 전에는 아무것도 실행하지 않음
-2. [승인] → actions.approve()로 미리보기 그대로 결과물 파일을 만들고 경로를 화면에 보여 줌
-3. [이 행동만 거절] → actions.reject(scope="action")로 거절과 메모를 기록.
-   그 책은 계속 알릴 수 있고(rejected_before 아님), 같은 행동을 다시 제안하면 승인 요청을 만들지 않음
-4. [이 책 관심 없음] → actions.reject(scope="book"). 그 책의 다음 이벤트는 사전 필터에서 침묵(rejected_before)하고
-   LLM 판단으로 넘어가지 않음. 알림함의 '알리지 않은 책'에 '관심 없음으로 거절함'으로 보임
-5. 이미 처리된 요청을 화면에서 다시 누르면 오류 없이 '처리하지 못함'. 승인한 책은 rejected_before에 걸리지 않음
-승인 흐름은 actions.py 방식 그대로다 (Deep Agents interrupt_on을 쓰지 않음).
+12/22부터 화면에 '승인 대기' 칸이 없다. 환경설정 '알아서 해 줄 일'에 체크한 행동은 미리 허락한 것으로 보고
+알아서 실행하고, 체크하지 않은 행동은 하지 않는다 (승인 요청은 기록에만 남고 실행되지 않음).
+가짜 모델 에이전트가 행동을 제안한 판단 4건을 임시 DB 스키마에 넣고:
+1. 알림함에 '승인 대기'·승인 버튼이 없고, 체크하지 않은 행동은 실행되지 않음
+2. '알아서 해 줄 일'에 체크한 행동(approval_required에서 빠짐)은 제안되자마자 실행되어 결과물 파일이 생김
+3. 이 행동만 거절(actions.reject scope="action", 명령·기록용): 그 책 알림은 계속, 같은 행동은 다시 요청하지 않음
+4. 이 책 관심 없음(scope="book"): 다음 이벤트는 사전 필터에서 침묵(rejected_before), LLM 판단 없음, 화면에 안 보임
 정보나루 응답은 가짜 함수로, LLM은 GenericFakeChatModel로 대체한다. requests를 막아 두고 외부 호출이 0번인지 확인한다.
 결과물은 임시 폴더에 쓰고 끝나면 지운다.
 실행: uv run python scripts/check_approval_page.py
@@ -122,7 +120,7 @@ def open_inbox(user=None) -> AppTest:
     run(at)
     at = run(at.switch_page("inbox_page.py"))
     if user:
-        at.sidebar.text_input(key="i_user_id").set_value(user)
+        at.session_state["nb_user"] = user  # 사용자 ID 칸은 없음 (theme.session_user)
         run(at)
     return at
 
@@ -135,83 +133,26 @@ def button_keys(at) -> set[str]:
     return {b.key for b in at.button if b.key}
 
 
-def check_pending_shown(at, ids: dict) -> None:
+def check_no_approval_ui(at, ids: dict) -> None:
     headers = [h.value for h in at.header]
-    # v7 디자인 순서: 알림 → (내 책장) → 이번 주 묶음 → 승인 대기
-    order = [h for h in headers if h in ("알림", "이번 주 묶음", "승인 대기")]
-    assert order == ["알림", "이번 주 묶음", "승인 대기"], headers
-    all_text = texts(at)
-    for isbn, aid in ids.items():
-        row = hs.get_approval(aid)
-        preview = row["payload"]["preview"]
-        assert preview["content"] in all_text, (isbn, "미리보기 내용이 그대로 보여야 함")
-        label = actions.ACTIONS[row["action"]]
-        title = preview["title"].removeprefix(f"{label}: ")  # 행동 이름이 두 번 보이지 않게
-        assert f"**{label}** — {title}" in all_text, (label, preview["title"])
-        assert f"**제안 이유:** {row['payload']['rationale']}" in all_text
-        assert {f"i_approve_{aid}", f"i_reject_{aid}", f"i_dismiss_{aid}"} <= button_keys(at), aid
-    labels = {b.key: b.label for b in at.button if b.key}
-    aid = ids[AVAIL]
-    assert (labels[f"i_approve_{aid}"], labels[f"i_reject_{aid}"], labels[f"i_dismiss_{aid}"]) == (
-        "승인", "이 행동만 거절", "이 책 관심 없음"), labels
-    assert any(t.startswith("# 예약 안내: 『승인할 AI 책』") for t in all_text)
-    assert any(t.startswith("# 메일 초안") and "발송되지 않았습니다" in t for t in all_text)
-    assert any("'이 행동만 거절'은 이 책에 메일 초안을 다시 제안하지 않고" in t for t in all_text)
-    previews = [e for e in at.expander if e.label.startswith("미리보기")]
-    assert len(previews) == 4 and all(e.proto.expanded for e in previews), [e.label for e in at.expander]
-    assert not list(OUT.glob("*")), "승인 전에 실행되면 안 됨"
-    print("승인 대기 OK (묶음 다음·알림 앞, 4건, 미리보기·제안 이유·[승인] [이 행동만 거절] [이 책 관심 없음], 승인 전 실행 없음)")
-
-
-def check_approve(at, aid: int) -> AppTest:
-    preview = hs.get_approval(aid)["payload"]["preview"]
-    at = run(at.button(key=f"i_approve_{aid}").click())
-    row = hs.get_approval(aid)
-    assert row["status"] == "approved" and row["payload"].get("result"), row
-    out = Path(row["payload"]["result"]["output"])
-    assert out == OUT / f"{aid}_reservation_guide.md" and out.exists(), out
-    assert out.read_text(encoding="utf-8").strip() == preview["content"].strip(), "미리보기 그대로 실행"
-    success = [x.value for x in at.success]
-    assert any(f"#{aid}" in x and f"`{out}`" in x for x in success), success
-    assert f"i_approve_{aid}" not in button_keys(at), "처리한 요청은 대기 목록에서 빠짐"
-    print(f"승인 OK (actions.approve로 실행, 결과물 경로 표시: {out.name})")
-    return at
-
-
-def check_reject(at, aid: int, button: str, scope: str, note: str, message: str) -> AppTest:
-    at.text_input(key=f"i_note_{aid}").input(note)
-    at = run(at.button(key=f"{button}{aid}").click())
-    row = hs.get_approval(aid)
-    assert row["status"] == "rejected" and row["note"] == note and row["decided_at"], row
-    assert row["payload"]["reject_scope"] == scope, row["payload"]
-    assert not row["payload"].get("result") and not list(OUT.glob(f"{aid}_*")), "거절하면 실행하지 않음"
-    assert any(f"#{aid}" in x.value and message in x.value for x in at.info), [x.value for x in at.info]
-    assert not {f"i_reject_{aid}", f"i_dismiss_{aid}"} & button_keys(at)
-    return at
-
-
-def check_reject_action(at, aid: int) -> AppTest:
-    at = check_reject(at, aid, "i_reject_", "action", "메일은 필요 없음", "메일 초안만 거절함")
-    print("이 행동만 거절 OK (reject_scope=action·메모 기록, 실행하지 않음)")
-    return at
-
-
-def check_dismiss(at, aid: int) -> AppTest:
-    at = check_reject(at, aid, "i_dismiss_", "book", "관심 없음", "이 책 관심 없음으로 거절함")
-    print("이 책 관심 없음 OK (reject_scope=book·메모 기록, 실행하지 않음)")
-    return at
-
-
-def check_stale(at, aid: int) -> AppTest:
-    """화면을 띄운 뒤 다른 곳(명령줄 등)에서 먼저 승인한 요청을 화면에서 거절하면 오류 없이 막힘."""
-    actions.approve(aid)
-    at = run(at.button(key=f"i_reject_{aid}").click())
-    assert hs.get_approval(aid)["status"] == "approved", "이미 승인된 요청은 바뀌지 않음"
-    assert any(f"#{aid} 처리하지 못함" in x.value for x in at.warning), [x.value for x in at.warning]
-    assert "대기 중인 승인 요청이 없습니다." in texts(at)
+    assert "승인 대기" not in headers, headers
     assert not [k for k in button_keys(at) if k.startswith(("i_approve_", "i_reject_", "i_dismiss_"))]
-    print("이미 처리된 요청 OK (예외 없이 '처리하지 못함', 상태 그대로)")
-    return at
+    assert all(hs.get_approval(a)["status"] == "pending" for a in ids.values()), "체크하지 않은 행동은 그대로 대기"
+    assert not list(OUT.glob("*")), "체크하지 않은 행동은 실행하지 않음"
+    print("승인 대기 칸 없음 OK (버튼 없음, 체크하지 않은 행동은 실행하지 않음)")
+
+
+def check_preapproved() -> None:
+    """'알아서 해 줄 일'에 예약 안내를 체크(= approval_required에서 뺌)하면 제안되자마자 실행."""
+    profile = ps.load_profile(USER)
+    ps.save_profile({**profile, "approval_required": ["email_draft", "kakao_message"]})
+    o = judge.judge(validate(popularity_event(AVAIL)), fake_agent("reservation_guide", "예약 권함"))
+    assert o.action["status"] == "approved", o.action
+    assert (ROOT / o.action["result"]["output"]).exists() or Path(o.action["result"]["output"]).exists(), o.action
+    o = judge.judge(validate(popularity_event(AVAIL)), fake_agent("kakao_message", "카톡으로"))
+    assert o.action["status"] == "pending", "체크하지 않은 행동은 실행하지 않고 기록만"
+    ps.save_profile(profile)
+    print("알아서 해 줄 일 OK (체크한 예약 안내는 바로 실행, 체크 안 한 카톡 알림은 실행 안 함)")
 
 
 def check_action_rejected_effect() -> None:
@@ -243,13 +184,11 @@ def check_rejected_before() -> None:
     last = hs.decisions_for_book(USER, DISMISS, limit=1)[0]
     assert last["decision"] == "silent" and "관심 없음으로 거절함" in last["reason"], last
 
-    # 새 세션의 알림함: 대기 요청도 방금 처리한 결과도 없으니 '승인 대기'는 없고, 그 책은 '알리지 않은 책'에
+    # 알림함: 침묵은 화면에 없음 (12/22)
     at = open_inbox()
-    assert "승인 대기" not in [h.value for h in at.header]
-    quiet = "\n".join(texts(next(e for e in at.expander if e.label.startswith("알리지 않은 책"))))
-    assert "사전 필터 규칙 '관심 없음으로 거절함' (LLM에 묻지 않음)" in quiet and f"ISBN {DISMISS}" in quiet, quiet
-    assert f"ISBN {ONLOAN}" not in quiet, "이 행동만 거절한 책은 침묵하지 않음"
-    print("이 책 관심 없음 반영 OK (다음 이벤트는 사전 필터 rejected_before로 침묵, LLM 호출 없음, 알림함에 표시)")
+    assert last["reason"] not in "\n".join(texts(at)), "침묵한 책은 화면에 없음"
+    assert not [e for e in at.expander if e.label.startswith("알리지 않은 책")]
+    print("이 책 관심 없음 반영 OK (다음 이벤트는 사전 필터 rejected_before로 침묵, LLM 호출 없음, 화면에 안 보임)")
 
 
 def check_other_user() -> None:
@@ -270,11 +209,12 @@ def main() -> None:
         ids = seed()
         print(f"행동을 제안한 판단 4건 저장 (승인 요청 #{', #'.join(map(str, ids.values()))})")
         at = open_inbox()
-        check_pending_shown(at, ids)
-        at = check_approve(at, ids[AVAIL])
-        at = check_reject_action(at, ids[ONLOAN])
-        at = check_dismiss(at, ids[DISMISS])
-        check_stale(at, ids[STALE])
+        check_no_approval_ui(at, ids)
+        actions.reject(ids[ONLOAN], "메일은 필요 없어요", scope="action")  # 명령·기록으로 하는 거절 (화면에는 없음)
+        actions.reject(ids[DISMISS], "관심 없음", scope="book")
+        check_preapproved()
+        for row in hs.pending_approvals(USER):  # 체크하지 않아 남은 요청은 정리 (아래 '대기 없음' 확인용)
+            actions.reject(row["id"])
         check_action_rejected_effect()
         check_rejected_before()
         check_other_user()

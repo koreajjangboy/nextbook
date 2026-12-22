@@ -175,7 +175,7 @@ def check_page(ids: dict) -> None:
     all_text = texts(at)
     joined = "\n".join(all_text)
 
-    # 1. v7 디자인 순서: 홈 머리 → 알림(책 줄 카드) → 내 책장 → 이번 주 묶음
+    # 1. 순서: 홈 머리 → 알림(책 줄 카드) → 이번 주 묶음
     headers = [h.value for h in at.header]
     assert headers[0] == "알림" and "이번 주 묶음" in headers, headers
     assert headers.index("알림") < headers.index("이번 주 묶음"), headers
@@ -186,68 +186,71 @@ def check_page(ids: dict) -> None:
     assert not any(t.startswith("- 이번 주") and TITLES[OLD] in t for t in all_text), "지난 기록은 묶음에서 빠짐"
     print("이번 주 묶음 OK (알림 아래, 도서관별, 7일 지난 기록 제외)")
 
-    # 2. 추천 카드: 개입·묶음만, 최신순
+    # 2. 알림 카드: 바로 알린 책(개입)만, 최신순 (12/22). 표지 오른쪽 맨 위에 대출 가능한 도서관, 제목, 지은이·출판사만
     titles = [t for t in all_text if t.startswith("#### ")]
-    assert titles == [f"#### 『{TITLES[b]}』" for b in (WISH, ONLOAN, AVAIL, OLD)], titles
-    assert TITLES[HOLD] not in joined and TITLES[NOVEL] not in joined, "보류·침묵은 카드로 보이지 않음"
-    assert "**구로도서관에서 바로 빌릴 수 있음 (전날 기준)**" in all_text, "'서울특별시교육청'은 떼고 보여 줌"
-    assert "**추천 이유:** 관심 키워드 '인공지능'과 맞는 신착" in all_text
-    assert any("가상 저자 · 가상 출판사 · KDC 004 전산학" == t for t in all_text)
-    assert any("찜한 책 대출 가능 · 개입 — 바로 알림" in t for t in all_text)
-    assert any("신착 · 묶음 — 이번 주 묶음" in t for t in all_text)
-    print("추천 카드 OK (개입·묶음 4건, 최신순, 상태·이유·책 정보)")
+    assert titles and all(t.startswith("#### 『") for t in titles), titles
+    assert f"#### 『{TITLES[WISH]}』" in titles, titles
+    assert f"#### 『{TITLES[AVAIL]}』" not in titles and f"#### 『{TITLES[ONLOAN]}』" not in titles, \
+        "묶음은 알림 카드가 아니라 '이번 주 묶음'에"
+    assert TITLES[NOVEL] not in joined, "침묵은 화면에 없음"
+    avail = [t for t in all_text if 'class="nb-status' in t]
+    ok = '<span class="nb-status nb-status-available">대출 가능</span> '
+    assert avail[0] == ok + '<span class="nb-card-libs">구로도서관</span>', ("'서울특별시교육청'은 떼고", avail[0])
+    near_card = {"where": [{"kind": "main", "lib_name": "서울특별시교육청구로도서관", "lib_code": "1", "has_book": True,
+                            "loan_available": False},
+                           {"kind": "nearby", "lib_name": "근처첫째도서관", "lib_code": "2", "distance_km": 2.1,
+                            "loan_available": True},
+                           {"kind": "nearby", "lib_name": "근처둘째도서관", "lib_code": "3", "distance_km": 0.8,
+                            "loan_available": True}]}
+    assert inbox.available_html(near_card) == ok + '<span class="nb-card-libs">근처둘째도서관 0.8km · 근처첫째도서관 2.1km</span>'
+    assert inbox.available_html({"where": [{"kind": "main", "lib_code": "1", "has_book": True}]}) == \
+        '<span class="nb-status nb-status-on_loan">대출 불가능</span>'
+    assert "반납일 2026-12-24 (D-3)" in inbox.available_html({"where": [], "status_text": "반납일 2026-12-24 (D-3)"})
+    assert any("가상 저자 · 가상 출판사" == t for t in all_text), "책 정보는 지은이·출판사만 (KDC 없음)"
+    gone = [t for t in all_text if any(x in t for x in (
+        "찜한 책 대출 가능 · ", "바로 빌릴 수 있음", "개입 — 바로 알림", "전날 기준"))]
+    assert not gone, ("표지 아래 무슨 일·상태·이유는 없음", gone)
+    labels = [e.label for e in at.expander]
+    assert not labels, ("펼침(판단 기록·도서관별 상태·알리지 않은 책) 없음", labels)
+    assert "승인 대기" not in headers, headers
+    print("알림 카드 OK (개입만, 대출 가능 도서관·제목·지은이·출판사, 근처는 가까운 순, 없으면 대출 불가능, 펼침 없음)")
 
-    # 3. 판단 기록: 판단·이유·확인한 사실·호출한 도구
-    records = [e for e in at.expander if e.label == "판단 기록"]
-    assert len(records) == 4, [e.label for e in at.expander]
-    wish = "\n".join(texts(records[0]))
-    for part in ("**판단:** 개입 — 바로 알림 — 에이전트 판단 `act`, 급함, 알림 강도 보통",
-                 "**이유:** 찜한 책을 지금 빌릴 수 있음", "- 구로도서관 대출 가능",
-                 "**호출한 도구:** `get_user_profile`"):
-        assert part in wish, (part, wish)
-    assert "급하지 않음" in "\n".join(texts(records[2])), "AVAIL은 급하지 않아 묶음"
-    print("판단 기록 OK (판단·이유·확인한 사실·호출한 도구)")
+    # 3. 알림에는 '내 책장' 줄이 없음 (12/22)
+    assert "내 책장" not in headers and not any("nb7-shelf3" in t for t in all_text), headers
+    print("내 책장 줄 없음 OK")
 
-    # 4. 근처에서 빌리기: 대출 중인 책(ONLOAN)에만, 대출 가능 도서관을 가까운 순으로
-    near = near_lines(all_text)
-    assert near == ["- 근처둘째도서관 — 0.8km, 대출 가능", "- 근처첫째도서관 — 2.1km, 대출 가능"], near
-    assert sum("근처에서 빌리기" in t for t in all_text) == 1, "대출 중인 카드 1장에만"
-    assert any(t.startswith("카드를 만들 때 조회 · 반경 3km") for t in all_text)
-    assert "- 구로도서관: 대출 중" in joined and "- 서울도서관: 소장 안 함" in joined
-    print("근처에서 빌리기 OK (대출 중인 카드에만, 저장된 결과에서 대출 가능만 가까운 순)")
 
-    # '근처 다시 찾기' → nearby.py로 새로 조회 (주 이용 도서관·대출 중 제외, 가까운 순)
-    state["live"] = True
-    nearby_calls.clear()
-    run(at.button(key=f"i_near_{ids[ONLOAN]}").click())
-    assert nearby_calls == [(ONLOAN, 37.48525, 126.90148, 3)], nearby_calls
-    near = near_lines(texts(at))
-    assert near == ["- 새로찾은도서관 — 0.3km, 대출 가능", "- 근처둘째도서관 — 0.8km, 대출 가능"], near
-    assert any(t.startswith("방금 조회 · 반경 3km") for t in texts(at))
-    print("근처 다시 찾기 OK (기준점·반경으로 nearby.py 호출, 결과를 가까운 순으로)")
+    # 4. 보류는 '이번 주 묶음' 아래 '확인해 볼 만한 책'으로 따로 (침묵은 화면에 없음)
+    assert any(t.startswith("**확인해 볼 만한 책** ") for t in all_text), all_text
+    assert any("주제가 애매해 알림함에만 둠" in t and t.startswith("- ") for t in all_text)
+    assert "선호 주제와 맞지 않는 소설" not in joined and f"'{TITLES[READ]}'은 이미 읽은 책" not in joined
+    print("확인해 볼 만한 책 OK (이번 주 보류만, 묶음 아래, 침묵 없음)")
 
-    # 5. 알리지 않은 책: 접힌 목록, 보류 1건 + 침묵 2건(에이전트, 사전 필터) 최신순
-    quiet = next(e for e in at.expander if e.label.startswith("알리지 않은 책"))
-    assert quiet.label == "알리지 않은 책 (3건)" and not quiet.proto.expanded, quiet.label
-    q = texts(quiet)
-    heads = [t for t in q if t.startswith("**보류**") or t.startswith("**침묵**")]
-    assert [h.split(" · ")[0] for h in heads] == ["**침묵**", "**보류**", "**침묵**"], heads
-    assert all(h.endswith(f"ISBN {b}") for h, b in zip(heads, (NOVEL, HOLD, READ))), heads
-    qj = "\n".join(q)
-    assert "**이유:** 선호 주제와 맞지 않는 소설" in qj and "**이유:** 주제가 애매해 알림함에만 둠" in qj
-    assert "사전 필터 규칙 '이미 읽은 책' (LLM에 묻지 않음)" in qj and f"'{TITLES[READ]}'은 이미 읽은 책" in qj
-    assert "- KDC 813 문학" in qj
-    print("알리지 않은 책 OK (접힘, 보류·침묵 3건, 이유와 사전 필터 규칙)")
+
+def check_open_book(ids: dict) -> None:
+    """알림 카드의 표지·제목을 누르면 도서 정보 페이지(?isbn=), 뒤로 누르면 알림함 (12/22)."""
+    from nextbook.ui import book_info
+    at = open_inbox()
+    key = f"b_open_title_i{ids[WISH]}"
+    assert any(b.key == f"b_open_cover_i{ids[WISH]}" for b in at.button), "표지도 누를 수 있음"
+    with mock.patch.object(book_info, "_libraries", lambda isbn, profile: None):  # 도서관 칸은 check_book_info가 검사
+        at = run(at.button(key=key).click())
+        assert at.query_params.get("isbn") in (WISH, [WISH]), at.query_params
+        assert at.session_state["bk_from"] == "inbox"
+        assert any(TITLES[WISH] in t for t in texts(at)), "도서 정보에 그 책"
+        at = run(at.button(key="bk_back_btn").click())
+    assert at.header and at.header[0].value == "알림", [h.value for h in at.header]
+    print("알림 카드 → 도서 정보 OK (표지·제목 누르면 도서 정보, 뒤로 누르면 알림함)")
 
 
 def check_empty_and_unknown() -> None:
     at = open_inbox()
-    at.sidebar.text_input(key="i_user_id").set_value("sample")  # data/profiles/sample.json, 판단 기록 없음
+    at.session_state["nb_user"] = "sample"  # data/profiles/sample.json, 판단 기록 없음
     run(at)
     assert any("이번 주에 모아 둔 추천이 없습니다" in x.value for x in at.info)
-    assert any("아직 알린 책이 없습니다" in x.value for x in at.info)
-    assert next(e for e in at.expander if e.label.startswith("알리지 않은 책")).label == "알리지 않은 책 (0건)"
-    at.sidebar.text_input(key="i_user_id").set_value("no_such_user")
+    assert any("아직 바로 알린 책이 없습니다" in x.value for x in at.info)
+    assert not at.expander
+    at.session_state["nb_user"] = "no_such_user"
     run(at)
     assert any("no_such_user" in e.value for e in at.error)
     print("빈 알림함·없는 사용자 OK")
@@ -265,6 +268,7 @@ def main() -> None:
         ids = seed()
         print(f"가짜 판단 기록 7건 저장 ({datetime.now(KST):%H:%M})")
         check_page(ids)
+        check_open_book(ids)
         check_empty_and_unknown()
     assert not http_calls, http_calls
     print("외부 호출 0번")

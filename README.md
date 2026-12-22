@@ -221,7 +221,7 @@ uv run python scripts/seed_inbox_demo.py           # 넣기 (다시 실행하면
 uv run python scripts/seed_inbox_demo.py --clear   # inbox_demo와 기록 지우기
 ```
 
-화면의 알림함에서 사이드바 **사용자 ID**에 `inbox_demo`를 넣습니다. 근처 도서관 이름에 '(가상)'이 붙은 것은 가짜 값입니다.
+브라우저에서 `http://localhost:8501/?user=inbox_demo`로 엽니다 (화면에는 사용자 ID 칸이 없고, 주소의 `?user=`가 없으면 `demo`). 근처 도서관 이름에 '(가상)'이 붙은 것은 가짜 값입니다.
 
 ## 실시간 감지기 (정보나루 인증키 필요)
 

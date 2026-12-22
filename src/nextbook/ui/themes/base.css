@@ -536,6 +536,8 @@
   white-space: nowrap;
 }
 [data-testid="stMainBlockContainer"] .nb-status-available { color: var(--nb-ok); }
+/* 알림 카드 맨 위: 대출 가능한 도서관 이름 (12/22) */
+[data-testid="stMainBlockContainer"] .nb-card-libs { color: var(--nb-ink); font-size: 14px; font-weight: 600; margin-left: 0.25rem; }
 [data-testid="stMainBlockContainer"] .nb-status-on_loan { color: var(--nb-busy); }
 [data-testid="stMainBlockContainer"] .nb-status-unknown { color: var(--nb-ink-soft); border-style: dashed; }
 [data-testid="stMainBlockContainer"] .nb-book-meta { color: var(--nb-ink-soft); font-size: 0.85rem; }
@@ -680,6 +682,8 @@
 }
 [class*="st-key-b_link_title_"]:hover .nb-book-title { text-decoration: underline; text-underline-offset: 0.2em; }
 [class*="st-key-b_link_cover_"]:hover .nb-book-cover { outline: 2px solid var(--nb-accent); outline-offset: 1px; }
+/* 알림 카드 제목(#### 『…』)도 마우스를 올리면 밑줄 (12/22) */
+[class*="st-key-b_link_title_i"]:hover h4 { text-decoration: underline; text-underline-offset: 0.2em; }
 
 /* 도서 정보 페이지 (U-11): 위쪽 뒤로 버튼 + 제목은 휴대폰에서도 한 줄, 본문은 화면 가운데 (넓은 화면에서도 책 한 권 폭) */
 .st-key-bk_head { flex-wrap: nowrap !important; gap: 0.75rem !important; }
@@ -1288,12 +1292,12 @@ body :focus-visible:not(input):not(textarea) {
   justify-content: flex-start;
 }
 .st-key-nb_hero_bar { justify-content: space-between !important; gap: 0 !important; }
-.st-key-nb_brand [data-testid="stPageLink"] a,
+.st-key-nb_brand .nb7-brand,
 .st-key-nb_prefs [data-testid="stPageLink"] a,
 .st-key-nb_gear [data-testid="stPageLink"] a {
   display: block; height: 48px; padding: 0 !important; border: none !important; background-color: transparent !important;
 }
-.st-key-nb_brand [data-testid="stPageLink"] a { width: 116px; background: var(--nb7-wordmark) left center / auto 38px no-repeat !important; }
+.st-key-nb_brand .nb7-brand { width: 116px; background: var(--nb7-wordmark) left center / auto 38px no-repeat !important; }
 /* 선호 설정(조절 막대)·환경설정(톱니바퀴) 단추: 홈 머리(nb_hero_links)와 하위 화면 머리 띠 오른쪽 위(nb_setlinks) */
 .st-key-nb_hero_links, .st-key-nb_setlinks { gap: 0 !important; }
 .st-key-nb_prefs [data-testid="stPageLink"] a,
@@ -1307,7 +1311,6 @@ body :focus-visible:not(input):not(textarea) {
   -webkit-mask-image: var(--nb7-icon-prefs); mask-image: var(--nb7-icon-prefs);
 }
 /* 하위 화면 그림 띠의 오른쪽 위는 홈 머리 그림과 밝기가 같아 같은 글자색(--nb7-hero-ink)을 씀 */
-.st-key-nb_brand [data-testid="stPageLink"] a *,
 .st-key-nb_prefs [data-testid="stPageLink"] a *,
 .st-key-nb_gear [data-testid="stPageLink"] a * { font-size: 0 !important; color: transparent !important; }
 /* 하위 화면: 머리 띠 위 오른쪽 위에 겹쳐 둠 (자리를 차지하지 않음) */
@@ -2123,14 +2126,17 @@ body :focus-visible:not(input):not(textarea) {
 .st-key-s_alert [data-testid="stRadioOption"] { justify-content: flex-start !important; }
 .st-key-s_alert [data-testid="stRadioCaption"] { padding-right: 18px !important; }
 
-/* 먼저 물어볼 일: 한 줄 카드 세 개 (체크 + 이름, 아래 설명) */
+/* 알아서 해 줄 일(예전 먼저 물어볼 일): 한 줄 카드 세 개 (체크 + 이름, 옆에 설명. 12/22 한 줄로) */
 .st-key-s_appr_row { display: flex !important; flex-direction: column !important; gap: 8px !important; justify-content: flex-start !important; }
 .st-key-s_appr_row > * { width: 100% !important; }
 [class*="st-key-s_appr_item_"] {
-  gap: 2px !important; padding: 12px 14px; border: 1.5px solid var(--nb-rule); border-radius: 14px; background: var(--nb7-card);
+  flex-direction: row !important; flex-wrap: wrap !important; align-items: center !important;
+  column-gap: 10px !important; row-gap: 0 !important; padding: 12px 14px; border: 1.5px solid var(--nb-rule); border-radius: 14px; background: var(--nb7-card);
 }
 [class*="st-key-s_appr_item_"] [data-testid="stCheckbox"] p { font-weight: 700; font-size: 15px; }
-[class*="st-key-s_appr_item_"] [data-testid="stCaptionContainer"] { padding-left: 30px; }
+[class*="st-key-s_appr_item_"] > * { width: auto !important; flex: 0 1 auto !important; min-width: 0; }
+[class*="st-key-s_appr_item_"] [data-testid="stCheckbox"] label { margin-bottom: 0 !important; }
+[class*="st-key-s_appr_item_"] [data-testid="stCaptionContainer"] { padding-left: 0; }
 [class*="st-key-s_appr_item_"] [data-testid="stCaptionContainer"] p { margin: 0 !important; font-size: 13px !important; }
 
 /* 고르기 칸(대주제·제외할 주제) 아이콘: 검은 '모두 지우기' 동그라미 대신 옅은 ×, 열기 화살표는 옅은 잉크색 */

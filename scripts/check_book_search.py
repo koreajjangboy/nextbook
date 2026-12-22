@@ -200,14 +200,13 @@ def check_page() -> None:
             'rel="noopener">다 도서관</a></span>') in text, "대출 가능한 도서관은 홈페이지 링크"
     assert f'{busy}<span class="nb7-libs">가 도서관</span>' in text, "대출 중인 도서관은 링크 없이 이름만"
     assert "없는 책" not in text and "소장 안 함" not in text, "소장 안 한 책·도서관은 보이지 않음"
-    assert any("제목이 맞는 책 7권 중 전국 대출이 많은 3권" in c.value for c in at.caption)
+    assert not any("전국 대출이 많은" in c.value for c in at.caption), "검색 결과 위 설명 문구 없음 (12/22)"
     # 더 보기 → 2쪽(확인 실패 책), 다시 → 3쪽(다음 쪽 책), 끝나면 버튼 없음
     at = at.button(key="b_more").click().run()
     metrics = {m.label: m.value for m in at.metric}
     assert metrics == {"대출 가능": "1권", "대출 중": "1권", "확인 못 함": "1권"}, metrics
     at = at.button(key="b_more").click().run()
     assert {m.label: m.value for m in at.metric}["대출 가능"] == "2권"
-    assert any("7권 중 전국 대출이 많은 5권" in c.value for c in at.caption)
     assert not [b for b in at.button if b.key == "b_more"], "마지막 쪽이면 더 보기 없음"
     # 버튼으로 새 검색 → 처음부터
     at.text_input(key="b_q").set_value("대출 중")
@@ -238,7 +237,7 @@ def check_page() -> None:
     at = at.button(key="b_pref").click().run()
     assert not at.exception, at.exception
     assert {m.label: m.value for m in at.metric} == {"대출 가능": "1권", "대출 중": "1권"}, [(m.label, m.value) for m in at.metric]
-    assert any("관심 키워드(빌릴, 책)로 찾은 책" in c.value for c in at.caption), [c.value for c in at.caption]
+    assert not at.caption or not any("관심 키워드(" in c.value for c in at.caption), "관심 키워드 결과 위 설명 문구 없음 (12/22)"
     text = "\n".join(m.value for m in at.markdown)
     assert ">빌릴 수 있는 책</strong>" in text and ">대출 중인 책</strong>" in text
     assert "확인 실패 책" not in text and ">없는 책</strong>" not in text

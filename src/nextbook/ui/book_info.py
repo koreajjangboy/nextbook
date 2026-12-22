@@ -40,7 +40,7 @@ from nextbook.ui import book_search, theme
 DEFAULT_USER = "demo"
 SEARCH_PAGE = "book_search_page.py"
 FAVORITES_PAGE = "favorites_page.py"
-ORIGIN_PAGES = {"search": SEARCH_PAGE, "favorites": FAVORITES_PAGE}
+ORIGIN_PAGES = {"search": SEARCH_PAGE, "favorites": FAVORITES_PAGE, "inbox": "inbox_page.py"}  # inbox: 알림 카드 (12/22)
 INFO_FIELDS = ("bookname", "authors", "publisher", "publication_year")  # 화면에 쓰는 서지 (빠지면 상세로 채움)
 NONE_HELD = "주 이용 도서관 중 이 책을 가진 곳이 없어요."
 
@@ -55,7 +55,7 @@ def valid_isbn(value: str | None) -> str | None:
 def _profile() -> dict | None:
     """테마·제목 찾기·즐겨찾기에 쓰는 프로필 (book_search._open과 같이 읽고 theme.use_profile).
     즐겨찾기 담기(book_search._toggle_fav)가 b_profile을 쓰므로 함께 남긴다. 못 읽으면 None (테마는 앱 처음에 정한 그대로)."""
-    user_id = (st.session_state.get("s_base") or {}).get("user_id") or DEFAULT_USER
+    user_id = theme.session_user()
     try:
         profile = profile_store.load_profile(user_id)
     except Exception:
