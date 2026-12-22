@@ -80,7 +80,6 @@ class Theme:
     css_file: str      # THEME_DIR 안의 파일 이름
     cover_subtitle: str
     cover_mark: str    # 표지 아래쪽 작은 표시 (글자만, 이모지 쓰지 않음)
-    blurb: str = ""    # '내 책 고르기'에서 이름 옆 한 줄 설명
     # 고를 수 있는 기간 ((시작 월, 일), (끝 월, 일)), 양 끝 포함, KST. None이면 언제나 (이벤트 테마만 씀)
     period: tuple[tuple[int, int], tuple[int, int]] | None = None
 
@@ -92,18 +91,14 @@ class Theme:
 # id는 프로필 ui_theme 값 (profile_store.UI_THEMES와 같아야 함, check_theme.py가 확인)
 THEMES: dict[str, Theme] = {
     "manuscript": Theme("manuscript", "중세 필사본", "manuscript.css",
-                        cover_subtitle="도서관을 대신 지켜보는 독서 비서", cover_mark="Liber Proximus",
-                        blurb="붉은 가죽 표지에 금박 덩굴, 다리와 성이 있는 들판"),
+                        cover_subtitle="도서관을 대신 지켜보는 독서 비서", cover_mark="Liber Proximus"),
     "seonjang": Theme("seonjang", "전통 선장본", "seonjang.css",
-                      cover_subtitle="도서관을 대신 지켜보는 독서 비서", cover_mark="卷之一",
-                      blurb="한지에 먹빛 산수, 붉은 해와 매듭 장식"),
+                      cover_subtitle="도서관을 대신 지켜보는 독서 비서", cover_mark="卷之一"),
     "passport": Theme("passport", "별빛 바다", "passport.css",
-                      cover_subtitle="도서관을 오가는 독서 비서", cover_mark="독서 여권",
-                      blurb="밤바다의 등대와 별자리, 금빛 물결"),
+                      cover_subtitle="도서관을 오가는 독서 비서", cover_mark="독서 여권"),
     # 이벤트 테마: 기간에만 고를 수 있음. 이벤트를 늘리면 period를 붙여 여기에 더한다
-    "giftwrap": Theme("giftwrap", "겨울 선물 (크리스마스)", "giftwrap.css",
+    "giftwrap": Theme("giftwrap", "크리스마스", "giftwrap.css",
                       cover_subtitle="올해의 마지막 책 선물", cover_mark="To. 읽는 당신 From. 다음책",
-                      blurb="눈 내린 책방 마을과 붉은 리본",
                       period=((12, 1), (12, 25))),
 }
 KST = timezone(timedelta(hours=9), "KST")
