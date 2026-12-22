@@ -13,7 +13,7 @@
       "event_id": "new_arrival:111525:9791193482155",
       "user_id": "video",
       "type": "new_arrival",
-      "occurred_at": "2026-12-18T08:00:00+09:00",
+      "occurred_at": "2026-12-22T08:00:00+09:00",
       "source": "replay",
       "payload": {
         "lib_code": "111525",
@@ -37,7 +37,7 @@
       "event_id": "new_arrival:111525:9791171174461",
       "user_id": "video",
       "type": "new_arrival",
-      "occurred_at": "2026-12-18T08:01:00+09:00",
+      "occurred_at": "2026-12-22T08:01:00+09:00",
       "source": "replay",
       "payload": {
         "lib_code": "111525",
@@ -61,7 +61,7 @@
       "event_id": "new_arrival:111525:9791169095501",
       "user_id": "video",
       "type": "new_arrival",
-      "occurred_at": "2026-12-18T08:02:00+09:00",
+      "occurred_at": "2026-12-22T08:02:00+09:00",
       "source": "replay",
       "payload": {
         "lib_code": "111525",
@@ -85,7 +85,7 @@
       "event_id": "wishlist_available:111009:9788992649520",
       "user_id": "video",
       "type": "wishlist_available",
-      "occurred_at": "2026-12-18T08:03:00+09:00",
+      "occurred_at": "2026-12-22T08:03:00+09:00",
       "source": "replay",
       "payload": {
         "lib_code": "111009",
@@ -107,7 +107,7 @@
       "event_id": "due_soon:111314:9791168331754:D-3",
       "user_id": "video",
       "type": "due_soon",
-      "occurred_at": "2026-12-18T08:04:00+09:00",
+      "occurred_at": "2026-12-22T08:04:00+09:00",
       "source": "replay",
       "payload": {
         "lib_code": "111314",
@@ -121,7 +121,7 @@
           "class_no": "005.12",
           "class_nm": "총류 > 총류 > 프로그래밍, 프로그램, 데이터"
         },
-        "due_date": "2026-12-21",
+        "due_date": "2026-12-25",
         "days_left": 3,
         "stage": "D-3"
       }
@@ -130,7 +130,7 @@
       "event_id": "popularity_change:9788979145441:2026-12",
       "user_id": "video",
       "type": "popularity_change",
-      "occurred_at": "2026-12-18T08:05:00+09:00",
+      "occurred_at": "2026-12-22T08:05:00+09:00",
       "source": "replay",
       "payload": {
         "book": {

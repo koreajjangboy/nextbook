@@ -8,7 +8,7 @@
       "event_id": "new_arrival:111525:9791193482155",
       "user_id": "video",
       "type": "new_arrival",
-      "occurred_at": "2026-12-18T08:00:00+09:00",
+      "occurred_at": "2026-12-22T08:00:00+09:00",
       "source": "replay",
       "payload": {
         "lib_code": "111525",

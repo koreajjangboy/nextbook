@@ -55,7 +55,6 @@
   "alert_level": "normal",
   "approval_required": [
     "reservation_guide",
-    "email_draft",
     "kakao_message"
   ],
   "ui_theme": "manuscript",
@@ -78,7 +77,7 @@
       "isbn13": "9791168331754",
       "title": "(실무에서 사용하는) UML기반의 소프트웨어 아키텍처 설계 =AI시대의 SW아키텍트 입문 필독서 /UML-based software architecture design used in practice ",
       "lib_code": "111314",
-      "due_date": "2026-12-21"
+      "due_date": "2026-12-25"
     },
     {
       "isbn13": "9791156644781",

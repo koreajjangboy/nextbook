@@ -52,7 +52,7 @@ SECTIONS = ["준비물", "설치", "Docker DB", "마이그레이션", "도서관
             "실시간 감지기 (정보나루 인증키 필요)", "실행 기록 (records/)", "폴더 구조", "알려진 한계", "데이터 출처"]
 # 실행해야 생기는 경로 (없어도 됨)
 GENERATED = {"records/", "records/README.md", "logs/run_records_fake_<시각>/",
-             "logs/library_sync.log"}
+             "logs/library_sync.log", "logs/detectors_daily.log", "logs/actions/"}
 
 
 def check_sections() -> None:
