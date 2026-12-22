@@ -538,6 +538,14 @@
 [data-testid="stMainBlockContainer"] .nb-status-available { color: var(--nb-ok); }
 /* 알림 카드 맨 위: 대출 가능한 도서관 이름 (12/22) */
 [data-testid="stMainBlockContainer"] .nb-card-libs { color: var(--nb-ink); font-size: 14px; font-weight: 600; margin-left: 0.25rem; }
+/* 알림 카드 '예약' 단추: 도서관 홈페이지로 (새 탭). 테마 강조색 둥근 단추 (12/22) */
+[data-testid="stMainBlockContainer"] a.nb-reserve {
+  display: inline-block; margin-left: 0.4rem; padding: 2px 12px; border-radius: 999px;
+  background: var(--nb-accent); color: var(--nb-accent-ink) !important; font: 700 13px/1.6 var(--nb-font-body, sans-serif);
+  text-decoration: none !important; vertical-align: middle;
+}
+[data-testid="stMainBlockContainer"] a.nb-reserve:hover { filter: brightness(1.12); }
+[data-testid="stMainBlockContainer"] a.nb-reserve:focus-visible { outline: 2px solid var(--nb-accent); outline-offset: 2px; }
 [data-testid="stMainBlockContainer"] .nb-status-on_loan { color: var(--nb-busy); }
 [data-testid="stMainBlockContainer"] .nb-status-unknown { color: var(--nb-ink-soft); border-style: dashed; }
 [data-testid="stMainBlockContainer"] .nb-book-meta { color: var(--nb-ink-soft); font-size: 0.85rem; }

@@ -1,4 +1,4 @@
-"""알림함과 외부 행동(예약 안내·메일 초안·카톡 알림) 승인을 streamlit.testing.v1.AppTest로 검사한다.
+"""알림함과 외부 행동(예약 안내·메일 알림·카톡 알림) 승인을 streamlit.testing.v1.AppTest로 검사한다.
 
 12/22부터 화면에 '승인 대기' 칸이 없다. 환경설정 '알아서 해 줄 일'에 체크한 행동은 미리 허락한 것으로 보고
 알아서 실행하고, 체크하지 않은 행동은 하지 않는다 (승인 요청은 기록에만 남고 실행되지 않음).
@@ -143,16 +143,19 @@ def check_no_approval_ui(at, ids: dict) -> None:
 
 
 def check_preapproved() -> None:
-    """'알아서 해 줄 일'에 예약 안내를 체크(= approval_required에서 뺌)하면 제안되자마자 실행."""
+    """'알아서 해 줄 일'에 메일 알림을 체크(= approval_required에서 뺌)하면 제안되자마자 실행.
+    예약 안내는 화면에 없어 늘 approval_required에 있음 (12/22)."""
     profile = ps.load_profile(USER)
-    ps.save_profile({**profile, "approval_required": ["email_draft", "kakao_message"]})
-    o = judge.judge(validate(popularity_event(AVAIL)), fake_agent("reservation_guide", "예약 권함"))
+    ps.save_profile({**profile, "approval_required": ["reservation_guide", "kakao_message"]})
+    o = judge.judge(validate(popularity_event(AVAIL)), fake_agent("email_draft", "메일로"))
     assert o.action["status"] == "approved", o.action
     assert (ROOT / o.action["result"]["output"]).exists() or Path(o.action["result"]["output"]).exists(), o.action
     o = judge.judge(validate(popularity_event(AVAIL)), fake_agent("kakao_message", "카톡으로"))
     assert o.action["status"] == "pending", "체크하지 않은 행동은 실행하지 않고 기록만"
+    o = judge.judge(validate(popularity_event(STALE)), fake_agent("reservation_guide", "예약 권함"))
+    assert o.action["status"] == "pending", "화면에 없는 예약 안내는 실행하지 않음"
     ps.save_profile(profile)
-    print("알아서 해 줄 일 OK (체크한 예약 안내는 바로 실행, 체크 안 한 카톡 알림은 실행 안 함)")
+    print("알아서 해 줄 일 OK (체크한 메일 알림은 바로 실행, 체크 안 한 카톡 알림·화면에 없는 예약 안내는 실행 안 함)")
 
 
 def check_action_rejected_effect() -> None:

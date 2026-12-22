@@ -205,6 +205,17 @@ def check_page(ids: dict) -> None:
     assert inbox.available_html(near_card) == ok + '<span class="nb-card-libs">근처둘째도서관 0.8km · 근처첫째도서관 2.1km</span>'
     assert inbox.available_html({"where": [{"kind": "main", "lib_code": "1", "has_book": True}]}) == \
         '<span class="nb-status nb-status-on_loan">대출 불가능</span>'
+    # 예약 단추 (12/22): 주 이용 도서관에서 대출 중일 때만, 우선순위 첫 곳의 홈페이지로 새 탭
+    pages = {"1": "https://guro.example.kr"}
+    r = inbox.reserve_html(near_card, pages)
+    assert r == ('<a class="nb-reserve" href="https://guro.example.kr" target="_blank" rel="noopener" '
+                 'title="구로도서관 홈페이지에서 예약 (새 탭)">구로도서관 예약</a>'), r
+    assert inbox.reserve_html(near_card, {}) == "", "홈페이지 주소가 없으면 단추 없음"
+    can = {"where": [{"kind": "main", "lib_name": "가", "lib_code": "1", "has_book": True, "loan_available": True}]}
+    assert inbox.reserve_html(can, pages) == "", "빌릴 수 있으면 예약 단추 없음"
+    none = {"where": [{"kind": "main", "lib_name": "가", "lib_code": "1", "has_book": False, "loan_available": False}]}
+    assert inbox.reserve_html(none, pages) == "", "소장하지 않으면 예약 단추 없음"
+    assert inbox.reserve_html({"where": [], "status_text": "반납일"}, pages) == ""
     assert "반납일 2026-12-24 (D-3)" in inbox.available_html({"where": [], "status_text": "반납일 2026-12-24 (D-3)"})
     assert any("가상 저자 · 가상 출판사" == t for t in all_text), "책 정보는 지은이·출판사만 (KDC 없음)"
     gone = [t for t in all_text if any(x in t for x in (

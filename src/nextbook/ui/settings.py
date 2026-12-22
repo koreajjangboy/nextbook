@@ -38,6 +38,9 @@ from streamlit_js_eval import get_geolocation
 
 from nextbook import library_store, nearby, profile_store
 from nextbook.actions import ACTIONS
+# 환경설정 '알아서 해 줄 일'에 보이는 행동 (12/22: 예약 안내는 화면에서 뺌, 알림 카드의 '예약' 단추가 도서관 홈페이지로 잇는다).
+# 화면에 없는 행동은 저장할 때 늘 approval_required에 넣어 허락하지 않은 것으로 둔다 (보이지 않는 행동이 자동 실행되지 않게)
+SHOWN_ACTIONS = ("email_draft", "kakao_message")
 from nextbook.names import short_library_name
 from nextbook.ui import theme
 
@@ -59,10 +62,10 @@ ALERT_HELP = {
     "normal": "반납 임박처럼 급한 소식은 바로, 추천은 주간 묶음으로",
     "active": "추천도 생기는 대로 바로 알려요",
 }
-# 알아서 해 줄 일: 각 행동이 무엇을 하는지 (체크 칸 아래 한 줄)
+# 알아서 해 줄 일: 각 행동이 무엇을 하는지 (이름 옆 한 줄). reservation_guide는 화면에 없음 (12/22)
 ACTION_HELP = {
     "reservation_guide": "대출 중인 책을 예약하는 방법을 정리해 드려요",
-    "email_draft": "도서관에 보낼 문의 메일을 대신 써 둬요",
+    "email_draft": "책 소식을 메일로 보내요",
     "kakao_message": "책 소식을 카톡으로 짧게 보내요",
 }
 
@@ -116,7 +119,7 @@ def fill_state(profile: dict) -> None:
     s["s_ex_kdc"] = list(dict.fromkeys(str(c) for c in exclude.get("dtl_kdc", [])))
     s["s_ex_kw"] = join_list(exclude.get("keywords"))
     s["s_alert"] = profile.get("alert_level") if profile.get("alert_level") in ALERT_NAMES else "normal"
-    for action in ACTIONS:
+    for action in SHOWN_ACTIONS:
         s[f"s_appr_{action}"] = action not in profile.get("approval_required", list(ACTIONS))  # 체크 = 미리 허락
     s["s_use_point"] = point is not None
     s["s_lat"] = float(point["lat"]) if point else DEFAULT_CENTER[0]
@@ -145,7 +148,8 @@ def build_profile(s, part: str | None = None) -> tuple[dict, list[str]]:
         profile["nearby_radius_km"] = int(s["s_radius"])
     if part in (None, ENV):
         profile["alert_level"] = s["s_alert"]
-        profile["approval_required"] = [a for a in ACTIONS if not s[f"s_appr_{a}"]]  # 체크 안 한 행동
+        # 체크 안 한 행동 + 화면에 없는 행동(예약 안내)
+        profile["approval_required"] = [a for a in ACTIONS if a not in SHOWN_ACTIONS or not s[f"s_appr_{a}"]]
         # 고른(보이는) 책을 ui_theme으로. 이벤트 테마면 이벤트 전 책·끝 날짜도 함께, 다른 책이면 지움 (U-8)
         # 기간이 끝난 뒤 저장하면 라디오가 이벤트 전 책이므로 기본 책으로 덮이지 않음.
         # 선호 설정·주 이용 도서관 저장(PREFS·LIBS)은 테마 항목을 건드리지 않음
@@ -710,7 +714,8 @@ def render_env() -> None:
              width="stretch")
     st.markdown("**알아서 해 줄 일**")
     with st.container(key="s_appr_row"):
-        for action, label in ACTIONS.items():
+        for action in SHOWN_ACTIONS:
+            label = ACTIONS[action]
             with st.container(key=f"s_appr_item_{action}"):
                 st.checkbox(label, key=f"s_appr_{action}")
                 st.caption(ACTION_HELP[action])

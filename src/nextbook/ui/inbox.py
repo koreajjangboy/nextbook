@@ -113,6 +113,37 @@ def available_html(card: dict) -> str:
             f'<span class="nb-card-libs">{html.escape(" · ".join(names))}</span>')
 
 
+def reserve_library(card: dict) -> dict | None:
+    """'예약' 단추를 붙일 도서관 (12/22): 주 이용 도서관 어디서도 지금 빌릴 수 없고, 소장했지만 대출 중인 곳이 있으면
+    그중 우선순위가 가장 높은 곳. 없으면 None (빌릴 수 있거나 아무 데도 없으면 예약할 일이 없음)."""
+    main = [w for w in (card.get("where") or []) if w.get("kind") != "nearby"]
+    if any(w.get("loan_available") for w in main):
+        return None
+    return next((w for w in main if w.get("has_book") and not w.get("loan_available")), None)
+
+
+def reserve_html(card: dict, homepages: dict[str, str]) -> str:
+    """도서관 홈페이지로 가는 '예약' 단추 (새 탭). 예약 방식이 도서관마다 달라 홈페이지 첫 화면으로만 잇는다.
+    홈페이지 주소가 없으면 빈 문자열."""
+    w = reserve_library(card)
+    url = homepages.get(str(w["lib_code"])) if w else None
+    if not url:
+        return ""
+    name = short_library_name(w.get("lib_name")) or f"도서관 {w['lib_code']}"
+    return (f'<a class="nb-reserve" href="{html.escape(url, quote=True)}" target="_blank" rel="noopener" '
+            f'title="{html.escape(name)} 홈페이지에서 예약 (새 탭)">{html.escape(name)} 예약</a>')
+
+
+def _reserve_homepages(card: dict | None) -> dict[str, str]:
+    w = reserve_library(card) if card else None
+    if not w:
+        return {}
+    try:
+        return library_store.library_homepages([w["lib_code"]])
+    except Exception:  # 홈페이지를 못 읽으면 단추 없이
+        return {}
+
+
 def when(row: dict) -> str:
     return row["created_at"].astimezone(KST).strftime("%m/%d %H:%M")
 
@@ -322,7 +353,9 @@ def _card(row: dict, profile: dict) -> None:
         with head_col:
             if card:
                 book = card["book"]
-                st.markdown(available_html(card), unsafe_allow_html=True)  # 맨 위: 대출 가능한 도서관 (없으면 대출 불가능)
+                # 맨 위: 대출 가능한 도서관 (없으면 대출 불가능). 주 이용 도서관에서 대출 중이면 옆에 홈페이지 '예약' 단추
+                reserve = reserve_html(card, _reserve_homepages(card))
+                st.markdown(available_html(card) + (f" {reserve}" if reserve else ""), unsafe_allow_html=True)
                 link("title", lambda: st.markdown(f"#### 『{book.get('title') or book.get('isbn13')}』"))
                 meta = [x for x in (book.get("authors"), book.get("publisher")) if x]
                 if meta:
