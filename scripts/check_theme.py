@@ -309,9 +309,10 @@ def check_choose() -> None:
         assert shown(at) == "seonjang" and saved(USER) == FIRST, "고르면 바로 입혀 보고, 저장 전이라 프로필은 그대로"
         ok(at.radio(key="s_theme").set_value("manuscript").run())
         assert shown(at) == "manuscript"
-        ok(at.button(key="s_load").click().run())
-        assert at.radio(key="s_theme").value == FIRST and shown(at) == FIRST, "불러오기로 저장값 복귀"
-        print("내 책 고르기 미리보기 OK (고르면 바로 그 CSS, 저장 전 프로필 그대로, 불러오기로 복귀)")
+        ok(at.switch_page("settings_page.py").run())
+        ok(at.switch_page("preferences_page.py").run())
+        assert at.radio(key="s_theme").value == FIRST and shown(at) == FIRST, "다른 페이지에 다녀오면 저장값 복귀"
+        print("내 책 고르기 미리보기 OK (고르면 바로 그 CSS, 저장 전 프로필 그대로, 페이지를 오가면 복귀)")
 
         ok(at.radio(key="s_theme").set_value("seonjang").run())
         ok(at.button(key="s_save").click().run())
@@ -336,7 +337,7 @@ def check_choose() -> None:
         profile_store.save_profile(other)
         ok(fresh.switch_page("inbox_page.py").run())
         assert shown(fresh) == "seonjang"
-        fresh.text_input(key="i_user_id").set_value("sample")
+        fresh.session_state["nb_user"] = "sample"
         ok(fresh.run())
         assert shown(fresh) == "passport", "알림함은 보고 있는 사용자의 책"
         print("알림함 사용자별 OK (demo는 선장본, sample은 독서 여권)")

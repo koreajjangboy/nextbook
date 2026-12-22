@@ -30,7 +30,6 @@ from nextbook import db  # noqa: E402
 PORT = 8613
 # (이름, 누를 요소 선택자 또는 None(좌표), 버튼 밖에서 뗄지)
 TARGETS = (
-    ("보조", ".st-key-s_load button >> visible=true", False),
     ("주", ".st-key-s_save button >> visible=true", True),
     ("제목", "h1 >> visible=true", False),
     ("빈곳", None, False),

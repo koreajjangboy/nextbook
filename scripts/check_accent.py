@@ -187,10 +187,8 @@ def open_page(browser, url: str, action: str | None):
     page.wait_for_timeout(5500 if str(APP_PORT) in url else 4000)
     page.mouse.move(899, 3999)  # 마우스가 무엇 위에도 있지 않게
     if action == "inbox_demo":
-        box = page.locator(".st-key-i_user_id input")
-        box.fill("inbox_demo")
-        box.press("Enter")
-        page.wait_for_timeout(4000)
+        page.goto(page.url.split("?")[0] + "?user=inbox_demo")  # 사용자 ID 칸 대신 주소로 (새 세션)
+        page.wait_for_timeout(5500)
     if action == "search":
         box = page.locator(".st-key-s_search_q input")
         box.fill("도서관")

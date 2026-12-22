@@ -423,7 +423,7 @@ def _open(title: str) -> tuple[dict, list[dict]] | None:
     """페이지 머리: 제목, 프로필·주 이용 도서관 읽기, 테마. 못 쓰면 안내하고 None."""
     s = st.session_state
     st.title(title)
-    user_id = (s.get("s_base") or {}).get("user_id") or DEFAULT_USER
+    user_id = theme.session_user()
     try:
         profile = profile_store.load_profile(user_id)
     except Exception as e:
@@ -557,12 +557,6 @@ def render() -> None:
     visible = [r for r in rows if r["status"] != "not_held"]
     st.markdown(f'<p class="nb7-count">검색 결과 <em>{len(visible)}권</em></p>', unsafe_allow_html=True)
     _summary(visible, ("available", "on_loan", "unknown"))
-    if isinstance(s["b_query"], list):
-        st.caption(f"관심 키워드({', '.join(s['b_query'])})로 찾은 책 {s['b_total']}권 중 "
-                   f"전국 대출이 많은 {len(rows)}권을 주 이용 도서관에서 확인했습니다.")
-    else:
-        st.caption(f"제목이 맞는 책 {s['b_total']}권 중 전국 대출이 많은 {len(rows)}권을 주 이용 도서관에서 확인했습니다. "
-                   "제목이 잘 맞는 책부터 보여 줍니다.")
     if not visible:
         st.info(f"확인한 {len(rows)}권은 주 이용 도서관에 없습니다.")
     homepages = _homepages(libraries)

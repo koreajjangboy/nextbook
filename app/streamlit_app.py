@@ -13,10 +13,9 @@ import streamlit as st
 
 from nextbook.ui import theme
 
-DEFAULT_USER = "demo"  # 세션 처음에 테마를 읽을 사용자 (settings.DEFAULT_USER와 같음)
 
 st.set_page_config(page_title="다음책")
-theme.apply(DEFAULT_USER)  # 세션 처음에는 기본 사용자 프로필에 저장된 책(테마)으로
+theme.apply(theme.session_user())  # 세션 처음에는 이 세션 사용자(기본 demo) 프로필에 저장된 책(테마)으로
 
 # 화면 모듈은 각 페이지 파일이 불러온다 (표지를 먼저 그린 뒤)
 page = st.navigation([
@@ -30,5 +29,6 @@ page = st.navigation([
     st.Page("book_page.py", title="도서 정보", url_path="book", visibility="hidden"),
 ], position="hidden")  # 메뉴는 사이드바 대신 하단 탭 바 (사이드바에는 시연용 사용자 바꾸기만 남음)
 theme.tabbar(page.url_path)
+theme.remember_page(page.url_path)  # 선호 설정·환경설정의 '뒤로'가 돌아갈 화면
 theme.settings_links(page.url_path)  # 오른쪽 위 선호 설정·환경설정 (홈·도서 정보 제외)
 page.run()

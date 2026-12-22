@@ -143,7 +143,7 @@ def check_load(at: AppTest) -> dict:
     assert [w.key for w in at.main.text_input] == ["s_keywords", "s_ex_kw"]
     assert [w.key for w in at.main.multiselect] == ["s_kdc", "s_ex_kdc"], "제외할 독자 대상은 뺌"
     assert at.multiselect(key="s_kdc").options[0] == "총류", "대주제는 이름으로 고름"
-    assert any("제목·소개" in c.value for c in at.caption), "제외 키워드 아래 짧은 안내"
+    assert not any("제목·소개" in c.value for c in at.caption), "제외 키워드 아래 안내 없음 (12/22)"
     assert not at.date_input, "날짜 입력 칸 없음"
     assert set(at.session_state["s_base"]) == set(demo), "예전에 저장된 쓰지 않는 필드는 불러올 때 빠짐"
     assert at.session_state["s_use_point"]
@@ -159,7 +159,7 @@ def check_load(at: AppTest) -> dict:
 
 
 def name_tab(at: AppTest) -> AppTest:
-    """나의 도서관은 v7 디자인부터 '근처에서 찾기'(지도)로 열린다. 이름 검색을 볼 때는 탭을 고른다."""
+    """나의 도서관은 '이름으로 검색'으로 열린다 (12/22). 다른 탭에서 돌아올 때를 위해 탭을 고른다."""
     at.session_state["s_lib_tab"] = settings.LIB_TABS[0]
     return run(at)
 
@@ -167,7 +167,7 @@ def name_tab(at: AppTest) -> AppTest:
 def check_libraries(at: AppTest) -> None:
     run(at.switch_page("libraries_page.py"))
     assert at.title[0].value == "나의 도서관"
-    assert at.session_state["s_lib_tab"] == settings.LIB_TABS[1], "처음에는 근처에서 찾기(지도) 탭"
+    assert at.session_state["s_lib_tab"] == settings.LIB_TABS[0], "처음에는 이름으로 검색 탭"
     name_tab(at)
     # 최대 20곳: 3곳이 차 있어도 더 등록할 수 있음
     assert settings.MAX_LIBRARIES == 20
@@ -309,12 +309,13 @@ def check_save_and_reload(at: AppTest, demo: dict) -> None:
     alert = at.radio(key="s_alert")
     assert alert.options == ["조용", "보통", "적극"] and alert.proto.horizontal
     assert list(alert.proto.captions) == [settings.ALERT_HELP[a] for a in settings.ALERT_NAMES]
-    assert {"**알림 강도**", "**먼저 물어볼 일**"} <= {m.value for m in at.markdown}
-    assert at.checkbox(key="s_appr_reservation_guide").value and at.checkbox(key="s_appr_email_draft").value
-    assert at.checkbox(key="s_appr_kakao_message").value
+    assert {"**알림 강도**", "**알아서 해 줄 일**"} <= {m.value for m in at.markdown}
+    # 알아서 해 줄 일: 체크 = 미리 허락(알아서 실행). demo는 모두 승인 필요로 저장돼 있어 처음에는 모두 꺼짐 (12/22)
+    assert not at.checkbox(key="s_appr_reservation_guide").value and not at.checkbox(key="s_appr_email_draft").value
+    assert not at.checkbox(key="s_appr_kakao_message").value
     assert [c.label for c in at.checkbox if c.key.startswith("s_appr_")] == ["예약 안내", "메일 초안", "카톡 알림"]
     at.radio(key="s_alert").set_value("active")
-    at.checkbox(key="s_appr_email_draft").uncheck()
+    at.checkbox(key="s_appr_email_draft").check()
     run(at)
     assert at.button(key="s_save").label == "저장" and not at.button(key="s_save").disabled
     run(at.button(key="s_save").click())
@@ -325,13 +326,13 @@ def check_save_and_reload(at: AppTest, demo: dict) -> None:
     assert done.label == "완료" and not done.disabled and done.proto.type == "primary", "완료도 저장과 같은 모양"
     assert at.session_state["s_saved"] == settings.ENV and settings.is_saved(at.session_state, settings.ENV), \
         "완료일 때 버튼을 s_done 상자에 넣어 base.css가 색을 바꿈"
-    at.checkbox(key="s_appr_email_draft").check()
-    run(at)
-    assert at.button(key="s_save").label == "저장" and at.button(key="s_save").proto.type == "primary", "바꾸면 다시 저장"
     at.checkbox(key="s_appr_email_draft").uncheck()
     run(at)
+    assert at.button(key="s_save").label == "저장" and at.button(key="s_save").proto.type == "primary", "바꾸면 다시 저장"
+    at.checkbox(key="s_appr_email_draft").check()
+    run(at)
     assert at.button(key="s_save").label == "완료", "저장한 값과 같아지면 완료"
-    print("환경설정 페이지 OK (알림 강도·승인 행동 저장, 저장 → '완료', 바꾸면 '저장')")
+    print("환경설정 페이지 OK (알림 강도·알아서 해 줄 일 저장, 저장 → '완료', 바꾸면 '저장')")
 
     saved = profile_store.load_profile(USER)
     expected = {
@@ -348,7 +349,7 @@ def check_save_and_reload(at: AppTest, demo: dict) -> None:
         # 제외할 독자 대상도 화면에서 뺐으므로 저장된 값 그대로
         "exclude": {"add_code": demo["exclude"]["add_code"], "dtl_kdc": ["8"], "keywords": []},
         "alert_level": "active",
-        "approval_required": ["reservation_guide", "kakao_message"],
+        "approval_required": ["reservation_guide", "kakao_message"],  # 체크한 메일 초안만 빠짐 (= 미리 허락)
     }
     assert saved == expected, json.dumps(saved, ensure_ascii=False, indent=1)
     assert set(saved) == set(demo), "프로필 키 구성이 demo.json과 같아야 함 (jsonb라 순서는 보존되지 않음)"
@@ -370,7 +371,7 @@ def check_save_and_reload(at: AppTest, demo: dict) -> None:
     env = new_app()
     run(env.switch_page("preferences_page.py"))
     assert env.radio(key="s_alert").value == "active"
-    assert not env.checkbox(key="s_appr_email_draft").value
+    assert env.checkbox(key="s_appr_email_draft").value
     print("다시 불러오기 OK (새 세션에서 저장한 값이 그대로 보임, 두 페이지 모두)")
 
     # 환경설정에서 저장하지 않고 바꾼 값은 다른 페이지에 다녀오면 저장값으로
@@ -381,18 +382,9 @@ def check_save_and_reload(at: AppTest, demo: dict) -> None:
     assert env.radio(key="s_alert").value == "active"
     print("페이지 오가기 OK (저장하지 않은 변경은 버리고 마지막 저장값으로)")
 
-    # 저장하지 않은 변경은 '불러오기'를 누르면 저장된 값으로 돌아감
-    fresh.text_input(key="s_ex_kw").set_value("만화")
-    run(fresh)
-    assert fresh.text_input(key="s_ex_kw").value == "만화"
-    run(fresh.button(key="s_load").click())
-    assert fresh.text_input(key="s_ex_kw").value == ""
-    name_tab(run(fresh.switch_page("libraries_page.py")))
-    run(fresh.button(key="s_del_900002").click())
-    assert len(lib_codes(fresh)) == 2
-    run(fresh.button(key="s_load").click())
-    assert len(lib_codes(fresh)) == 3
-    print("불러오기 버튼 OK (저장하지 않은 변경은 버리고 DB 값으로)")
+    # 사용자 ID 칸·'불러오기' 버튼은 없음 (12/22): 사이드바가 비어 있음
+    assert not fresh.sidebar.text_input and not fresh.sidebar.button
+    print("사이드바 없음 OK (사용자 ID·불러오기 삭제)")
 
 
 def check_errors_and_point_off() -> None:
@@ -449,12 +441,13 @@ def check_errors_and_point_off() -> None:
 
 
 def check_unknown_user() -> None:
-    at = new_app()
-    at.sidebar.text_input(key="s_user_id").set_value("no_such_user")
-    run(at.sidebar.button(key="s_load").click())
+    at = AppTest.from_file(APP, default_timeout=60)
+    at.session_state["nb_user"] = "no_such_user"  # 주소 ?user=no_such_user로 연 것과 같음
+    run(at)
+    run(at.switch_page("settings_page.py"))
     assert any("no_such_user" in e.value for e in at.error)
-    assert at.session_state["s_base"]["user_id"] == USER, "없는 사용자면 이전 프로필을 그대로 둠"
-    print("없는 사용자 불러오기 OK (오류 표시, 이전 프로필 유지)")
+    assert "s_base" not in at.session_state, "없는 사용자면 편집할 프로필 없음"
+    print("없는 사용자 OK (오류 표시, 편집 칸 없음)")
 
 
 def check_gps_button() -> None:

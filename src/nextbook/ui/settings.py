@@ -9,7 +9,9 @@
   주지 않으면(libCodeErr·libTypeErr) 등록은 하되 순위 목록 아래 안내와 이름 뒤 '신착 없음' 표시. 확인 못 하면 안내 없음.
   확인 결과가 없는 등록 도서관(기능 전에 등록했거나 그때 확인 못 한 곳)은 순위 목록을 그릴 때 세션마다 한 번 확인한다.
   이름으로 검색 결과도 근처에서 찾기와 같은 목록(줄마다 이름 · 지역, '등록'/'등록됨' 버튼, lib_rows)으로 보인다 (12/17).
-- 환경설정(render_env, 알림함 아래 메뉴): '내 책 고르기'(화면 테마)와 알림(알림 강도, 먼저 물어볼 일 = 승인이 필요한 행동).
+- 환경설정(render_env, 알림함 아래 메뉴): '내 책 고르기'(화면 테마)와 알림(알림 강도, 알아서 해 줄 일 = 미리 허락한 행동).
+  12/22: '먼저 물어볼 일'(체크 = 승인 필요)을 '알아서 해 줄 일'(체크 = 미리 허락, 알아서 실행)로 바꿈.
+  저장 형식은 그대로 approval_required = 체크하지 않은 행동 (승인 없이는 실행하지 않음 = 하지 않음).
 - 세 페이지는 같은 프로필을 편집하고, 각 페이지의 '저장'은 그 페이지 항목만 바꿔 저장한다 (나머지는 마지막으로 불러온·저장한 값).
 
 - 프로필은 profile_store.load_profile()로 불러오고 save_profile()로 저장한다 (형식은 data/profiles/README.md).
@@ -57,7 +59,7 @@ ALERT_HELP = {
     "normal": "반납 임박처럼 급한 소식은 바로, 추천은 주간 묶음으로",
     "active": "추천도 생기는 대로 바로 알려요",
 }
-# 먼저 물어볼 일: 각 행동이 무엇을 하는지 (체크 칸 아래 한 줄)
+# 알아서 해 줄 일: 각 행동이 무엇을 하는지 (체크 칸 아래 한 줄)
 ACTION_HELP = {
     "reservation_guide": "대출 중인 책을 예약하는 방법을 정리해 드려요",
     "email_draft": "도서관에 보낼 문의 메일을 대신 써 둬요",
@@ -115,7 +117,7 @@ def fill_state(profile: dict) -> None:
     s["s_ex_kw"] = join_list(exclude.get("keywords"))
     s["s_alert"] = profile.get("alert_level") if profile.get("alert_level") in ALERT_NAMES else "normal"
     for action in ACTIONS:
-        s[f"s_appr_{action}"] = action in profile.get("approval_required", [])
+        s[f"s_appr_{action}"] = action not in profile.get("approval_required", list(ACTIONS))  # 체크 = 미리 허락
     s["s_use_point"] = point is not None
     s["s_lat"] = float(point["lat"]) if point else DEFAULT_CENTER[0]
     s["s_lon"] = float(point["lon"]) if point else DEFAULT_CENTER[1]
@@ -143,7 +145,7 @@ def build_profile(s, part: str | None = None) -> tuple[dict, list[str]]:
         profile["nearby_radius_km"] = int(s["s_radius"])
     if part in (None, ENV):
         profile["alert_level"] = s["s_alert"]
-        profile["approval_required"] = [a for a in ACTIONS if s[f"s_appr_{a}"]]
+        profile["approval_required"] = [a for a in ACTIONS if not s[f"s_appr_{a}"]]  # 체크 안 한 행동
         # 고른(보이는) 책을 ui_theme으로. 이벤트 테마면 이벤트 전 책·끝 날짜도 함께, 다른 책이면 지움 (U-8)
         # 기간이 끝난 뒤 저장하면 라디오가 이벤트 전 책이므로 기본 책으로 덮이지 않음.
         # 선호 설정·주 이용 도서관 저장(PREFS·LIBS)은 테마 항목을 건드리지 않음
@@ -312,7 +314,6 @@ def _homepages(codes: tuple[str, ...]) -> dict[str, str]:
 
 def _libraries_section() -> None:
     s = st.session_state
-    st.caption(f"최대 {MAX_LIBRARIES}곳. 위에 있을수록 먼저 확인합니다 (우선순위).")
     libs = s["s_libs"]
     if len(libs) > MAX_LIBRARIES:
         st.warning(f"등록된 도서관이 {len(libs)}곳입니다. 화면에서는 {MAX_LIBRARIES}곳까지만 새로 등록할 수 있습니다.")
@@ -591,17 +592,22 @@ def _near_list(libs: list[dict], registered: set[str], pick: str | None) -> None
     lib_rows(ordered, registered, "s_near", lambda lib: f"{lib['distance_km']}km", pick)
 
 
-def _open_profile(title: str, page: str, marker: str) -> bool:
-    """페이지 머리: 제목, 사이드바의 사용자 불러오기, 알림. 편집할 프로필이 있으면 True.
-    다른 페이지에서 왔거나(page) 이 페이지 위젯 값이 지워졌으면(marker) 마지막으로 불러온·저장한 값으로 채운다."""
+def _open_profile(title: str, page: str, marker: str, back: bool = False) -> bool:
+    """페이지 머리: 제목, 알림. 편집할 프로필이 있으면 True. 사용자는 세션 사용자(theme.session_user).
+    처음이면 DB에서 불러오고, 다른 페이지에서 왔거나(page) 이 페이지 위젯 값이 지워졌으면(marker)
+    마지막으로 불러온·저장한 값으로 채운다 (저장하지 않은 변경은 버림)."""
     s = st.session_state
-    st.title(title)
-    with st.sidebar:
-        st.text_input("사용자 ID", value=DEFAULT_USER, key="s_user_id")
-        load_clicked = st.button("불러오기", key="s_load")
+    if back:  # 선호 설정·환경설정: 도서 정보처럼 제목 앞에 '뒤로'(화살표 그림, base.css .st-key-bk_head) → 마지막 탭 화면
+        with st.container(horizontal=True, vertical_alignment="center", key="bk_head"):
+            if st.button("뒤로", key="bk_back_btn", help="이전 화면으로 돌아가기"):
+                st.switch_page(theme.back_page())
+            st.title(title)
+    else:
+        st.title(title)
+    user_id = theme.session_user()
     filled = False
-    if load_clicked or "s_base" not in s:
-        filled = _load(s["s_user_id"].strip())
+    if (s.get("s_base") or {}).get("user_id") != user_id:
+        filled = _load(user_id)
     elif s.get("s_page") != page or marker not in s:
         fill_state(s["s_base"])
         filled = True
@@ -654,7 +660,7 @@ def _save_button(part: str) -> None:
 
 def render() -> None:
     """선호 설정 페이지."""
-    if not _open_profile("선호 설정", PREFS, "s_kdc"):
+    if not _open_profile("선호 설정", PREFS, "s_kdc", back=True):
         return
 
     # 두 부분 모두 '고르기 + 키워드' 모양. 숫자를 직접 적는 칸은 없음 (12/17 세부 주제 입력 칸을 뺌)
@@ -666,7 +672,6 @@ def render() -> None:
     st.multiselect("제외할 주제", options=ex_topic_options(st.session_state["s_base"].get("exclude")),
                    key="s_ex_kdc", format_func=ex_topic_name, placeholder="알리지 않을 주제를 고르세요")
     st.text_input("제외 키워드 (쉼표로 구분)", key="s_ex_kw", placeholder="예: 수험서, 만화")
-    st.caption("제목·소개에 이 말이 들어가면 알리지 않아요.")
     _save_button(PREFS)
 
 
@@ -679,8 +684,8 @@ def render_libraries() -> None:
     if not _open_profile("나의 도서관", LIBS, "s_lib_tab"):
         return
     _libraries_section()
-    # v7 디자인: 처음 들어오면 지도가 보이는 '근처에서 찾기'부터 (시안과 같음)
-    st.session_state.setdefault("s_lib_tab", LIB_TABS[1])
+    # 처음 들어오면 '이름으로 검색'부터 (12/22 사용자 요청, v7 시안은 '근처에서 찾기'였음)
+    st.session_state.setdefault("s_lib_tab", LIB_TABS[0])
     name_tab, near_tab = st.tabs(LIB_TABS, key="s_lib_tab", on_change="rerun")
     if name_tab.open:
         with name_tab:
@@ -693,19 +698,17 @@ def render_libraries() -> None:
 
 def render_env() -> None:
     """환경설정 페이지: 내 책 고르기와 알림."""
-    if not _open_profile("환경설정", ENV, "s_alert"):
+    if not _open_profile("환경설정", ENV, "s_alert", back=True):
         return
     _theme_section()
 
     st.header("알림")
-    # 강도: 세 칸 카드(이름 + 늘 보이는 설명), 먼저 물어볼 일: 한 줄씩 카드(체크 + 이름 + 설명) (base.css)
+    # 강도: 세 칸 카드(이름 + 늘 보이는 설명), 알아서 해 줄 일: 한 줄씩 카드(체크 + 이름 + 설명) (base.css)
     st.markdown("**알림 강도**")
-    st.caption("새 책 소식을 언제 알려 드릴까요? 바로 알리지 않은 추천은 홈의 '이번 주 묶음'에 모여요.")
     st.radio("알림 강도", options=list(ALERT_NAMES), key="s_alert", format_func=ALERT_NAMES.get,
              captions=[ALERT_HELP[a] for a in ALERT_NAMES], horizontal=True, label_visibility="collapsed",
              width="stretch")
-    st.markdown("**먼저 물어볼 일**")
-    st.caption("체크한 일은 바로 하지 않고, 홈의 '승인 대기'에서 허락을 받은 뒤에 해요.")
+    st.markdown("**알아서 해 줄 일**")
     with st.container(key="s_appr_row"):
         for action, label in ACTIONS.items():
             with st.container(key=f"s_appr_item_{action}"):

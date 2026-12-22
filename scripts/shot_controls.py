@@ -169,10 +169,8 @@ def main() -> None:
                     page.goto(f"http://localhost:{PORT}/{path}")
                     page.wait_for_timeout(5500)  # 표지 애니메이션이 끝날 때까지
                     if action == "inbox_demo":  # 예시 판단 기록이 있는 사용자로 (카드·승인 버튼이 보이게)
-                        box = page.locator(".st-key-i_user_id input")
-                        box.fill("inbox_demo")
-                        box.press("Enter")
-                        page.wait_for_timeout(4000)
+                        page.goto(page.url.split("?")[0] + "?user=inbox_demo")  # 사용자 ID 칸 대신 주소로 (새 세션)
+                        page.wait_for_timeout(5500)
                     if action == "dropdown":
                         page.locator(".st-key-s_ex_kdc input").click()
                         page.wait_for_timeout(1500)
