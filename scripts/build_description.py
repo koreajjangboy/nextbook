@@ -32,6 +32,7 @@ TITLE = "다음책 (NextBook)"
 SUBTITLE = "도서관 독서 비서 에이전트"
 COMPETITION = "2026 LangChain Personal Agent Hackathon"
 REPO = "https://github.com/koreajjangboy/nextbook"
+APP_URL = "https://nextbook.code-jb.dev"
 
 LABEL = {"act": "개입", "digest": "묶음", "hold": "보류", "silent": "침묵", None: "기록 없음"}
 RULE = {"already_read": "이미 읽은 책", "excluded": "제외 조건", "repeat_limit": "알림 반복 한도",
@@ -167,6 +168,7 @@ def p1_cover(recs: list[dict]) -> str:
     ["결과", "책 카드(대출 가능한 도서관·예약 버튼), 이번 주 묶음, 미리 허락한 메일·카톡 알림"],
     ["데이터", "도서관 정보나루 Open API"],
     ["실행 기록", f"{len(recs)}건, 실제 모델 gpt-6-luna (<code>records/</code>)"],
+    ["앱 주소", f"<code>{APP_URL}</code>"],
     ["소스", f"<code>{REPO}</code>"],
 ], "kv")}
 <p class="statement">본 산출물은 LangChain KR(랭체인코리아)이 주최하고 AIFactory(인공지능팩토리)가 주관하는

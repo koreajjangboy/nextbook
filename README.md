@@ -24,6 +24,7 @@
 
 | 자료 | 위치 |
 |---|---|
+| 바로 써 보기 | <https://nextbook.code-jb.dev> (설치 없이 브라우저에서 열림) |
 | 실행 기록 7건 (개입·보류·침묵·승인 거절·설정 변경·승인과 실행·중복과 해결 건) | [records/README.md](records/README.md) — 실제 모델(gpt-6-luna) 실행, 판단 7번 합계 82,735토큰 |
 | 예제 데이터 | 사용자 [data/profiles/demo.json](data/profiles/demo.json), 이벤트 [data/events/demo_basic.json](data/events/demo_basic.json)·[data/events/demo_hold.json](data/events/demo_hold.json), 정보나루 예시 응답 `data/example_cache/` |
 | 실행 방법 | 이 문서의 [설치](#설치)부터 [화면 실행](#화면-실행)까지 (API 키 없이 재현하는 절차 포함) |
